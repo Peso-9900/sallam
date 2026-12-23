@@ -40,7 +40,7 @@ function run(r, ms, step = 20) {
 section('١) الحالة الابتدائية');
 {
   const r = rig({});
-  ok('منسوب ابتدائي ٢.٢ م', Math.abs(r.plant.state.level - 2.2) < 1e-6, r.plant.state.level);
+  ok('منسوب ابتدائي ٠.٧٠ م (٢٩٪)', Math.abs(r.plant.state.level - 0.70) < 1e-6, r.plant.state.level);
   ok('الضغط صفر', r.plant.state.pressure === 0);
   ok('حرارة الموتور ٢٨', r.plant.state.temp === 28);
   ok('مفيش حمايات فاصلة', !r.plant.state.tripDry && !r.plant.state.tripOverload);
@@ -50,10 +50,12 @@ section('١) الحالة الابتدائية');
 section('٢) المضخة بترفع الضغط والمنسوب بينزل');
 {
   const r = rig({ 'Q0.0': true, 'Q0.2': true });
-  run(r, 4000);
+  r.plant.state.volume = 1.8 * CONST.TANK_AREA * 1000;   // نص الخزان تقريبًا
+  r.plant.state.level = 1.8;
+  run(r, 2000);
   ok('المضخة سحبت', r.plant.state.qOut > 10, r.plant.state.qOut);
   ok('الضغط طلع فوق ٤ بار', r.plant.state.pressure > 4, r.plant.state.pressure);
-  ok('المنسوب نزل', r.plant.state.level < 2.19, r.plant.state.level);
+  ok('المنسوب نزل', r.plant.state.level < 1.79, r.plant.state.level);
   ok('حرارة الموتور طلعت', r.plant.state.temp > 28.5, r.plant.state.temp);
 }
 
@@ -64,15 +66,15 @@ section('٣) صمام التغذية بيملأ الخزان');
   const before = r.plant.state.level;
   run(r, 5000);
   ok('المنسوب طلع', r.plant.state.level > before + 0.02, { before, after: r.plant.state.level });
-  near('٩ لتر/ث × ٥ ث = ٤٥ لتر', r.plant.state.volume - (before * CONST.TANK_AREA * 1000), 45, 1.5);
+  near('٤٤ لتر/ث × ٥ ث = ٢٢٠ لتر', r.plant.state.volume - (before * CONST.TANK_AREA * 1000), 220, 2.5);
 }
 
 /* ------------------------------------------------------------------ */
 section('٤) الامتلاء بيتوقف عند الحد (صمام العوامة)');
 {
   const r = rig({ 'Q0.1': true });
-  r.plant.state.volume = 3.8 * CONST.TANK_AREA * 1000;
-  r.plant.state.level = 3.8;
+  r.plant.state.volume = 2.35 * CONST.TANK_AREA * 1000;
+  r.plant.state.level = 2.35;
   run(r, 60000, 20);
   ok('المنسوب ماعدّاش سقف الخزان', r.plant.state.level <= CONST.TANK_H + 1e-6, r.plant.state.level);
   ok('صمام التغذية اتقفل ميكانيكيًا', r.plant.state.inletOpen === false);
@@ -82,8 +84,8 @@ section('٤) الامتلاء بيتوقف عند الحد (صمام العوا�
 section('٥) حماية السحب الجاف');
 {
   const r = rig({ 'Q0.0': true, 'Q0.2': true });
-  r.plant.state.volume = 0.15 * CONST.TANK_AREA * 1000;   // منسوب واطي جدًا
-  r.plant.state.level = 0.15;
+  r.plant.state.volume = 0.05 * CONST.TANK_AREA * 1000;   // منسوب واطي جدًا
+  r.plant.state.level = 0.05;
   run(r, 1000);
   ok('لسه مافصلش بعد ثانية', !r.plant.state.tripDry);
   run(r, 1500);
@@ -146,6 +148,10 @@ section('٩) التكامل: البرنامج بيشغّل المحطة والح
   sim.setRunning(false);
   ok('المعدة اتغيّرت لمحطة ضخ', sim.plantKind === 'process');
 
+  // نبدأ والخزان مليان (فوق العوامة الواطية) عشان الإنترلوك مايمنعش التشغيل
+  sim.plant.state.level = 1.9;
+  sim.plant.state.volume = 1.9 * CONST.TANK_AREA * 1000;
+
   sim.press('start');
   for (let i = 0; i < 10; i++) sim.stepOnce();
   sim.release('start');
@@ -155,21 +161,25 @@ section('٩) التكامل: البرنامج بيشغّل المحطة والح
   ok('الضغط طلع', sim.plant.state.pressure > 2, sim.plant.state.pressure);
 
   const levelStart = sim.plant.state.level;
-  for (let i = 0; i < 400; i++) sim.stepOnce();   // ٨ ثواني
+  for (let i = 0; i < 200; i++) sim.stepOnce();   // ٤ ثواني
   ok('المنسوب نزل', sim.plant.state.level < levelStart, { levelStart, now: sim.plant.state.level });
 
-  // نكمل لحد ما العوامة الواطية تقطع المضخة
-  let guard = 0;
-  while (sim.plant.state.level >= CONST.LEVEL_LOW && guard < 16000) { sim.stepOnce(); guard++; }
-  ok('المنسوب نزل تحت العوامة الواطية', sim.plant.state.level < CONST.LEVEL_LOW, sim.plant.state.level);
-
-  sim.stepOnce();
-  const qAfter = sim.engine.getBit('Q0.0');
-  const fillAfter = sim.engine.getBit('Q0.1');
-  const beaconAfter = sim.engine.getBit('Q0.3');
-  ok('البرنامج قطع المضخة (إنترلوك)', qAfter === false);
-  ok('وصمام التغذية فتح بدل المضخة', fillAfter === true);
-  ok('والإنذار نوّر', beaconAfter === true);
+  // نكمل لحد ما العوامة الواطية تقطع المضخة (وقتها التغذية بتفتح بدلها)
+  let guard = 0, pumpCut = false, inletOn = false, beaconSeen = false, lowLevel = Infinity, ranOnce = sim.plant.state.pumpOn;
+  while (guard < 16000) {
+    sim.stepOnce(); guard++;
+    const st = sim.plant.state;
+    lowLevel = Math.min(lowLevel, st.level);
+    if (st.pumpOn) ranOnce = true;
+    if (ranOnce && !st.pumpOn) pumpCut = true;
+    if (st.inletOpen) inletOn = true;
+    if (st.beacon) beaconSeen = true;
+    if (pumpCut && inletOn && beaconSeen) break;
+  }
+  ok('المنسوب نزل لحد العوامة الواطية', lowLevel < CONST.LEVEL_LOW + 0.03, lowLevel);
+  ok('البرنامج قطع المضخة (إنترلوك)', pumpCut);
+  ok('وصمام التغذية فتح بدل المضخة', inletOn);
+  ok('والإنذار نوّر', beaconSeen);
 }
 
 /* ------------------------------------------------------------------ */

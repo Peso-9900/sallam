@@ -23,22 +23,23 @@
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   'use strict';
 
-  var TANK_AREA = 1.8;        // م² — مساحة مقطع الخزان
-  var TANK_H = 4.0;           // م — أقصى منسوب
+  var TANK_AREA = 0.36;       // م² — مساحة مقطع الخزان (خزان وسيط صغير، قطر ~٠.٦٨ م)
+  var TANK_H = 2.4;           // م — أقصى منسوب
   var TANK_L = TANK_AREA * TANK_H * 1000;   // لتر
 
-  var Q_IN = 9;               // لتر/ثانية من التغذية
-  var Q_PUMP = 14;            // لتر/ثانية أقصى سحب للمضخة
+  var Q_IN = 44;              // لتر/ثانية من التغذية (١٥٨ م³/س)
+  var Q_PUMP = 44;            // لتر/ثانية أقصى سحب للمضخة
 
-  var DRY_LEVEL = 0.25;       // م — تحت كده سحب جاف
+  var DRY_LEVEL = 0.12;       // م — تحت كده سحب جاف
   var DRY_TRIP_MS = 2000;     // فصل الحماية بعد ثانيتين سحب جاف
   var DEAD_TRIP_MS = 6000;    // فصل الأوفرلود بعد ٦ ثواني على صمام مقفول
   var TEMP_TRIP = 85;         // °م
   var RELIEF_BAR = 7.0;       // صمام الأمان
-  var LEVEL_HIGH = 3.2;       // م — عوامة عالية
-  var LEVEL_LOW = 0.4;        // م — عوامة واطية
+  var LEVEL_HIGH = 1.92;      // م — عوامة عالية (٨٠٪)
+  var LEVEL_LOW = 0.72;       // م — عوامة واطية (٣٠٪) — تفتح التغذية
   var PRESS_HIGH = 5.5;       // بار — مفتاح ضغط عالي
   var FLOW_SWITCH = 1.5;      // لتر/ث — مفتاح سريان
+  var START_LEVEL = 0.70;     // م — منسوب البداية (~٢٩٪، تحت العوامة الواطية فالتغذية مفتوحة)
   var MIN_PULSE = 70;
 
   function createProcessPlant() {
@@ -46,7 +47,7 @@
       kind: 'process',
       ins: { start: 0, stop: 0, reset: 0 },
       state: {
-        level: 2.2,          // م — بنبدأ والخزان نصه
+        level: START_LEVEL,  // م — بنبدأ والخزان ٢٩٪ (تحت العوامة الواطية، فالتغذية مفتوحة)
         volume: 0,
         qIn: 0,
         qOut: 0,
@@ -150,6 +151,7 @@
       // تكامل الحجم
       s.volume = Math.max(0, Math.min(TANK_L, s.volume + (qIn - qOut) * dt));
       s.level = s.volume / (TANK_AREA * 1000);
+      s.levelPct = s.level / TANK_H * 100;
       s.qIn = qIn;
       s.qOut = qOut;
       s.litresPumped += qOut * dt;
@@ -191,8 +193,9 @@
       var s = plant.state;
       plant.ins.start = plant.ins.stop = plant.ins.reset = 0;
       for (var k in holds) delete holds[k];
-      s.level = 2.2;
+      s.level = START_LEVEL;
       s.volume = s.level * TANK_AREA * 1000;
+      s.levelPct = s.level / TANK_H * 100;
       s.qIn = s.qOut = 0;
       s.pressure = 0;
       s.temp = 28;

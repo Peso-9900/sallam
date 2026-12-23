@@ -247,7 +247,7 @@
         rungLive: rungLive,
         plantKind: sim.plantKind,
         process: sim.plantKind === 'process' ? {
-          level: s.level, levelPct: s.level / 4 * 100, volume: s.volume,
+          level: s.level, levelPct: s.levelPct, volume: s.volume,
           qIn: s.qIn, qOut: s.qOut, pressure: s.pressure, temp: s.temp,
           pumpOn: s.pumpOn ? 1 : 0, inletOpen: s.inletOpen ? 1 : 0, outletOpen: s.outletOpen ? 1 : 0,
           beacon: s.beacon ? 1 : 0, tripDry: s.tripDry ? 1 : 0, tripOverload: s.tripOverload ? 1 : 0,

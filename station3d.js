@@ -13,7 +13,8 @@
   'use strict';
 
   var TANK_R = 1.0;
-  var TANK_H = 4.0;
+  var TANK_H = 4.0;      // ارتفاع الخزان في المشهد (رسم)
+  var PROC_H = 2.4;      // ارتفاع الخزان في المحاكاة (م) — المنسوب بيتحوّل نسبةً
   var TANK_X = -2.7;
   var TANK_Y = 0.35;
   var PUMP_X = 0.45;
@@ -537,7 +538,7 @@
     tower.add(pole);
     var halos = [];
     function beacon(y, color) {
-      var mat = new THREE.MeshStandardMaterial({ color: 0x0b0e11, emissive: color, emissiveIntensity: 0.04, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.96 });
+      var mat = new THREE.MeshStandardMaterial({ color: 0x10161b, emissive: color, emissiveIntensity: 0.02, roughness: 0.55, metalness: 0.0 });
       var m = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.26, 22), mat);
       m.position.y = y;
       tower.add(m);
@@ -613,12 +614,12 @@
 
       // سائل الخزان
       levelSmooth += (st.level - levelSmooth) * Math.min(1, dt * 8);
-      var h = Math.max(0.001, levelSmooth);
+      var h = Math.max(0.001, Math.min(1, levelSmooth / PROC_H) * TANK_H);
       liquid.scale.y = h;
       liquid.position.y = TANK_Y + 0.05;
       surface.position.y = TANK_Y + 0.05 + h;
       waterline.position.y = TANK_Y + 0.05 + h;
-      var pct = levelSmooth / TANK_H;
+      var pct = levelSmooth / PROC_H;
       liquidMat.color.setHex(pct < 0.12 ? 0xc98a12 : 0x1168b4);
       surfaceMat.color.setHex(pct < 0.12 ? 0xe0a832 : 0x59b6ef);
       tankGlow.position.y = TANK_Y + 0.05 + h * 0.8;
