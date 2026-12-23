@@ -1,0 +1,25 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#222}</style></head>
+<body><script src="vendor/three.min.js"></script>
+<script src="vendor/GLTFLoader.js"></script>
+<script>
+var scene = new THREE.Scene(); scene.background = new THREE.Color(0x333a41);
+var cam = new THREE.PerspectiveCamera(40, 800/700, 0.1, 100); cam.position.set(2.0,1.35,3.4); cam.lookAt(0,0.95,0);
+var ren = new THREE.WebGLRenderer({antialias:true}); ren.setSize(800,700); ren.outputEncoding = THREE.sRGBEncoding;
+document.body.appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x2a2f35, 1.2));
+var d = new THREE.DirectionalLight(0xfff2e0, 2.0); d.position.set(3,5,4); scene.add(d);
+var grid = new THREE.GridHelper(6, 12, 0x666666, 0x444444); scene.add(grid);
+window.INFO = null;
+new THREE.GLTFLoader().load((location.search.slice(1)||'assets/Casual_Male.glb'), function(g){
+  var root = g.scene;
+  var bb = new THREE.Box3().setFromObject(root);
+  var bones = 0, meshes = 0, mats = {};
+  root.traverse(function(o){ if(o.isBone) bones++; if(o.isMesh){ meshes++; var m=o.material; mats[m.name||'mat']=(m.map?'tex':'plain')+':'+(m.vertexColors?'vc':''); } });
+  scene.add(root);
+  window.INFO = { height:+(bb.max.y-bb.min.y).toFixed(3), minY:+bb.min.y.toFixed(3), bones:bones, meshes:meshes,
+    clips: g.animations.map(function(a){return a.name+':'+a.duration.toFixed(2);}), mats: mats,
+    animCount: g.animations.length };
+  ren.render(scene, cam);
+}, undefined, function(e){ window.INFO = { error: String(e) }; });
+window.shot = function(){ ren.render(scene, cam); };
+</script></body></html>

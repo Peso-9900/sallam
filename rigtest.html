@@ -1,0 +1,37 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#2a3138}</style></head>
+<body><script src="vendor/three.min.js"></script>
+<script src="vendor/GLTFLoader.js"></script>
+<script src="vendor/SkeletonUtils.js"></script>
+<script src="people3d.js"></script>
+<script>
+var scene = new THREE.Scene(); scene.background = new THREE.Color(0x39424a);
+var cam = new THREE.PerspectiveCamera(38, 900/760, 0.1, 100); cam.position.set(1.9,1.35,4.6); cam.lookAt(0,0.95,0);
+var ren = new THREE.WebGLRenderer({antialias:true}); ren.setSize(900,760); ren.outputEncoding = THREE.sRGBEncoding;
+document.body.appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x2b3138, 1.1));
+var d = new THREE.DirectionalLight(0xfff0dc, 2.2); d.position.set(3.5,6,4.5); scene.add(d);
+var d2 = new THREE.DirectionalLight(0x9fc0ff, 0.5); d2.position.set(-4,3,-3); scene.add(d2);
+var grid = new THREE.GridHelper(8, 16, 0x707a84, 0x4a545c); scene.add(grid);
+window.DONE = false;
+SallamPeople.load(function(){
+  var looks = [
+    {src:'m', height:1.87, vest:0xf05a1e, hat:0xf5c518, pants:0x2b3037},
+    {src:'f', height:1.70, vest:0xe8e04a, hat:0xf5c518, pants:0x39414b},
+    {src:'m', height:1.79, vest:0xf5c518, hat:0xe8e04a, pants:0x2b3037}
+  ];
+  var ws = looks.map(function(l, i){
+    var g = new THREE.Group(); g.position.x = (i-1)*0.95; scene.add(g);
+    var w = {g:g, speed:0.85, walking:false};
+    SallamPeople.dress(w, l);
+    if (w.rig && w.rig.walk) { w.rig.walk.setEffectiveWeight(0); w.rig.walk.stop(); }
+    if (w.rig && w.rig.idle) { w.rig.idle.setEffectiveWeight(1); }
+    if (w.rig) { w.rig.mixer.setTime(i*1.1); w.rig.mixer.update(0); w.rig.applyStretch(); }
+    return w;
+  });
+  SallamPeople.workers = ws;
+  window.WS = ws;
+  ren.render(scene, cam);
+  window.DONE = true;
+});
+window.shot = function(){ ren.render(scene, cam); };
+</script></body></html>

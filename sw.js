@@ -1,12 +1,17 @@
 /* سَلَّم — Service Worker
    التطبيق كله بيتخزّن على الجهاز، فبيشتغل من غير نت بعد أول فتحة. */
-const VERSION = 'sallam-v36';
+const VERSION = 'sallam-v37';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './vendor/three.min.js',
   './vendor/OrbitControls.js',
+  './vendor/GLTFLoader.js',
+  './vendor/SkeletonUtils.js',
+  './people3d.js',
+  './assets/Worker_Male.min.glb',
+  './assets/Worker_Female.min.glb',
   './station3d.js',
   './line3d.js',
   './engine.js',

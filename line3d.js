@@ -1526,6 +1526,24 @@
                  speed: 0.42, crate: true, helmet: 0xffd24a })
     ];
 
+    /* ---------- المرحلة ٣: ناس بـrig حقيقي مكان المكعبات ---------- */
+    var WORKER_LOOK = [
+      { src: 'm', height: 1.87, vest: 0xf05a1e, hat: 0xf5c518, pants: 0x2b3037 },
+      { src: 'f', height: 1.71, vest: 0xe8e04a, hat: 0xf5c518, pants: 0x39414b, legs: 1.12 },
+      { src: 'm', height: 1.77, vest: 0xf5c518, hat: 0xe8e04a, pants: 0x2b3037 },
+      { src: 'm', height: 1.83, vest: 0xf05a1e, hat: 0xfafafa, pants: 0x33383f, crate: true }
+    ];
+    if (window.SallamPeople) {
+      SallamPeople.attach(workers);
+      SallamPeople.load(function () {
+        workers.forEach(function (w, i) {
+          SallamPeople.dress(w, WORKER_LOOK[i % WORKER_LOOK.length]);
+        });
+        // كل واحد يبدأ في وضع مختلف عشان ما يمشوش متزامنين
+        workers.forEach(function (w, i) { if (w.rig && w.rig.walk) w.rig.walk.time = i * 0.31; });
+      });
+    }
+
     function updateWorkers(dt) {
       workers.forEach(function (w) {
         var target = w.pts[w.i % w.pts.length];
@@ -2127,6 +2145,7 @@
       frames++;
       qualityTick(dt);
       updateWorkers(dt);
+      if (window.SallamPeople) SallamPeople.update(dt);
 
       // خزان التغذية
       t1Smooth += (st.t1 - t1Smooth) * Math.min(1, dt * 8);
@@ -2296,6 +2315,12 @@
                  fill: fillMat.color.getHexString(), t1Temp: st.t1Temp, t2Temp: st.t2Temp };
       },
       viewName: function () { return viewName; },
+      people: function () {
+        return workers.map(function (w) {
+          return { x: +w.g.position.x.toFixed(2), z: +w.g.position.z.toFixed(2),
+                   y: +w.g.rotation.y.toFixed(2), walking: !!w.walking, rig: !!w.rig };
+        });
+      },
       debug: function () {
         return {
           frames: frames,
