@@ -728,10 +728,13 @@
       g.add(liner);
 
       // منوَل (manway) بمسامير + فوهة علوية + مخرج سفلي — كيت خزان حقيقي
-      var mwMat = new THREE.MeshStandardMaterial({ color: 0x6d757f, roughness: 0.4, metalness: 0.85 });
-      var manway = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 22), mwMat);
+      var mwMat = new THREE.MeshStandardMaterial({ color: 0x9aa5b0, roughness: 0.35, metalness: 0.88 });
+      var mwRim = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.022, 8, 26), mwMat);
+      mwRim.position.set(-0.30, 1.35, T_R + 0.01);
+      g.add(mwRim);
+      var manway = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.245, 0.09, 24), mwMat);
       manway.rotation.x = Math.PI / 2;
-      manway.position.set(-0.30, 1.35, T_R - 0.01);
+      manway.position.set(-0.30, 1.35, T_R + 0.035);
       manway.castShadow = true;
       g.add(manway);
       var mwBolt = new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.35, metalness: 0.9 });
@@ -739,11 +742,11 @@
         var ma = (mb / 10) * Math.PI * 2;
         var bm = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.075, 6), mwBolt);
         bm.rotation.x = Math.PI / 2;
-        bm.position.set(-0.30 + Math.cos(ma) * 0.205, 1.35 + Math.sin(ma) * 0.205, T_R + 0.01);
+        bm.position.set(-0.30 + Math.cos(ma) * 0.205, 1.35 + Math.sin(ma) * 0.205, T_R + 0.085);
         g.add(bm);
       }
       var mwHandle = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.014, 6, 16), mwBolt);
-      mwHandle.position.set(-0.30, 1.35, T_R + 0.05);
+      mwHandle.position.set(-0.30, 1.35, T_R + 0.10);
       g.add(mwHandle);
 
       var topNoz = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.26, 14), mwMat);
@@ -759,9 +762,9 @@
       g.add(botNoz);
 
       // سلم بأطواق على ضهر الخزان
-      var ladMat = new THREE.MeshStandardMaterial({ color: 0x59636e, roughness: 0.45, metalness: 0.85 });
+      var ladMat = new THREE.MeshStandardMaterial({ color: 0x3f4852, roughness: 0.6, metalness: 0.7 });
       [-0.17, 0.17].forEach(function (sx) {
-        var rail = new THREE.Mesh(new THREE.BoxGeometry(0.045, T_H + 0.35, 0.045), ladMat);
+        var rail = new THREE.Mesh(new THREE.BoxGeometry(0.055, T_H + 0.35, 0.07), ladMat);
         rail.position.set(sx, (T_H + 0.35) / 2 + 0.22, -T_R - 0.12);
         g.add(rail);
       });
@@ -771,13 +774,6 @@
         rung.position.set(0, 0.42 + r * 0.30, -T_R - 0.12);
         g.add(rung);
       }
-      [0.9, 1.9].forEach(function (hy) {
-        var hoop = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.016, 6, 18, Math.PI), ladMat);
-        hoop.rotation.x = Math.PI / 2;
-        hoop.rotation.z = Math.PI;
-        hoop.position.set(0, 0.22 + hy, -T_R - 0.12);
-        g.add(hoop);
-      });
 
       // لوحة اسم الخزان
       if (label) {
@@ -1066,58 +1062,79 @@
 
     // مؤشر حرارة المبادل
     var hxGauge = new THREE.Group();
-    hxGauge.position.set(X_HX + 0.1, 2.0, 0.35);
+    hxGauge.position.set(X_HX + 0.1, 1.72, 0.42);
+    hxGauge.rotation.y = 0.08;
     scene.add(hxGauge);
-    var hxBodyG = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.12, 32),
+    var H_R = 0.062;                              // ١٢٤ مم — حرارة، مقاس حقيقي
+    var hxBodyG = new THREE.Mesh(new THREE.CylinderGeometry(H_R, H_R, 0.046, 30),
       new THREE.MeshStandardMaterial({ color: 0x2b3138, roughness: 0.45, metalness: 0.8 }));
     hxBodyG.rotation.x = Math.PI / 2;
     hxGauge.add(hxBodyG);
-    var hxFace = new THREE.Mesh(new THREE.CircleGeometry(0.36, 40),
+    var hxBezel = new THREE.Mesh(new THREE.TorusGeometry(H_R, 0.006, 8, 28),
+      new THREE.MeshStandardMaterial({ color: 0xa8b2bb, roughness: 0.3, metalness: 0.92 }));
+    hxBezel.position.z = 0.024;
+    hxGauge.add(hxBezel);
+    var hxFace = new THREE.Mesh(new THREE.CircleGeometry(H_R - 0.007, 32),
       new THREE.MeshStandardMaterial({ map: gaugeFaceTex('°C', 12), roughness: 0.55, metalness: 0.05, emissive: 0x2a2a26, emissiveIntensity: 0.35 }));
-    hxFace.position.z = 0.07;
+    hxFace.position.z = 0.021;
     hxGauge.add(hxFace);
-    var hxNeedle = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.28, 0.012),
+    var hxNeedle = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.048, 0.004),
       new THREE.MeshStandardMaterial({ color: 0xd23b25, roughness: 0.35, emissive: 0x5a0f06, emissiveIntensity: 0.9 }));
-    hxNeedle.geometry.translate(0, 0.115, 0);
-    hxNeedle.position.z = 0.085;
+    hxNeedle.geometry.translate(0, 0.019, 0);
+    hxNeedle.position.z = 0.026;
     hxGauge.add(hxNeedle);
     dyn(hxNeedle);
-    var hxStem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 10),
+    var hxHub = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.011, 12),
+      new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.5, metalness: 0.6 }));
+    hxHub.rotation.x = Math.PI / 2;
+    hxHub.position.z = 0.028;
+    hxGauge.add(hxHub);
+    var hxStem = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.34, 10),
       new THREE.MeshStandardMaterial({ color: 0x8d97a2, roughness: 0.35, metalness: 0.92 }));
-    hxStem.position.set(X_HX + 0.1, 1.62, 0.2);
+    hxStem.position.set(X_HX + 0.1, 1.53, 0.42);
     scene.add(hxStem);
-    var hxFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.05, 12),
+    var hxFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.04, 12),
       new THREE.MeshStandardMaterial({ color: 0x8d97a2, roughness: 0.35, metalness: 0.92 }));
-    hxFoot.position.set(X_HX + 0.1, 1.29, 0.2);
+    hxFoot.position.set(X_HX + 0.1, 1.37, 0.42);
     scene.add(hxFoot);
 
     /* ---------------------------- مؤشر ضغط P-101 ------------------------- */
     var gauge = new THREE.Group();
-    gauge.position.set(X_P1 + 1.3, 2.55, 0.1);
+    gauge.position.set(X_P1 + 1.3, 1.58, 0.1);   // ١٬٥٨ م — في مستوى نظر المشغّل
     gauge.rotation.y = -0.17;
     scene.add(gauge);
-    var gaugeBody = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.13, 40),
+    var G_R = 0.075;                               // قطر ١٥٠ مم — مقاس gauge حقيقي
+    var gaugeBody = new THREE.Mesh(new THREE.CylinderGeometry(G_R, G_R, 0.05, 32),
       new THREE.MeshStandardMaterial({ color: 0x2b3138, roughness: 0.45, metalness: 0.8 }));
     gaugeBody.rotation.x = Math.PI / 2;
     gauge.add(gaugeBody);
-    var gFace = new THREE.Mesh(new THREE.CircleGeometry(0.5, 44),
+    var gBezel = new THREE.Mesh(new THREE.TorusGeometry(G_R, 0.007, 8, 30),
+      new THREE.MeshStandardMaterial({ color: 0xa8b2bb, roughness: 0.3, metalness: 0.92 }));
+    gBezel.position.z = 0.026;
+    gauge.add(gBezel);
+    var gFace = new THREE.Mesh(new THREE.CircleGeometry(G_R - 0.008, 36),
       new THREE.MeshStandardMaterial({ map: gaugeFaceTex('bar', 8), roughness: 0.55, metalness: 0.05, emissive: 0x2a2a26, emissiveIntensity: 0.35 }));
-    gFace.position.z = 0.075;
+    gFace.position.z = 0.023;
     gauge.add(gFace);
-    var needle = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.4, 0.013),
+    var needle = new THREE.Mesh(new THREE.BoxGeometry(0.0055, 0.058, 0.004),
       new THREE.MeshStandardMaterial({ color: 0xd23b25, roughness: 0.35, emissive: 0x5a0f06, emissiveIntensity: 0.9 }));
-    needle.geometry.translate(0, 0.165, 0);
-    needle.position.z = 0.09;
+    needle.geometry.translate(0, 0.023, 0);
+    needle.position.z = 0.028;
     gauge.add(needle);
     dyn(needle);
+    var gHub = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.012, 12),
+      new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.5, metalness: 0.6 }));
+    gHub.rotation.x = Math.PI / 2;
+    gHub.position.z = 0.030;
+    gauge.add(gHub);
     var needleCap = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 12),
       new THREE.MeshStandardMaterial({ color: 0x1a1e22 }));
     needleCap.rotation.x = Math.PI / 2;
     needleCap.position.z = 0.095;
     gauge.add(needleCap);
     var stemMat = new THREE.MeshStandardMaterial({ color: 0x8d97a2, roughness: 0.35, metalness: 0.92 });
-    var gaugeStem = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.75, 10), stemMat);
-    gaugeStem.position.set(X_P1 + 1.3, 2.05, 0.0);
+    var gaugeStem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 10), stemMat);
+    gaugeStem.position.set(X_P1 + 1.3, 1.34, 0.0);
     scene.add(gaugeStem);
     var gaugeFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.06, 14), stemMat);
     gaugeFoot.position.set(X_P1 + 1.3, 1.66, 0.0);
@@ -1186,6 +1203,75 @@
       roller.position.set(dx, 0.62, 0);
       beltGroup.add(roller);
     });
+
+    /* ---- كيت التعبئة: حواجز توجيه، ستوب بستم، لوحة تحكم، ستارة أمان، صينية كابلات ---- */
+    (function fillerKit() {
+      var railMat = new THREE.MeshStandardMaterial({ color: 0x9aa4ae, roughness: 0.35, metalness: 0.9 });
+      var frameMat = new THREE.MeshStandardMaterial({ color: 0x3a4149, roughness: 0.5, metalness: 0.8 });
+      var darkMat2 = new THREE.MeshStandardMaterial({ color: 0x22282e, roughness: 0.8, metalness: 0.3 });
+
+      // حواجز توجيه على جانبَي السير
+      [-0.52, 0.52].forEach(function (dz) {
+        var gr = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.05, 0.035), railMat);
+        gr.position.set(1.0, 0.78, dz);
+        beltGroup.add(gr);
+        for (var bx = -0.9; bx <= 3.0; bx += 1.3) {
+          var br = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.04), frameMat);
+          br.position.set(bx, 0.70, dz);
+          beltGroup.add(br);
+        }
+      });
+
+      // ستوب بستم عند نهاية الخط
+      var stopBody = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.26, 12), railMat);
+      stopBody.position.set(2.75, 0.95, 0.30);
+      beltGroup.add(stopBody);
+      var stopPlate = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.20, 0.34), railMat);
+      stopPlate.position.set(2.62, 0.80, 0.12);
+      beltGroup.add(stopPlate);
+      var stopBracket = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 0.10), frameMat);
+      stopBracket.position.set(2.75, 1.08, 0.30);
+      beltGroup.add(stopBracket);
+
+      // لوحة تحكم التعبئة بشاشة صغيرة
+      var post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.35, 0.07), frameMat);
+      post.position.set(3.75, 0.67, -0.92);
+      beltGroup.add(post);
+      var boxc = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.26, 0.12), darkMat2);
+      boxc.position.set(3.75, 1.40, -0.92);
+      beltGroup.add(boxc);
+      var scr = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.15),
+        new THREE.MeshStandardMaterial({ color: 0x0d2233, emissive: 0x1f6fae, emissiveIntensity: 0.85, roughness: 0.3 }));
+      scr.position.set(3.75, 1.42, -0.855);
+      beltGroup.add(scr);
+      [[-0.09, 0x37d67a], [0, 0xd94b3a], [0.09, 0xf0a92b]].forEach(function (b) {
+        var btn = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.02, 10),
+          new THREE.MeshStandardMaterial({ color: b[1], emissive: b[1], emissiveIntensity: 0.5, roughness: 0.5 }));
+        btn.rotation.x = Math.PI / 2;
+        btn.position.set(3.75 + b[0], 1.31, -0.855);
+        beltGroup.add(btn);
+      });
+
+      // ستارة أمان عند مدخل السير
+      [-0.62, 0.62].forEach(function (dz) {
+        var sp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.15, 0.06), frameMat);
+        sp.position.set(-1.35, 0.57, dz);
+        beltGroup.add(sp);
+        var strip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.95, 0.02),
+          new THREE.MeshStandardMaterial({ color: 0x2a3138, emissive: 0xf0a92b, emissiveIntensity: 0.25, roughness: 0.6 }));
+        strip.position.set(-1.35, 0.62, dz + (dz > 0 ? -0.035 : 0.035));
+        beltGroup.add(strip);
+      });
+
+      // صينية كابلات تحت السير
+      var ctray = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.05, 0.18), frameMat);
+      ctray.position.set(1.0, 0.34, -0.62);
+      beltGroup.add(ctray);
+      var cbl = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 4.1, 8), darkMat2);
+      cbl.rotation.z = Math.PI / 2;
+      cbl.position.set(1.0, 0.38, -0.62);
+      beltGroup.add(cbl);
+    })();
 
     // رأس التعبئة
     var headGroup = dyn(new THREE.Group());
@@ -2196,9 +2282,13 @@
         renderer.setSize(host.clientWidth || 900, host.clientHeight || 520, false);
         return renderer.getPixelRatio();
       },
-      setCam: function (px, py, pz, tx, ty, tz, fov) {
-        var v = VIEWS[viewName];
+      setCam: function (px, py, pz, tx, ty, tz, fov, band) {
+        // كاميرا حرة: تُكتب في مدخل منفصل حتى لا تلوّث الكوادر المسماة
+        if (!VIEWS.__free) VIEWS.__free = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 45 };
+        viewName = '__free';
+        var v = VIEWS.__free;
         v.pos.set(px, py, pz); v.target.set(tx, ty, tz); if (fov) v.fov = fov;
+        if (band) POST.focus = band;
         applyView(); return viewName;
       },
       colors: function () {
