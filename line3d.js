@@ -1409,7 +1409,9 @@
       resetView: function () { applyView(); },
       setView: function (name) {
         viewName = (name === 'close' || name === 'medium') ? name : 'wide';
-        POST.focus = viewName === 'close' ? 0.575 : (viewName === 'medium' ? 0.47 : 0.455);
+        // One band height for every shot: raising it on the close shot (tried at 0.575)
+        // pushed the bottles out of focus, and the bottles are the hero of that shot.
+        POST.focus = 0.455;
         applyView(); return viewName;
       },
       setPost: function (o) {
