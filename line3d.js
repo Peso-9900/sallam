@@ -1845,7 +1845,9 @@
     }
 
     /* ---- بروبس حقيقية ممسوحة ضوئيًا (Poly Haven، CC0) ---- */
-    var PROP_FILES = ['Barrel_01', 'plastic_crate_03', 'cardboard_box_01', 'metal_toolbox'];
+    var PROP_FILES = ['Barrel_01', 'plastic_crate_03', 'cardboard_box_01', 'metal_toolbox',
+      'steel_frame_shelves_01', 'hand_truck', 'tool_cart', 'ladder_sectioned_01',
+      'metal_tool_chest', 'korean_fire_extinguisher_01', 'oil_tin', 'old_tyre', 'barrel_03'];
     var PROPS = {};
     var propPlaced = false;
     var PROP_PLAN = [
@@ -1863,7 +1865,19 @@
       ['cardboard_box_01', 7.9, -4.4, 1.1, 0.9],
       ['cardboard_box_01', -10.4, -12.9, 2.0, 1],
       ['metal_toolbox', -1.9, -12.4, 0.15, 1],
-      ['metal_toolbox', 4.2, -12.6, 2.6, 1]
+      ['metal_toolbox', 4.2, -12.6, 2.6, 1],
+      ['steel_frame_shelves_01', -11.8, -14.0, 0.2, 1],
+      ['metal_tool_chest', -6.6, -6.2, 1.2, 1],
+      ['tool_cart', 2.0, -5.2, 0.4, 1],
+      ['hand_truck', 4.6, -0.9, 0.85, 1],
+      ['ladder_sectioned_01', 17.0, -14.4, 0.3, 1],
+      ['korean_fire_extinguisher_01', 13.6, -14.9, 0.5, 1],
+      ['oil_tin', -3.2, -1.6, 0.9, 1],
+      ['old_tyre', 7.0, -9.6, 0.7, 1],
+      ['barrel_03', 0.6, -6.4, 0.3, 1],
+      ['barrel_03', 3.2, -12.3, 1.8, 0.95],
+      ['plastic_crate_03', -4.9, -11.9, 0.5, 1],
+      ['cardboard_box_01', 11.8, -6.2, 0.9, 1.1]
     ];
 
     function placeProps() {
@@ -1904,19 +1918,19 @@
       var plan = [
         // عامل التعبئة — واقف/ماشي جانب خط التعبئة
         { h: 1.84, skin: 0x8f5f3d, shirt: 0x3f4a5c, trouser: 0x232a33, vest: 0xe8621c, hat: 0xe0cb3c,
-          pts: [[5.9, -1.4], [5.9, -5.6]], sp: 0.72 },
+          pts: [[5.9, -1.4], [5.9, -5.6]], sp: 0.72, pose: 'clipboard', prop: 'clipboard' },
         // عامل بيعدي قدام T-102
         { h: 1.72, skin: 0xa06a42, shirt: 0x4a5560, trouser: 0x2a3038, vest: 0xc8d43a, hat: 0xf0efe6,
           pts: [[0.4, -3.6], [4.2, -3.9]], sp: 1.22 },
         // عامل عند باب غرفة التحكم
         { h: 1.79, skin: 0x9a6a46, shirt: 0x39424e, trouser: 0x232a33, vest: 0xe8621c, hat: 0xe0cb3c,
-          pts: [[4.8, -8.9], [7.4, -8.2]], sp: 1.0 },
+          pts: [[4.8, -8.9], [7.4, -8.2]], sp: 1.0, pose: 'carry', prop: 'crate' },
         // عامل بيشيل كرتونة جانب الرصّات
         { h: 1.69, skin: 0x8a5a38, shirt: 0x455060, trouser: 0x2a3038, vest: 0xc8d43a, hat: 0xe0cb3c,
-          pts: [[8.4, -4.6], [9.9, -6.0]], sp: 0.85 },
+          pts: [[8.4, -4.6], [9.9, -6.0]], sp: 0.85, pose: 'carry', prop: 'crate' },
         // عامل قريب من طلمبة التغذية
         { h: 1.87, skin: 0xa87850, shirt: 0x3f4a5c, trouser: 0x1f252c, vest: 0xe8621c, hat: 0xf0efe6,
-          pts: [[-4.2, -3.4], [-1.9, -3.9]], sp: 1.1 }
+          pts: [[-2.9, -3.4], [-1.5, -3.8]], sp: 1.0, pose: 'valve' }
       ];
       plan.forEach(function (p, i) {
         var g = SallamPeople2.build({ h: p.h, skin: p.skin, shirt: p.shirt, trouser: p.trouser, vest: p.vest, hat: p.hat });
@@ -1924,17 +1938,19 @@
         g.rotation.y = Math.atan2(p.pts[1][0] - p.pts[0][0], p.pts[1][1] - p.pts[0][1]);
         g.traverse(function (n) { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
         scene.add(g);
-        PEOPLE2.push({ g: g, pts: p.pts, i: 1, sp: p.sp, wait: i * 0.7 });
+        if (SallamPeople2.prop && p.prop) SallamPeople2.prop(g, p.prop);
+        if (SallamPeople2.pose && p.pose) SallamPeople2.pose(g, p.pose);
+        PEOPLE2.push({ g: g, pts: p.pts, i: 1, sp: p.sp, wait: i * 0.35, pose: p.pose });
       });
     })();
 
     function updatePeople2(dt) {
       PEOPLE2.forEach(function (p) {
-        if (p.wait > 0) { p.wait -= dt; SallamPeople2.walk(p.g, dt, p.sp, false); return; }
+        if (p.wait > 0) { p.wait -= dt; SallamPeople2.walk(p.g, dt, p.sp * 0.45, true); if (p.pose) SallamPeople2.pose(p.g, p.pose); return; }
         var tgt = p.pts[p.i % p.pts.length];
         var dx = tgt[0] - p.g.position.x, dz = tgt[1] - p.g.position.z;
         var d = Math.sqrt(dx * dx + dz * dz);
-        if (d < 0.08) { p.i++; p.wait = 1.5 + (p.i % 3); return; }
+        if (d < 0.08) { p.i++; p.wait = 0.35; return; }
         var step = Math.min(d, p.sp * dt);
         p.g.position.x += dx / d * step;
         p.g.position.z += dz / d * step;
@@ -1942,6 +1958,7 @@
         var diff = ((want - p.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
         p.g.rotation.y += diff * Math.min(1, dt * 4);
         SallamPeople2.walk(p.g, dt, p.sp, true);
+        if (p.pose) SallamPeople2.pose(p.g, p.pose);
       });
     }
 

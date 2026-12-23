@@ -353,5 +353,58 @@
     rig.head.rotation.y = Math.sin(ph * 0.5) * 0.05;
   }
 
-  root.SallamPeople2 = { build: build, walk: walk, HEAD: HEAD };
+
+  /* ------------------------- أوضاع شغل بإيدين مشغولة ------------------------- */
+  // مشية عادية + دراعات مثبتة في وضع شغل — الصورة تقرا "بيشتغل" مش "ماشي"
+  function pose(g, kind, dt) {
+    var r = g.userData.rig;
+    if (!r) return;
+    if (!kind) return;
+    if (kind === 'carry') {
+      r.armL.shoulder.rotation.x = -1.05; r.armR.shoulder.rotation.x = -1.05;
+      r.armL.shoulder.rotation.z = -0.16; r.armR.shoulder.rotation.z = 0.16;
+      r.armL.elbow.rotation.x = -1.45; r.armR.elbow.rotation.x = -1.45;
+    } else if (kind === 'clipboard') {
+      r.armL.shoulder.rotation.x = -0.95; r.armL.shoulder.rotation.z = -0.10;
+      r.armL.elbow.rotation.x = -1.35;
+      r.armR.shoulder.rotation.x = -0.55; r.armR.elbow.rotation.x = -0.85;
+    } else if (kind === 'valve') {
+      r.armR.shoulder.rotation.x = -1.15; r.armR.shoulder.rotation.z = 0.22;
+      r.armR.elbow.rotation.x = -0.35;
+      r.armL.shoulder.rotation.x = -0.35; r.armL.elbow.rotation.x = -0.55;
+    }
+  }
+
+  // حاجة في الإيد: كرتونة أو كل Clipboar
+  function prop(g, kind) {
+    var r = g.userData.rig;
+    if (!r) return null;
+    var o = new THREE.Group();
+    if (kind === 'crate') {
+      var m = new THREE.MeshStandardMaterial({ color: 0x9a7a4e, roughness: 0.92, metalness: 0.02 });
+      var b = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.30, 0.32), m);
+      b.castShadow = true;
+      o.add(b);
+      var tape = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.02, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0xc9bfa4, roughness: 0.85 }));
+      tape.position.y = 0.152;
+      o.add(tape);
+      o.position.set(0, 0.30, 0.30);
+    } else if (kind === 'clipboard') {
+      var bd = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.32, 0.015),
+        new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.8 }));
+      bd.castShadow = true;
+      o.add(bd);
+      var pp = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.27),
+        new THREE.MeshStandardMaterial({ color: 0xf2efe4, roughness: 0.95 }));
+      pp.position.z = 0.010;
+      o.add(pp);
+      o.position.set(-0.12, 0.30, 0.30);
+      o.rotation.x = -0.55;
+    }
+    r.pelvis.add(o);
+    return o;
+  }
+
+  root.SallamPeople2 = { build: build, walk: walk, pose: pose, prop: prop, HEAD: HEAD };
 })(window);
