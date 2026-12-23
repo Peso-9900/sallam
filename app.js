@@ -191,6 +191,11 @@
     return { w: GEO.coilW, h: GEO.coilH };
   }
 
+  function tagOf(program, addr) {
+    if (!program || !program.tags) return '';
+    return program.tags[String(addr).toUpperCase()] || '';
+  }
+
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
@@ -214,6 +219,8 @@
         g += '<line x1="' + (cx - 16) + '" y1="' + (cy + 12) + '" x2="' + (cx + 16) + '" y2="' + (cy - 12) + '" class="contact-slash"/>';
       }
       g += '<text x="' + cx + '" y="' + (cy - 17) + '" class="contact-label">' + esc(node.addr) + '</text>';
+      var tg = tagOf(state.program, node.addr);
+      if (tg) g += '<text x="' + cx + '" y="' + (cy + 27) + '" class="tag-label">' + esc(tg) + '</text>';
       g += '</g>';
       liveRefs.push({ type: 'contact', id: node.id, node: node });
       return g;
@@ -436,7 +443,8 @@
     bitRefs = [];
     grid.innerHTML = '';
     collectAddrs(state.program).forEach(function (item) {
-      var name = IO_NAMES[item.addr] || (item.kind === 'timer' ? 'مؤقت' : item.kind === 'counter' ? 'عداد' : item.addr);
+      var name = tagOf(state.program, item.addr) || IO_NAMES[item.addr] ||
+        (item.kind === 'timer' ? 'مؤقت' : item.kind === 'counter' ? 'عداد' : item.addr);
       var led = h('span', { class: 'led' });
       var valEl = h('span', { class: 'bit-val', text: '' });
       var el = h('div', { class: 'bit' }, [
@@ -926,8 +934,42 @@
       host.appendChild(card);
     });
 
+    renderTags();
+
     liveRefs.slice(refStart).forEach(function (r) { r._pv = true; });
     valueRefs.slice(valStart).forEach(function (r) { r._pv = true; });
+  }
+
+  function renderTags() {
+    var host = $('#tags-editor');
+    if (!host || !state.program) return;
+    host.innerHTML = '';
+    var addrs = collectAddrs(state.program).filter(function (a) { return a.kind !== 'word'; });
+    if (!addrs.length) {
+      host.appendChild(h('p', { class: 'hint', text: 'مفيش عناوين في البرنامج ده.' }));
+      return;
+    }
+    addrs.forEach(function (item) {
+      var key = String(item.addr).toUpperCase();
+      var inp = h('input', {
+        class: 'input tag-in',
+        value: tagOf(state.program, key),
+        placeholder: IO_NAMES[key] || item.addr,
+        'data-addr': key,
+        oninput: function () {
+          state.program.tags = state.program.tags || {};
+          var v = inp.value.trim();
+          if (v) state.program.tags[key] = v; else delete state.program.tags[key];
+          renderLadders();
+          renderBits();
+          saveStore();
+        }
+      });
+      host.appendChild(h('div', { class: 'tag-row' }, [
+        h('code', { class: 'tag-addr', text: key }),
+        inp
+      ]));
+    });
   }
 
   function wireEditor() {
