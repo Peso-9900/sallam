@@ -72,7 +72,7 @@
     return tex(function (g, w, h) {
       var cx = w / 2, cy = h / 2, R = w / 2 - 4;
       g.clearRect(0, 0, w, h);
-      g.fillStyle = '#f5f2e6';
+      g.fillStyle = '#eceee9';
       g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
       g.strokeStyle = '#20242a'; g.lineWidth = R * 0.055;
       g.beginPath(); g.arc(cx, cy, R - R * 0.03, 0, Math.PI * 2); g.stroke();
@@ -535,24 +535,60 @@
     // عمق المشهد: مواسير على الحيطة الخلفية + درابزين ميزانين + صينية كابلات
     var wallPipeMat = new THREE.MeshStandardMaterial({ color: 0x59636e, roughness: 0.45, metalness: 0.8 });
     function wallPipe(y, r) {
-      var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 24, 12), wallPipeMat);
+      // الماسورة بتمتد من حيطة لحيطة (٤٦ م) — مفيش طرف قاطع في الهوا
+      var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 46, 14), wallPipeMat);
       m.rotation.z = Math.PI / 2;
-      m.position.set(2, y, -15.6);
+      m.position.set(2, y, -15.55);
+      m.castShadow = true;
       scene.add(m);
-      for (var x = -11; x <= 15; x += 3.6) {
-        var br = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.34), wallPipeMat);
-        br.position.set(x, y, -15.4);
+      for (var x = -20.4; x <= 24.4; x += 2.8) {
+        // كعب (shoe) + ذراع + بلاطة على الحيطة
+        var shoe = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.022, r + 0.022, 0.11, 12, 1, true), wallPipeMat);
+        shoe.rotation.z = Math.PI / 2;
+        shoe.position.set(x, y, -15.55);
+        scene.add(shoe);
+        var br = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.30), wallPipeMat);
+        br.position.set(x, y - r - 0.035, -15.68);
         scene.add(br);
+        var plate = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.025), wallPipeMat);
+        plate.position.set(x, y - r - 0.09, -15.80);
+        scene.add(plate);
       }
     }
     wallPipe(3.05, 0.14);
     wallPipe(2.45, 0.1);
     wallPipe(3.7, 0.08);
 
-    var tray = new THREE.Mesh(new THREE.BoxGeometry(30, 0.08, 0.34),
-      new THREE.MeshStandardMaterial({ color: 0x4a525b, roughness: 0.6, metalness: 0.7 }));
-    tray.position.set(2, 6.2, -15.7);
-    scene.add(tray);
+    (function ladderTray() {
+      var trayMat = new THREE.MeshStandardMaterial({ color: 0x6c757f, roughness: 0.52, metalness: 0.82 });
+      var L = 44, cx = 2, ty = 6.2, tz = -15.52;
+      [-0.18, 0.18].forEach(function (dz) {
+        var rail = new THREE.Mesh(new THREE.BoxGeometry(L, 0.10, 0.035), trayMat);
+        rail.position.set(cx, ty, tz + dz);
+        scene.add(rail);
+      });
+      for (var x = cx - L / 2 + 0.2; x < cx + L / 2; x += 0.6) {
+        var rung = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.028, 0.36), trayMat);
+        rung.position.set(x, ty - 0.05, tz);
+        scene.add(rung);
+      }
+      // كوابل جوه الصينية
+      [[0x1b1f24, 0.034, -0.11], [0x2b3038, 0.030, 0.0], [0x3b2a1e, 0.026, 0.10]].forEach(function (c) {
+        var cab = new THREE.Mesh(new THREE.CylinderGeometry(c[1], c[1], L - 0.6, 8),
+          new THREE.MeshStandardMaterial({ color: c[0], roughness: 0.88, metalness: 0.05 }));
+        cab.rotation.z = Math.PI / 2;
+        cab.position.set(cx, ty + 0.02, tz + c[2]);
+        scene.add(cab);
+      });
+      for (var bx = cx - L / 2 + 1.4; bx < cx + L / 2; bx += 2.6) {
+        var arm = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, 0.44), trayMat);
+        arm.position.set(bx, ty - 0.12, tz + 0.06);
+        scene.add(arm);
+        var pl = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.20, 0.025), trayMat);
+        pl.position.set(bx, ty - 0.12, -15.80);
+        scene.add(pl);
+      }
+    })();
 
     // ممر معلّق (catwalk) على الحيطة الشمال — أرضية مشربية ودرابزين على الحرف الداخلي
     var railMat = new THREE.MeshStandardMaterial({ color: 0x2f353c, roughness: 0.6, metalness: 0.65 });
@@ -1260,14 +1296,32 @@
     hxHub.rotation.x = Math.PI / 2;
     hxHub.position.z = 0.028;
     hxGauge.add(hxHub);
-    var hxStem = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.34, 10),
-      new THREE.MeshStandardMaterial({ color: 0x8d97a2, roughness: 0.35, metalness: 0.92 }));
-    hxStem.position.set(X_HX + 0.1, 1.53, 0.42);
-    scene.add(hxStem);
-    var hxFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.04, 12),
-      new THREE.MeshStandardMaterial({ color: 0x8d97a2, roughness: 0.35, metalness: 0.92 }));
-    hxFoot.position.set(X_HX + 0.1, 1.37, 0.42);
-    scene.add(hxFoot);
+    // ستاند مؤشر الحرارة: بلاطة + عمود + ذراع + وصلة نبضة — مش مؤشر على عصاية
+    (function hxGaugeStand() {
+      var sx = X_HX + 0.1, sz = 0.42;
+      var mSt = new THREE.MeshStandardMaterial({ color: 0x8d97a2, roughness: 0.35, metalness: 0.92 });
+      var base = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.24), mSt);
+      base.position.set(sx, 0.012, sz);
+      base.castShadow = true; scene.add(base);
+      var post = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 1.36, 12), mSt);
+      post.position.set(sx, 0.69, sz);
+      post.castShadow = true; scene.add(post);
+      var arm = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.30, 10), mSt);
+      arm.rotation.x = Math.PI / 2;
+      arm.position.set(sx, 1.40, sz - 0.14);
+      scene.add(arm);
+      var clamp = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.075), mSt);
+      clamp.position.set(sx, 1.40, sz);
+      scene.add(clamp);
+      // وصلة النبضة لتحت ناحية المبادل
+      var imp = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.46, 8), mSt);
+      imp.position.set(sx, 1.16, sz + 0.12);
+      scene.add(imp);
+      var tee = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.085),
+        new THREE.MeshStandardMaterial({ color: 0x9aa4ae, roughness: 0.35, metalness: 0.9 }));
+      tee.position.set(sx, 1.42, sz + 0.12);
+      scene.add(tee);
+    })();
 
     /* ---------------------------- مؤشر ضغط P-101 ------------------------- */
     var gauge = new THREE.Group();
@@ -1304,12 +1358,35 @@
     needleCap.position.z = 0.095;
     gauge.add(needleCap);
     var stemMat = new THREE.MeshStandardMaterial({ color: 0x8d97a2, roughness: 0.35, metalness: 0.92 });
-    var gaugeStem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 10), stemMat);
-    gaugeStem.position.set(X_P1 + 1.3, 1.34, 0.0);
-    scene.add(gaugeStem);
-    var gaugeFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.06, 14), stemMat);
-    gaugeFoot.position.set(X_P1 + 1.3, 1.66, 0.0);
-    scene.add(gaugeFoot);
+    // ستاند مؤشر حقيقي: بلاطة أرضية + عمود + كوع + وصلة نبضة من الماسورة + محبس عزل
+    (function gaugeStand() {
+      var gx = X_P1 + 1.3;
+      var base = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.025, 0.26), stemMat);
+      base.position.set(gx, 0.012, 0.10);
+      base.castShadow = true; scene.add(base);
+      var post = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 1.34, 12), stemMat);
+      post.position.set(gx, 0.68, 0.10);
+      post.castShadow = true; scene.add(post);
+      var arm = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.34, 10), stemMat);
+      arm.rotation.x = Math.PI / 2;
+      arm.position.set(gx, 1.34, 0.02);
+      scene.add(arm);
+      var clamp = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.075), stemMat);
+      clamp.position.set(gx, 1.34, 0.10);
+      scene.add(clamp);
+      // وصلة النبضة: من الماسورة (٠٫٩ م) لفوق للمؤشر
+      var imp = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.42, 8), stemMat);
+      imp.position.set(gx, 1.12, 0.0);
+      scene.add(imp);
+      var isoTee = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.09),
+        new THREE.MeshStandardMaterial({ color: 0x9aa4ae, roughness: 0.35, metalness: 0.9 }));
+      isoTee.position.set(gx, 1.36, 0.0);
+      scene.add(isoTee);
+      var handle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.022, 0.022),
+        new THREE.MeshStandardMaterial({ color: 0xc23a22, roughness: 0.5, metalness: 0.3 }));
+      handle.position.set(gx + 0.07, 1.40, 0.0);
+      scene.add(handle);
+    })();
 
     /* -------------------------------- المواسير --------------------------- */
     pipe(X_T1 + T_R, PIPE_Y, 0, X_P1 - 0.1, PIPE_Y, 0, 0.12);                 // سحب T-101
@@ -1819,6 +1896,252 @@
         }, undefined, function () { if (--propLeft === 0) placeProps(); });
       });
     }
+
+    /* ============ تفاصيل مسكونة: قاذورات وأرض مش نضيفة، دعامات مواسير،
+                    كوابل وقنوات، ومعدات على الحيطة اليمين ============ */
+    (function inhabited() {
+      function M(c, r, m) { return new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }); }
+      var steelG = M(0x7c858f, 0.46, 0.86);
+      var cvs = function (w, h, draw) {
+        var c = document.createElement('canvas'); c.width = w; c.height = h;
+        draw(c.getContext('2d'), w, h);
+        var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+        return t;
+      };
+      function rng(seed) { var s = seed; return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
+
+      /* ---------- ١) الأرض: كفرات في ممر الحركة، بقع زيت، قاذورات عند الحيطة ---------- */
+      var r1 = rng(31);
+      var oilTex = cvs(256, 256, function (g, w, h) {
+        g.clearRect(0, 0, w, h);
+        for (var i = 0; i < 30; i++) {
+          var x = w / 2 + (r1() - 0.5) * w * 0.55, y = h / 2 + (r1() - 0.5) * h * 0.55;
+          var r = 8 + r1() * 46;
+          var gr = g.createRadialGradient(x, y, 0, x, y, r);
+          gr.addColorStop(0, 'rgba(22,18,14,' + (0.12 + r1() * 0.22).toFixed(3) + ')');
+          gr.addColorStop(1, 'rgba(22,18,14,0)');
+          g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.284); g.fill();
+        }
+      });
+      var r2 = rng(77);
+      var trackTex = cvs(512, 256, function (g, w, h) {
+        g.clearRect(0, 0, w, h);
+        [86, 168].forEach(function (cy) {
+          for (var i = 0; i < 60; i++) {
+            var x = (i / 60) * w;
+            var wob = Math.sin(i * 0.35) * 3;
+            g.fillStyle = 'rgba(18,16,14,' + (0.05 + r2() * 0.10).toFixed(3) + ')';
+            g.fillRect(x, cy + wob - 11, w / 60 + 1, 22);
+          }
+          // نقشة الكفر
+          for (var k = 0; k < 90; k++) {
+            var kx = r2() * w;
+            g.fillStyle = 'rgba(10,9,8,' + (0.06 + r2() * 0.14).toFixed(3) + ')';
+            g.fillRect(kx, cy - 9 + r2() * 18, 3 + r2() * 9, 2 + r2() * 3);
+          }
+        });
+      });
+      var r3 = rng(151);
+      var grimeTex = cvs(512, 128, function (g, w, h) {
+        g.clearRect(0, 0, w, h);
+        var gr = g.createLinearGradient(0, 0, 0, h);
+        gr.addColorStop(0, 'rgba(20,18,16,0)');
+        gr.addColorStop(0.55, 'rgba(20,18,16,0.18)');
+        gr.addColorStop(1, 'rgba(20,18,16,0.42)');
+        g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        for (var i = 0; i < 90; i++) {
+          var x = r3() * w, y = h - r3() * h * 0.55, r = 3 + r3() * 16;
+          var g2 = g.createRadialGradient(x, y, 0, x, y, r);
+          g2.addColorStop(0, 'rgba(14,12,10,' + (0.10 + r3() * 0.18).toFixed(3) + ')');
+          g2.addColorStop(1, 'rgba(14,12,10,0)');
+          g.fillStyle = g2; g.beginPath(); g.arc(x, y, r, 0, 6.284); g.fill();
+        }
+      });
+      function decal(map, w, d, x, z, rz, op) {
+        var m = new THREE.Mesh(new THREE.PlaneGeometry(w, d),
+          new THREE.MeshStandardMaterial({ map: map, transparent: true, opacity: op === undefined ? 1 : op,
+            roughness: 0.95, metalness: 0, depthWrite: false,
+            polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+        m.rotation.x = -Math.PI / 2;
+        m.rotation.z = rz || 0;
+        m.position.set(x, 0.009, z);
+        m.renderOrder = 3;
+        scene.add(m);
+        return m;
+      }
+      // ممر الحركة قدام الخط
+      decal(trackTex, 17, 1.7, 3.4, 2.5, 0, 0.85);
+      decal(trackTex, 15, 1.6, 6.0, -8.4, Math.PI * 0.5, 0.7);
+      decal(trackTex, 13, 1.5, 2.0, -12.2, 0, 0.6);
+      // بقع زيت واتساخ تحت المضخات ومسار التعبئة
+      decal(oilTex, 1.5, 1.4, X_P1 - 0.35, 0.75, 0.4, 0.9);
+      decal(oilTex, 1.2, 1.2, X_P2 + 0.15, 0.85, 2.1, 0.85);
+      decal(oilTex, 1.8, 1.6, X_FILL - 1.5, 0.9, 1.0, 0.8);
+      decal(oilTex, 1.3, 1.3, X_HX + 0.4, 0.7, 0.2, 0.7);
+      decal(oilTex, 2.2, 2.0, -8.2, -11.6, 0.8, 0.75);
+      decal(oilTex, 1.6, 1.6, 15.4, -11.2, 1.4, 0.6);
+      // قاذورات على طول قاعدة الحيطة الخلفية (أرض + حيطة)
+      decal(grimeTex, 44, 1.6, 2, -14.7, Math.PI, 0.9);
+      (function wallGrime() {
+        var m = new THREE.Mesh(new THREE.PlaneGeometry(44, 1.35),
+          new THREE.MeshStandardMaterial({ map: grimeTex, transparent: true, opacity: 0.85,
+            roughness: 0.95, metalness: 0, depthWrite: false,
+            polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+        m.position.set(2, 0.66, -15.78);
+        m.renderOrder = 3;
+        scene.add(m);
+      })();
+
+      /* ---------- ٢) دعامات المواسير: أرجل من الأرض + كرسي + مسمار U ---------- */
+      function pipeSupport(x, y, z, r) {
+        var g = new THREE.Group();
+        g.position.set(x, 0, z);
+        [-0.17, 0.17].forEach(function (dx) {
+          var leg = new THREE.Mesh(new THREE.BoxGeometry(0.055, y - 0.07, 0.055), steelG);
+          leg.position.set(dx, (y - 0.07) / 2, 0);
+          leg.castShadow = true;
+          g.add(leg);
+          var foot = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.02, 0.13), steelG);
+          foot.position.set(dx, 0.01, 0);
+          g.add(foot);
+        });
+        var cross = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.05, 0.07), steelG);
+        cross.position.set(0, y - 0.075, 0);
+        g.add(cross);
+        var saddle = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.018, r + 0.018, 0.09, 12, 1, true), steelG);
+        saddle.rotation.z = Math.PI / 2;
+        saddle.position.set(0, y - 0.05, 0);
+        g.add(saddle);
+        var ub = new THREE.Mesh(new THREE.TorusGeometry(r + 0.03, 0.008, 6, 14, Math.PI), steelG);
+        ub.rotation.y = Math.PI / 2;
+        ub.position.set(0, y - 0.01, 0);
+        g.add(ub);
+        scene.add(g);
+      }
+      pipeSupport(-4.35, 0.62, 0, 0.12);
+      pipeSupport(2.55, 0.62, 0, 0.12);
+      pipeSupport(-2.65, 1.5, 0, 0.10);
+      pipeSupport(-0.05, 1.0, 0, 0.10);
+      pipeSupport(4.05, 1.7, 0, 0.10);
+      pipeSupport(4.85, 1.7, 0, 0.10);
+
+      /* ---------- ٣) قنوات وكوابل: نزلات من الصينية على الحيطة + صناديق وصل ---------- */
+      var conduit = M(0x8d97a2, 0.42, 0.8);
+      var jbMat = M(0x565f68, 0.6, 0.55);
+      [-6.2, -1.0, 4.2, 9.4, 14.6].forEach(function (cx) {
+        var run = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 4.7, 10), conduit);
+        run.position.set(cx, 3.75, -15.45);
+        scene.add(run);
+        for (var y = 1.5; y < 6.0; y += 1.2) {
+          var cl = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.03, 0.09), conduit);
+          cl.position.set(cx, y, -15.52);
+          scene.add(cl);
+        }
+        var jb = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.34, 0.16), jbMat);
+        jb.position.set(cx, 1.28, -15.44);
+        jb.castShadow = true;
+        scene.add(jb);
+        var jbDoor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.29, 0.012), M(0x6b747d, 0.5, 0.6));
+        jbDoor.position.set(cx, 1.28, -15.355);
+        scene.add(jbDoor);
+      });
+      // كابل ملفوف معلّق على الحيطة
+      [[12.2, 2.35], [16.4, 2.15], [-9.6, 2.2]].forEach(function (cc) {
+        for (var i = 0; i < 3; i++) {
+          var coil = new THREE.Mesh(new THREE.TorusGeometry(0.19 - i * 0.012, 0.021, 6, 18),
+            M(0x23282e, 0.85, 0.05));
+          coil.position.set(cc[0], cc[1] - i * 0.045, -15.42);
+          scene.add(coil);
+        }
+        var hook = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.10), steelG);
+        hook.position.set(cc[0], cc[1] + 0.20, -15.60);
+        scene.add(hook);
+      });
+
+      /* ---------- ٤) الحيطة اليمين: طفاية، بكرة خرطوم، لوحة إعلانات، لوحة كهربا ---------- */
+      var redM = M(0x9e1f18, 0.42, 0.25);
+      // طفاية حريق + ستاند
+      (function extinguisher() {
+        var ex = 13.0;
+        var body = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.52, 16), redM);
+        body.position.set(ex, 1.42, -15.50);
+        body.castShadow = true;
+        scene.add(body);
+        var top = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 8, 0, 6.284, 0, 1.3), redM);
+        top.position.set(ex, 1.68, -15.50);
+        scene.add(top);
+        var valve = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.05), M(0x1b1f24, 0.5, 0.6));
+        valve.position.set(ex, 1.76, -15.50);
+        scene.add(valve);
+        var hose = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.30, 8), M(0x14171a, 0.9, 0.05));
+        hose.position.set(ex + 0.06, 1.60, -15.44);
+        hose.rotation.z = 0.18;
+        scene.add(hose);
+        var bracket = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.18), steelG);
+        bracket.position.set(ex, 1.20, -15.55);
+        scene.add(bracket);
+        var sign = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.02),
+          M(0xb8261c, 0.5, 0.1));
+        sign.position.set(ex, 2.12, -15.72);
+        scene.add(sign);
+        var signFace = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.26),
+          new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.6, metalness: 0 }));
+        signFace.position.set(ex, 2.12, -15.705);
+        scene.add(signFace);
+      })();
+      // بكرة خرطوم
+      (function hoseReel() {
+        var hx2 = 15.2, hy = 1.30;
+        var disc = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.22, 22), redM);
+        disc.rotation.x = Math.PI / 2;
+        disc.position.set(hx2, hy, -15.44);
+        disc.castShadow = true;
+        scene.add(disc);
+        var arm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.30), steelG);
+        arm.position.set(hx2, hy + 0.26, -15.62);
+        scene.add(arm);
+        var hoseOut = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.5, 8), M(0x1a1d21, 0.9, 0.05));
+        hoseOut.position.set(hx2, hy - 0.28, -15.42);
+        scene.add(hoseOut);
+      })();
+      // لوحة إعلانات: برواز + ورق
+      (function noticeboard() {
+        var nx = 17.4, ny = 1.62;
+        var frame = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.78, 0.04), M(0x3a424a, 0.7, 0.35));
+        frame.position.set(nx, ny, -15.70);
+        scene.add(frame);
+        var face = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 0.70),
+          new THREE.MeshStandardMaterial({ color: 0xd8d3c4, roughness: 0.92, metalness: 0 }));
+        face.position.set(nx, ny, -15.675);
+        scene.add(face);
+        var r4 = rng(913);
+        for (var i = 0; i < 5; i++) {
+          var pw = 0.16 + r4() * 0.08, ph = 0.20 + r4() * 0.06;
+          var paper = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph),
+            new THREE.MeshStandardMaterial({ color: i % 2 ? 0xf4f1e8 : 0xe8e4d4, roughness: 0.95, metalness: 0 }));
+          paper.position.set(nx - 0.40 + (i % 3) * 0.34 + r4() * 0.04, ny + 0.16 - Math.floor(i / 3) * 0.26, -15.672);
+          scene.add(paper);
+        }
+      })();
+      // لوحة كهربا على الحيطة
+      (function panel() {
+        var px = 11.0;
+        var cab = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.92, 0.20), M(0x4d565f, 0.55, 0.6));
+        cab.position.set(px, 1.55, -15.55);
+        cab.castShadow = true;
+        scene.add(cab);
+        var door = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.86, 0.014), M(0x59636d, 0.5, 0.6));
+        door.position.set(px, 1.55, -15.44);
+        scene.add(door);
+        var lamp4 = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 6),
+          new THREE.MeshBasicMaterial({ color: 0x53e08a }));
+        lamp4.position.set(px + 0.20, 1.92, -15.43);
+        scene.add(lamp4);
+        var handle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 0.03), steelG);
+        handle.position.set(px - 0.23, 1.55, -15.42);
+        scene.add(handle);
+      })();
+    })();
 
     /* ------------------------------- الحركة ------------------------------ */
     var COOL = new THREE.Color(0x0f74c4);
@@ -2538,6 +2861,7 @@
       update: update,
       resize: resize,
       camera: camera,
+      scene: scene,
       state: st,
       resetView: function () { applyView(); },
       setView: function (name) {
