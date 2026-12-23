@@ -133,11 +133,11 @@
     }
 
     /* ------------------------------- إضاءة ------------------------------- */
-    scene.add(new THREE.HemisphereLight(0x33465a, 0x0a0e13, 0.55));
-    var key = new THREE.DirectionalLight(0xffd3a2, 1.75);
+    scene.add(new THREE.HemisphereLight(0x33465a, 0x0a0e13, 0.48));
+    var key = new THREE.DirectionalLight(0xffd3a2, 1.88);
     key.position.set(6.5, 9.5, 5.5);
     key.castShadow = true;
-    key.shadow.mapSize.set(512, 512);
+    key.shadow.mapSize.set(1024, 1024);
     key.shadow.camera.near = 1;
     key.shadow.camera.far = 44;
     key.shadow.camera.left = -13;
@@ -1160,6 +1160,130 @@
       st.alarms = L.alarms || {};
     }
 
+    /* ---------------- عدسة: tilt-shift + تدريج لوني (photographic pass) ---------------- */
+    var POST = {
+      on: true, focus: 0.455, band: 0.075, falloff: 0.19, amount: 7,
+      sat: 1.34, contrast: 1.20, warm: 0.03, vig: 0.36, grain: 0.014
+    };
+    var rtScene = null, rtHalf = null, postScene = null, postCam = null,
+        matH = null, matV = null, postQuad = null;
+
+    var POST_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+
+    var POST_FS = [
+      'uniform sampler2D tDiffuse;',
+      'uniform vec2 uTexel;',
+      'uniform vec2 uDir;',
+      'uniform float uFocus, uBand, uFalloff, uAmount;',
+      'uniform float uGrade, uSat, uContrast, uWarm, uVig, uGrain, uTime;',
+      'varying vec2 vUv;',
+      'void main(){',
+      '  float d = abs(vUv.y - uFocus);',
+      '  float coc = smoothstep(uBand, uBand + uFalloff, d);',
+      '  float r = coc * uAmount;',
+      '  vec4 sum = vec4(0.0); float wsum = 0.0;',
+      '  for (int i = -4; i <= 4; i++) {',
+      '    float fi = float(i);',
+      '    float w = exp(-fi * fi / 8.0);',
+      '    sum += texture2D(tDiffuse, vUv + uDir * uTexel * r * fi * 0.25) * w;',
+      '    wsum += w;',
+      '  }',
+      '  vec4 c = sum / wsum;',
+      '  if (uGrade > 0.5) {',
+      '    vec3 lin = max(c.rgb, 0.0);',
+      '    vec3 col = mix(lin * 12.92, 1.055 * pow(lin, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), lin));',
+      '    float l = dot(col, vec3(0.2126, 0.7152, 0.0722));',
+      '    col = mix(vec3(l), col, uSat);',
+      '    col = (col - 0.5) * uContrast + 0.5;',
+      '    col *= vec3(1.0 + uWarm, 1.0, 1.0 - uWarm * 0.75);',
+      '    vec2 q = vUv - vec2(0.5, 0.5);',
+      '    col *= 1.0 - uVig * dot(q, q) * 1.7;',
+      '    float g = fract(sin(dot(vUv * vec2(12.9898, 78.233) + uTime, vec2(1.0))) * 43758.5453);',
+      '    col += (g - 0.5) * uGrain;',
+      '    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);',
+      '  } else {',
+      '    gl_FragColor = c;',
+      '  }',
+      '}'
+    ].join('\n');
+
+    function postUniforms(isGrade) {
+      return {
+        tDiffuse: { value: null }, uTexel: { value: new THREE.Vector2(1, 1) },
+        uDir: { value: new THREE.Vector2(1, 0) },
+        uFocus: { value: POST.focus }, uBand: { value: POST.band },
+        uFalloff: { value: POST.falloff }, uAmount: { value: POST.amount },
+        uGrade: { value: isGrade ? 1 : 0 }, uSat: { value: POST.sat },
+        uContrast: { value: POST.contrast }, uWarm: { value: POST.warm },
+        uVig: { value: POST.vig }, uGrain: { value: POST.grain }, uTime: { value: 0 }
+      };
+    }
+
+    function initPost() {
+      try {
+        var pr = renderer.getPixelRatio();
+        var w = Math.max(4, Math.floor((host.clientWidth || 900) * pr));
+        var hh = Math.max(4, Math.floor((host.clientHeight || 520) * pr));
+        var o = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+                  format: THREE.RGBAFormat, stencilBuffer: false, depthBuffer: true };
+        if (rtScene) { rtScene.dispose(); rtHalf.dispose(); }
+        rtScene = new THREE.WebGLRenderTarget(w, hh, o);
+        rtHalf = new THREE.WebGLRenderTarget(Math.max(4, w >> 1), Math.max(4, hh >> 1), o);
+        rtScene.texture.encoding = THREE.LinearEncoding;
+        rtHalf.texture.encoding = THREE.LinearEncoding;
+        if (!postScene) {
+          postScene = new THREE.Scene();
+          postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+          matH = new THREE.ShaderMaterial({ uniforms: postUniforms(false), vertexShader: POST_VS,
+            fragmentShader: POST_FS, depthTest: false, depthWrite: false });
+          matV = new THREE.ShaderMaterial({ uniforms: postUniforms(true), vertexShader: POST_VS,
+            fragmentShader: POST_FS, depthTest: false, depthWrite: false });
+          postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), matH);
+          postQuad.frustumCulled = false;
+          postScene.add(postQuad);
+        }
+        POST.on = true;
+        return true;
+      } catch (e) {
+        POST.on = false;
+        return false;
+      }
+    }
+
+    function postSync() {
+      var sc = POST.amount * ((rtScene.width || 1100) / 1100);
+      [matH, matV].forEach(function (m) {
+        m.uniforms.uFocus.value = POST.focus;
+        m.uniforms.uBand.value = POST.band;
+        m.uniforms.uFalloff.value = POST.falloff;
+        m.uniforms.uAmount.value = sc;
+        m.uniforms.uSat.value = POST.sat;
+        m.uniforms.uContrast.value = POST.contrast;
+        m.uniforms.uWarm.value = POST.warm;
+        m.uniforms.uVig.value = POST.vig;
+        m.uniforms.uGrain.value = POST.grain;
+        m.uniforms.uTime.value = (frames % 1000) * 0.37;
+      });
+    }
+
+    function renderPost() {
+      postSync();
+      renderer.setRenderTarget(rtScene);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(rtHalf);
+      postQuad.material = matH;
+      matH.uniforms.tDiffuse.value = rtScene.texture;
+      matH.uniforms.uTexel.value.set(1 / rtScene.width, 1 / rtScene.height);
+      matH.uniforms.uDir.value.set(1, 0);
+      renderer.render(postScene, postCam);
+      renderer.setRenderTarget(null);
+      postQuad.material = matV;
+      matV.uniforms.tDiffuse.value = rtHalf.texture;
+      matV.uniforms.uTexel.value.set(1 / rtHalf.width, 1 / rtHalf.height);
+      matV.uniforms.uDir.value.set(0, 1);
+      renderer.render(postScene, postCam);
+    }
+
     var clock = new THREE.Clock();
 
     function frame() {
@@ -1257,7 +1381,8 @@
       beaconLight.color.setHex(red ? 0xff3b3b : 0xffb02e);
 
       if (controls) controls.update();
-      renderer.render(scene, camera);
+      if (POST.on && rtScene) renderPost();
+      else renderer.render(scene, camera);
       requestAnimationFrame(frame);
     }
 
@@ -1267,7 +1392,9 @@
       renderer.setSize(w, hh);
       camera.aspect = w / hh;
       camera.updateProjectionMatrix();
+      if (POST.on) initPost();
     }
+    initPost();
     resize();
     if (root.ResizeObserver) new ResizeObserver(resize).observe(host);
     else root.addEventListener('resize', resize);
@@ -1283,6 +1410,12 @@
       setView: function (name) {
         viewName = (name === 'close' || name === 'medium') ? name : 'wide';
         applyView(); return viewName;
+      },
+      setPost: function (o) {
+        if (!o) return POST;
+        Object.keys(o).forEach(function (k) { if (k in POST) POST[k] = o[k]; });
+        if (o.on && !rtScene) initPost();
+        return POST;
       },
       setQuality: function (r) {
         renderer.setPixelRatio(Math.max(0.35, Math.min(1, Number(r) || 1)));
