@@ -555,6 +555,30 @@
       line.rotation.x = Math.PI / 2;
       g.add(line);
 
+      // بطانة داخلية غامقة: الخزان الفاضي يبان وعا خالي، مش فتحة في المكنة
+      var liner = new THREE.Mesh(new THREE.CylinderGeometry(T_R - 0.014, T_R - 0.014, T_H - 0.02, 36, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0x1a2026, roughness: 0.88, metalness: 0.18, side: THREE.BackSide }));
+      liner.position.y = 0.22 + T_H / 2;
+      g.add(liner);
+
+      // أنبوبة مستوى نضيفة على وش الخزان — المستوى يتقري من نظرة
+      var sgZ = T_R + 0.055;
+      var sgGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, T_H - 0.04, 14, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0xd6ecfb, roughness: 0.04, metalness: 0.1,
+          transparent: true, opacity: 0.30, side: THREE.DoubleSide }));
+      sgGlass.position.set(0, 0.24 + (T_H - 0.04) / 2, sgZ);
+      g.add(sgGlass);
+      var sgLiq = new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.037, 1, 12), liqMat);
+      sgLiq.geometry.translate(0, 0.5, 0);
+      sgLiq.position.set(0, 0.26, sgZ);
+      g.add(sgLiq);
+      var sgCapT = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.07, 12), bandMat);
+      sgCapT.position.set(0, 0.24 + T_H - 0.04, sgZ);
+      g.add(sgCapT);
+      var sgCapB = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.07, 12), bandMat);
+      sgCapB.position.set(0, 0.24, sgZ);
+      g.add(sgCapB);
+
       var glow = new THREE.PointLight(0x4fb4ff, 1.3, 5, 2);
       glow.position.set(x, 1.4, 0);
       scene.add(glow);
@@ -568,7 +592,7 @@
       });
 
       contact(x, 0, 3.0, 3.0, 0.85);
-      return { group: g, liquid: liq, liqMat: liqMat, surface: surf, surfMat: surfMat, waterline: line, glow: glow };
+      return { group: g, liquid: liq, liqMat: liqMat, surface: surf, surfMat: surfMat, waterline: line, glow: glow, sight: sgLiq };
     }
     var tank1 = tank(X_T1);
     var tank2 = tank(X_T2);
@@ -1001,11 +1025,14 @@
         shin.position.y = -0.20;
         knee.add(shin);
         hull(shin, 0.02);
+        var ankle = new THREE.Group();
+        ankle.position.y = -0.40;
+        knee.add(ankle);
         var boot = box(0.17, 0.11, 0.25, BOOT, 0.6);
-        boot.position.set(0, -0.40, 0.045);
-        knee.add(boot);
+        boot.position.set(0, -0.055, 0.045);
+        ankle.add(boot);
         g.add(hip);
-        return { hip: hip, knee: knee };
+        return { hip: hip, knee: knee, ankle: ankle };
       });
 
       // الجزء العلوي في جروب مستقل عشان الميل البسيط لقدام وقت المشي
@@ -1124,10 +1151,15 @@
         var a0 = Math.sin(ph) * amp;
         w.legs[0].hip.rotation.x = a0;
         w.legs[1].hip.rotation.x = -a0;
-        var k0 = Math.max(0, Math.sin(ph - 1.15));
-        var k1 = Math.max(0, Math.sin(-ph - 1.15));
-        w.legs[0].knee.rotation.x = w.walking ? Math.pow(k0, 1.35) * 0.9 : 0;
-        w.legs[1].knee.rotation.x = w.walking ? Math.pow(k1, 1.35) * 0.9 : 0;
+        var k0 = Math.max(0, Math.sin(ph - 0.75));
+        var k1 = Math.max(0, Math.sin(-ph - 0.75));
+        w.legs[0].knee.rotation.x = w.walking ? Math.pow(k0, 1.2) * 0.95 : 0;
+        w.legs[1].knee.rotation.x = w.walking ? Math.pow(k1, 1.2) * 0.95 : 0;
+        // دحرجة القدم: كعب أول ما تنزل، أصابع وقت الدفع
+        var roll0 = Math.max(-0.26, Math.min(0.3, a0 * 1.15));
+        var roll1 = Math.max(-0.26, Math.min(0.3, -a0 * 1.15));
+        w.legs[0].ankle.rotation.x = w.walking ? roll0 : 0;
+        w.legs[1].ankle.rotation.x = w.walking ? roll1 : 0;
         if (!w.crate) {
           w.arms[0].rotation.x = a0 * 0.42;
           w.arms[1].rotation.x = -a0 * 0.42;
@@ -1349,7 +1381,7 @@
     /* ---------------- عدسة: tilt-shift + تدريج لوني (photographic pass) ---------------- */
     var POST = {
       on: true, focus: 0.455, band: 0.075, falloff: 0.19, falloffB: 0.40, amount: 7,
-      sat: 1.34, contrast: 1.20, warm: 0.03, vig: 0.36, grain: 0.014,
+      sat: 1.34, contrast: 1.20, warm: 0.03, vig: 0.36, grain: 0.008,
       ao: true, aoStr: 1.0, aoRadius: 0.55, aoBias: 0.035, aoDebug: false
     };
     var rtScene = null, rtHalf = null, postScene = null, postCam = null,
@@ -1391,11 +1423,16 @@
       '    col *= vec3(1.0 + uWarm, 1.0, 1.0 - uWarm * 0.75);',
       '    vec2 q = vUv - vec2(0.5, 0.5);',
       '    if (uAOStr > 0.001) {',
-      '      float a = texture2D(tAO, vUv + uAOTexel * vec2(-0.5, -0.5)).r',
-      '              + texture2D(tAO, vUv + uAOTexel * vec2( 0.5, -0.5)).r',
-      '              + texture2D(tAO, vUv + uAOTexel * vec2(-0.5,  0.5)).r',
-      '              + texture2D(tAO, vUv + uAOTexel * vec2( 0.5,  0.5)).r;',
-      '      a *= 0.25;',
+      '      float a = texture2D(tAO, vUv + uAOTexel * vec2(-1.0, -1.0)).r',
+      '              + texture2D(tAO, vUv + uAOTexel * vec2( 0.0, -1.0)).r',
+      '              + texture2D(tAO, vUv + uAOTexel * vec2( 1.0, -1.0)).r',
+      '              + texture2D(tAO, vUv + uAOTexel * vec2(-1.0,  0.0)).r',
+      '              + texture2D(tAO, vUv).r',
+      '              + texture2D(tAO, vUv + uAOTexel * vec2( 1.0,  0.0)).r',
+      '              + texture2D(tAO, vUv + uAOTexel * vec2(-1.0,  1.0)).r',
+      '              + texture2D(tAO, vUv + uAOTexel * vec2( 0.0,  1.0)).r',
+      '              + texture2D(tAO, vUv + uAOTexel * vec2( 1.0,  1.0)).r;',
+      '      a /= 9.0;',
       '      if (uAOStr > 1.5) { gl_FragColor = vec4(vec3(a), 1.0); return; }',
       '      col *= mix(1.0, a, uAOStr);',
       '    }',
@@ -1615,6 +1652,7 @@
       t1Smooth += (st.t1 - t1Smooth) * Math.min(1, dt * 8);
       var h1 = Math.max(0.001, Math.min(1, t1Smooth / PROC_H) * T_H);
       tank1.liquid.scale.y = h1;
+      tank1.sight.scale.y = h1;
       tank1.surface.position.y = 0.26 + h1;
       tank1.waterline.position.y = 0.26 + h1;
       var pct1 = t1Smooth / PROC_H;
@@ -1627,6 +1665,7 @@
       t2Smooth += (st.t2 - t2Smooth) * Math.min(1, dt * 8);
       var h2 = Math.max(0.001, Math.min(1, t2Smooth / PROC_H) * T_H);
       tank2.liquid.scale.y = h2;
+      tank2.sight.scale.y = h2;
       tank2.surface.position.y = 0.26 + h2;
       tank2.waterline.position.y = 0.26 + h2;
       var hot2 = Math.max(0, Math.min(1, (st.t2Temp - 30) / 20));
