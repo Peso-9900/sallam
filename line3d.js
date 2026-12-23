@@ -131,8 +131,8 @@
     }
 
     /* ------------------------------- إضاءة ------------------------------- */
-    scene.add(new THREE.HemisphereLight(0x26333f, 0x05070a, 0.26));
-    var key = new THREE.DirectionalLight(0xffcf9a, 1.5);
+    scene.add(new THREE.HemisphereLight(0x33465a, 0x0a0e13, 0.55));
+    var key = new THREE.DirectionalLight(0xffd3a2, 1.75);
     key.position.set(6.5, 9.5, 5.5);
     key.castShadow = true;
     key.shadow.mapSize.set(512, 512);
@@ -147,10 +147,10 @@
     var rim = new THREE.DirectionalLight(0xff8a3d, 0.62);
     rim.position.set(-7, 4.5, -6);
     scene.add(rim);
-    var fillL = new THREE.DirectionalLight(0x466f9e, 0.22);
+    var fillL = new THREE.DirectionalLight(0x5d86b6, 0.5);
     fillL.position.set(-6, 2.5, 6);
     scene.add(fillL);
-    var work = new THREE.PointLight(0xffc07a, 1.0, 20, 2);
+    var work = new THREE.PointLight(0xffc07a, 1.25, 22, 2);
     work.position.set(0.4, 6.0, 1.6);
     scene.add(work);
 
@@ -332,12 +332,13 @@
     // ونش علوي: قضيبان + كوبري بعارضتين وعربات أطراف + عربة رفع + كابل وبلوك خطاف
     var CRANE_Y = 6.9;
     var CRANE_RAILS = [-6.8, -13.0];
-    CRANE_RAILS.forEach(function (cz) {
-      var crail = new THREE.Mesh(new THREE.BoxGeometry(30, 0.34, 0.26), hallSteel);
-      crail.position.set(6, CRANE_Y, cz);
+    CRANE_RAILS.forEach(function (cz, i) {
+      var len = i === 0 ? 15 : 26, cxr = i === 0 ? 1.5 : 6;
+      var crail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.34, 0.26), hallSteel);
+      crail.position.set(cxr, CRANE_Y, cz);
       scene.add(crail);
-      var flange = new THREE.Mesh(new THREE.BoxGeometry(30, 0.07, 0.44), hallSteel);
-      flange.position.set(6, CRANE_Y - 0.2, cz);
+      var flange = new THREE.Mesh(new THREE.BoxGeometry(len, 0.07, 0.44), hallSteel);
+      flange.position.set(cxr, CRANE_Y - 0.2, cz);
       scene.add(flange);
     });
     var BR_X = 7.2;
@@ -412,7 +413,7 @@
       scr.position.set(dx, 1.28, -0.78);
       roomG.add(scr);
     });
-    var roomGlow = new THREE.PointLight(0xffc07a, 0.65, 10, 2);
+    var roomGlow = new THREE.PointLight(0xffc07a, 1.6, 16, 2);
     roomGlow.position.set(6.0, 2.3, -11.5);
     scene.add(roomGlow);
 
@@ -458,6 +459,42 @@
       lamp3.position.set(19.3, 2.75 + i * 0.1, cz + 0.4);
       scene.add(lamp3);
     });
+
+    // محطة تغليف (لاصق + كراتين) في الناحية اليمنى
+    var beltMat = new THREE.MeshStandardMaterial({ color: 0x23282e, roughness: 0.85, metalness: 0.3 });
+    var pkgG = new THREE.Group();
+    pkgG.position.set(13.2, 0, -5.4);
+    scene.add(pkgG);
+    var belt = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 1.0), beltMat);
+    belt.position.y = 0.92;
+    pkgG.add(belt);
+    [-1.5, 1.5].forEach(function (dx) {
+      var leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.92, 0.12), hallSteel);
+      leg.position.set(dx, 0.46, 0);
+      pkgG.add(leg);
+    });
+    [-0.52, 0.52].forEach(function (dz) {
+      var side = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.14, 0.06), hallSteel);
+      side.position.set(0, 1.06, dz);
+      pkgG.add(side);
+    });
+    var gantry = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.5, 0.16), hallSteel);
+    gantry.position.set(0.9, 1.75, 0);
+    pkgG.add(gantry);
+    var head = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.42, 0.9), deckMat);
+    head.position.set(0.9, 2.35, 0);
+    pkgG.add(head);
+    var headLamp2 = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: 0x53e08a }));
+    headLamp2.position.set(0.9, 2.12, 0.5);
+    pkgG.add(headLamp2);
+    [-1.4, -0.4, 0.7].forEach(function (dx) {
+      var carton = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.44, 0.62), boxMat);
+      carton.position.set(dx, 1.22, 0);
+      carton.castShadow = true;
+      pkgG.add(carton);
+    });
+    contact(13.2, -5.4, 5.2, 2.0, 0.55);
+    pallet(15.6, -7.6, 3, 2, 3);
 
     // صف تاني من لمبات السقف (إضاءة من غير مصادر ضوء جديدة)
     [-8, -2.5, 3, 8.5, 14].forEach(function (x) {
@@ -900,12 +937,20 @@
     }, 128, 128);
     [-8, -2.5, 3, 8.5, 14].forEach(function (x) {
       var pool = new THREE.Mesh(new THREE.PlaneGeometry(8, 8),
-        new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+        new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
       pool.rotation.x = -Math.PI / 2;
       pool.position.set(x, 0.014, -6.4);
       pool.renderOrder = 2;
       scene.add(pool);
     });
+
+    // بركة ضوء دافية بتطلع من غرفة التحكم على الأرضية قدامها
+    var roomPool = new THREE.Mesh(new THREE.PlaneGeometry(9, 7),
+      new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending }));
+    roomPool.rotation.x = -Math.PI / 2;
+    roomPool.position.set(6.0, 0.016, -8.6);
+    roomPool.renderOrder = 2;
+    scene.add(roomPool);
 
     /* ------------------------------- الحركة ------------------------------ */
     var COOL = new THREE.Color(0x0f74c4);
