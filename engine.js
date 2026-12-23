@@ -127,6 +127,7 @@
     this.clockMs = 0;
     this.overruns = 0;
     this.divZero = 0;
+    this._ons = Object.create(null);
     this.running = false;
     this._handle = null;
     this._last = 0;
@@ -147,7 +148,7 @@
     this.program.rungs.forEach(function (rung) {
       var out = rung.out;
       if (!out) return;
-      if (out.kind === 'TON' || out.kind === 'TOF') {
+      if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'RTO') {
         self.timer(out.addr, out.kind, out.preset || 0);
       } else if (out.kind === 'CTU') {
         self.counter(out.addr, out.preset || 0);
@@ -177,6 +178,7 @@
   };
 
   Engine.prototype.reset = function () {
+    this._ons = Object.create(null);
     this.bits.I.fill(0);
     this.bits.Q.fill(0);
     this.bits.M.fill(0);
@@ -359,6 +361,35 @@
         }
         break;
       }
+      case 'RTO': {
+        // مؤقت حافظ: بيعدّ وهو مُمكَّن، وبيفضل محتفظ بالقيمة لو التمكين فصل
+        var rt = this.timer(out.addr, 'RTO', out.preset || 0);
+        rt.preset = out.preset || 0;
+        rt.en = power;
+        if (power && rt.acc < rt.preset) {
+          rt.acc = Math.min(rt.acc + dt, rt.preset);
+        }
+        rt.dn = rt.acc >= rt.preset;
+        break;
+      }
+      case 'RTR': {
+        // تصفير المؤقت الحافظ — بيدوي على العنوان اللي في addr
+        if (!power) break;
+        var rp = parseAddr(out.addr);
+        if (rp && rp.area === 'T') {
+          var rr = this.timers['T' + rp.index];
+          if (rr) { rr.acc = 0; rr.dn = false; }
+        }
+        break;
+      }
+      case 'ONS': {
+        // نبضة واحدة بس عند الحافة الصاعدة: المخرج بيفضل ١ لدورة واحدة
+        var key = out.id || ('ons' + out.addr);
+        var was = !!this._ons[key];
+        this.setBit(out.addr, power && !was);
+        this._ons[key] = power;
+        break;
+      }
       case 'CTU': {
         var c = this.counter(out.addr, out.preset || 0);
         c.preset = out.preset || 0;
@@ -437,7 +468,7 @@
 
   /* --------------------------- تحقق -------------------------------- */
 
-  var OUTPUT_KINDS = ['coil', 'set', 'reset', 'TON', 'TOF', 'CTU', 'RES', 'MOV', 'ADD', 'SUB', 'MUL', 'DIV'];
+  var OUTPUT_KINDS = ['coil', 'set', 'reset', 'TON', 'TOF', 'RTO', 'CTU', 'RES', 'RTR', 'ONS', 'MOV', 'ADD', 'SUB', 'MUL', 'DIV'];
   var MATH_KINDS = ['MOV', 'ADD', 'SUB', 'MUL', 'DIV'];
 
   function validate(program) {
@@ -456,9 +487,14 @@
       var isMath = MATH_KINDS.indexOf(out.kind) !== -1;
       var p = isMath ? parseWord(out.addr) : parseAddr(out.addr);
       if (!p) { errors.push(label + ': عنوان المخرج غلط (' + out.addr + ')'); return; }
-      if (out.kind === 'TON' || out.kind === 'TOF') {
+      if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'RTO') {
         if (p.area !== 'T') errors.push(label + ': المؤقت لازم يكون على T (مثال T1)');
         if (!(out.preset > 0)) errors.push(label + ': المؤقت محتاج زمن أكبر من صفر');
+      } else if (out.kind === 'RTR') {
+        if (p.area !== 'T') errors.push(label + ': تصفير المؤقت الحافظ لازم يكون على T');
+      } else if (out.kind === 'ONS') {
+        if (p.area === 'I') errors.push(label + ': نبضة ONS بتكتب على مخرج، مش مدخل');
+        if (p.area === 'T' || p.area === 'C') errors.push(label + ': نبضة ONS بتكتب على بت (M أو Q)');
       } else if (out.kind === 'CTU') {
         if (p.area !== 'C') errors.push(label + ': العداد لازم يكون على C (مثال C1)');
         if (!(out.preset >= 1)) errors.push(label + ': العداد محتاج قيمة أكبر من صفر');

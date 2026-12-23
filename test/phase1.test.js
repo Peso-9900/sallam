@@ -265,6 +265,52 @@ section('٨) الشاشة بتكتب في العناوين');
 }
 
 /* ------------------------------------------------------------------ */
+section('٩) المؤقت الحافظ RTO وتصفيره RTR');
+{
+  const e = mk('rto-starts');
+  e.forceInput('I0.0', 1); e.scan(20); e.forceInput('I0.0', 0);
+  for (let i = 0; i < 200; i++) e.scan(20);
+  // دورة التشغيل نفسها بتحسب ٢٠ مللي، فالمجموع ٢٠١ دورة = ٤٠٢٠
+  eq('RTO جمع ٤ ثواني', e.timers.T3.acc, 4020);
+  eq('لمبة الصيانة لسه مطفت', e.getBit('Q0.1'), false);
+
+  e.forceInput('I0.1', 1); e.scan(20); e.forceInput('I0.1', 0); e.scan(20);
+  eq('الموتور وقف', e.getBit('Q0.0'), false);
+  eq('RTO حافظ القيمة بعد الوقفة', e.timers.T3.acc, 4020);
+
+  e.forceInput('I0.0', 1); e.scan(20); e.forceInput('I0.0', 0);
+  for (let i = 0; i < 200; i++) e.scan(20);
+  eq('RTO كمّل لـ ٨ ثواني متراكمة', e.timers.T3.acc, 8000);
+  eq('لمبة الصيانة نوّرت', e.getBit('Q0.1'), true);
+
+  // التصفير والموتور واقف
+  e.forceInput('I0.1', 1); e.scan(20); e.forceInput('I0.1', 0); e.scan(20);
+  e.forceInput('I0.4', 1); e.scan(20); e.forceInput('I0.4', 0); e.scan(20);
+  eq('RTR صفّر المؤقت الحافظ', e.timers.T3.acc, 0);
+  eq('واللمبة طفت', e.getBit('Q0.1'), false);
+  ok('والمؤقت بيفضل صفر طالما الموتور واقف', (function () {
+    for (let i = 0; i < 50; i++) e.scan(20);
+    return e.timers.T3.acc === 0;
+  })());
+}
+
+/* ------------------------------------------------------------------ */
+section('١٠) النبضة ONS');
+{
+  const e = mk('rto-starts');
+  e.forceInput('I0.0', 1);
+  for (let i = 0; i < 10; i++) e.scan(20);   // الزرار ماسك ١٠ دورات
+  eq('ONS عدّ مرة واحدة بس مهما مسكت الزرار', e.counters.C2.acc, 1);
+  eq('M3 رجعت صفر بعد دورة واحدة', e.getBit('M3'), false);
+  eq('الموتور شغال', e.getBit('Q0.0'), true);
+
+  e.forceInput('I0.0', 0); e.scan(20);
+  e.forceInput('I0.1', 1); e.scan(20); e.forceInput('I0.1', 0); e.scan(20);
+  e.forceInput('I0.0', 1); e.scan(20); e.forceInput('I0.0', 0);
+  eq('ONS عدّ التشغيل التاني', e.counters.C2.acc, 2);
+}
+
+/* ------------------------------------------------------------------ */
 console.log('\n' + '─'.repeat(50));
 console.log('نجح: ' + pass + '   فشل: ' + fail);
 if (fail) { console.log('اللي فشل:\n  - ' + fails.join('\n  - ')); process.exit(1); }

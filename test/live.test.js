@@ -241,7 +241,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   // المحرر بيتحفظ
   const saved = await page.evaluate(() => {
-    const raw = localStorage.getItem('sallam.v1');
+    const raw = localStorage.getItem('sallam.v2');
     return raw ? JSON.parse(raw).programs.length : 0;
   });
   ok('الحفظ في المتصفح شغال', saved >= 5, saved);
@@ -346,6 +346,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   await page.evaluate(() => window.__sallam.load('motor-start-stop'));
   await sleep(300);
+
+  console.log('\n١٢) المؤقت الحافظ RTO والنبضة ONS');
+  await page.evaluate(() => { window.__sallam.setTab('plant'); window.__sallam.load('rto-starts'); });
+  await sleep(700);
+  await page.click('#btn-start');
+  await sleep(2200);
+  const acc1 = await page.evaluate(() => (window.__sallam.rt.timer('T3') || {}).acc || 0);
+  await page.click('#btn-stop');
+  await sleep(900);
+  const acc2 = await page.evaluate(() => (window.__sallam.rt.timer('T3') || {}).acc || 0);
+  ok('RTO محتفظ بالقيمة بعد الإيقاف', acc2 >= acc1 && acc2 > 1000, { acc1, acc2 });
+  const starts = await page.evaluate(() => (window.__sallam.rt.counter('C2') || {}).acc || 0);
+  eq('ONS عدّ تشغيل واحد بس', starts, 1);
 
   console.log('\n٩) أخطاء الكونسول');
   eq('مفيش أخطاء طول الاختبار', errors.length, 0);

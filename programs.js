@@ -27,6 +27,9 @@
   function mov(dest, a) { return { id: 'o' + (++seq), kind: 'MOV', addr: dest, a: a }; }
   function math(kind, dest, a, b) { return { id: 'o' + (++seq), kind: kind, addr: dest, a: a, b: b }; }
   function cmp(a, op, b) { return { id: 'k' + (++seq), kind: 'compare', a: a, op: op, b: b }; }
+  function rto(addr, preset) { return { id: 'o' + (++seq), kind: 'RTO', addr: addr, preset: preset }; }
+  function rtr(addr) { return { id: 'o' + (++seq), kind: 'RTR', addr: addr }; }
+  function ons(addr) { return { id: 'o' + (++seq), kind: 'ONS', addr: addr }; }
   function screen(id, name, els) { return { id: id, name: name, w: 920, h: 540, elements: els }; }
 
   // قفل ذاتي: زرار التشغيل بيفضل شادّ الكونتاكتور بعد ما تسيبه
@@ -200,6 +203,40 @@
         rung('لمبة جاهز',
           [n('T1')],
           coil('Q0.1'))
+      ]
+    },
+    {
+      id: 'rto-starts',
+      name: 'ساعات التشغيل ومرات البدء — RTO و ONS',
+      short: 'RTO',
+      desc: 'المؤقت الحافظ بيكمّل من حيث وقف بعد ما الموتور يقف — عشان كده هو اللي بيتحط في عدّاد ساعات التشغيل. والنبضة ONS بتعدّ كل بدء مرة واحدة، مهما فضلت داسّ على الزرار.',
+      note: 'المؤقت TON بيرجع صفر أول ما التمكين يفصل، فمينفعش يعدّ ساعات تشغيل. الـ RTO بيحتفظ بالقيمة، وبيرجع صفر بأمر RTR بس (زرار إعادة الضبط). جرّب: شغّل ٤ ثواني، وقّف، وشغّل تاني — المؤقت بيكمّل من ٤ مش من صفر. والنبضة M3 بتدّي دورة واحدة بس عند كل تشغيل، عشان كده عدّاد مرات البدء مابيزيدش غير مرة مع كل تشغيل.',
+      uses: ['Q0.0', 'Q0.1', 'Q0.3', 'T3', 'C2', 'M3'],
+      rungs: [
+        rung('تشغيل وإيقاف بقفل ذاتي',
+          [grp([[n('I0.0')], [n('Q0.0')]]), n('I0.1', 'NC'), n('I0.2', 'NC')],
+          coil('Q0.0')),
+        rung('ساعات التشغيل — مؤقت حافظ بيكمّل بعد الوقفة',
+          [n('Q0.0')],
+          rto('T3', 8000)),
+        rung('لمبة الصيانة بعد ٨ ثواني تشغيل متراكمة',
+          [n('T3')],
+          coil('Q0.1')),
+        rung('تصفير عدّاد ساعات التشغيل',
+          [n('I0.4')],
+          rtr('T3')),
+        rung('نبضة واحدة عند كل تشغيل',
+          [n('Q0.0')],
+          ons('M3')),
+        rung('عدّ مرات البدء',
+          [n('M3')],
+          ctu('C2', 3)),
+        rung('تصفير عدّاد البدء',
+          [n('I0.4')],
+          res('C2')),
+        rung('بعد ٣ مرات بدء: المروحة تفضل شغالة',
+          [n('C2')],
+          coil('Q0.3'))
       ]
     }
   ];

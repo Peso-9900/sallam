@@ -5,7 +5,8 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
-  var STORE_KEY = 'sallam.v1';
+  var STORE_KEY = 'sallam.v2';
+  var STORE_KEY_V1 = 'sallam.v1';
   var SCAN_MS = 20;
 
   var IO_NAMES = {
@@ -76,6 +77,12 @@
     var seeds = window.PlcPrograms || [];
     var stored = null;
     try { stored = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { stored = null; }
+    if (!stored) {
+      try {
+        var old = JSON.parse(localStorage.getItem(STORE_KEY_V1) || 'null');
+        if (old && Array.isArray(old.programs)) { old.v = 2; stored = old; }
+      } catch (e2) { stored = null; }
+    }
 
     if (stored && Array.isArray(stored.programs) && stored.programs.length) {
       state.programs = stored.programs;
@@ -96,7 +103,7 @@
   function saveStore() {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
-        v: 1,
+        v: 2,
         active: state.activeId,
         programs: state.programs.map(clean)
       }));
@@ -178,8 +185,8 @@
 
   function measureOut(out) {
     if (!out) return { w: GEO.coilW, h: GEO.coilH };
-    if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'CTU') return { w: GEO.blockW, h: GEO.blockH };
-    if (out.kind === 'RES') return { w: GEO.resW, h: GEO.resH };
+    if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'RTO' || out.kind === 'CTU') return { w: GEO.blockW, h: GEO.blockH };
+    if (out.kind === 'RES' || out.kind === 'RTR') return { w: GEO.resW, h: GEO.resH };
     if (Plc.MATH_KINDS.indexOf(out.kind) !== -1) return { w: 156, h: 62 };
     return { w: GEO.coilW, h: GEO.coilH };
   }
@@ -280,7 +287,7 @@
       liveRefs.push({ type: 'out', id: out.id, out: out });
       return mg;
     }
-    if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'CTU') {
+    if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'RTO' || out.kind === 'CTU') {
       var top = cy - m.h / 2;
       var g = '<g class="block-node" data-oid="' + esc(out.id) + '">';
       g += svgLine(x, cy, x + 8, cy);
@@ -297,7 +304,8 @@
     g2 += svgLine(x, cy, bx, cy);
     g2 += svgLine(bx + bw, cy, x + m.w, cy);
     g2 += '<rect x="' + bx + '" y="' + (cy - 14) + '" width="' + bw + '" height="28" rx="14" class="coil-box"/>';
-    var mark = out.kind === 'set' ? 'S' : out.kind === 'reset' ? 'R' : out.kind === 'RES' ? 'RES' : '';
+    var mark = out.kind === 'set' ? 'S' : out.kind === 'reset' ? 'R' : out.kind === 'RES' ? 'RES'
+      : out.kind === 'RTR' ? 'RTR' : out.kind === 'ONS' ? 'ONS' : '';
     if (mark) g2 += '<text x="' + (bx + bw / 2) + '" y="' + (cy + 4) + '" class="coil-mark">' + mark + '</text>';
     g2 += '<text x="' + (bx + bw / 2) + '" y="' + (cy - 19) + '" class="coil-label">' + esc(out.addr) + '</text>';
     g2 += '</g>';
@@ -346,7 +354,7 @@
         for (var i = 0; i < program.rungs.length; i++) {
           if (program.rungs[i].out === ref.out) { ref.rung = program.rungs[i]; break; }
         }
-        if (ref.el && (ref.out.kind === 'TON' || ref.out.kind === 'TOF' || ref.out.kind === 'CTU')) {
+        if (ref.el && (ref.out.kind === 'TON' || ref.out.kind === 'TOF' || ref.out.kind === 'RTO' || ref.out.kind === 'CTU')) {
           var valEl = ref.el.querySelector('[data-val]');
           if (valEl) valueRefs.push({
             el: valEl,
@@ -780,7 +788,7 @@
 
   function buildOutRow(rung) {
     var row = h('div', { class: 'out-row' });
-    var kinds = [['coil', 'ملف ( )'], ['set', 'SET'], ['reset', 'RESET'], ['TON', 'مؤقت TON'], ['TOF', 'مؤقت TOF'], ['CTU', 'عداد CTU'], ['RES', 'تصفير RES'],
+    var kinds = [['coil', 'ملف ( )'], ['set', 'SET'], ['reset', 'RESET'], ['TON', 'مؤقت TON'], ['TOF', 'مؤقت TOF'], ['RTO', 'مؤقت حافظ RTO'], ['RTR', 'تصفير RTO'], ['CTU', 'عداد CTU'], ['RES', 'تصفير RES'], ['ONS', 'نبضة ONS'],
       ['MOV', 'إسناد MOV'], ['ADD', 'جمع ADD'], ['SUB', 'طرح SUB'], ['MUL', 'ضرب MUL'], ['DIV', 'قسمة DIV']];
     var ksel = h('select', {
       onchange: function () {
@@ -793,9 +801,9 @@
       return '<option value="' + k[0] + '"' + (k[0] === rung.out.kind ? ' selected' : '') + '>' + k[1] + '</option>';
     }).join('');
 
-    var list = rung.out.kind === 'TON' || rung.out.kind === 'TOF' ? TIMER_ADDRS
+    var list = rung.out.kind === 'TON' || rung.out.kind === 'TOF' || rung.out.kind === 'RTO' || rung.out.kind === 'RTR' ? TIMER_ADDRS
       : rung.out.kind === 'CTU' ? COUNTER_ADDRS
-      : rung.out.kind === 'RES' ? RES_ADDRS
+      : (rung.out.kind === 'RES' || rung.out.kind === 'RTR') ? RES_ADDRS
       : Plc.MATH_KINDS.indexOf(rung.out.kind) !== -1 ? WORD_ADDRS : BIT_ADDRS;
 
     var asel = sel(list, rung.out.addr, function () {
@@ -807,7 +815,7 @@
     row.appendChild(ksel);
     row.appendChild(asel);
 
-    if (rung.out.kind === 'TON' || rung.out.kind === 'TOF' || rung.out.kind === 'CTU') {
+    if (rung.out.kind === 'TON' || rung.out.kind === 'TOF' || rung.out.kind === 'RTO' || rung.out.kind === 'CTU') {
       var isTimer = rung.out.kind !== 'CTU';
       var pv = h('input', {
         type: 'number', min: isTimer ? '0.1' : '1', step: isTimer ? '0.1' : '1',
@@ -871,7 +879,8 @@
 
   function defaultAddr(kind) {
     if (Plc.MATH_KINDS.indexOf(kind) !== -1) return 'MW10';
-    if (kind === 'TON' || kind === 'TOF') return 'T1';
+    if (kind === 'TON' || kind === 'TOF' || kind === 'RTO' || kind === 'RTR') return 'T1';
+    if (kind === 'ONS') return 'M0';
     if (kind === 'CTU') return 'C1';
     if (kind === 'RES') return 'C1';
     return 'Q0.0';
@@ -952,7 +961,7 @@
     });
 
     $('#btn-export').addEventListener('click', function () {
-      var payload = { format: 'sallam-program', version: 1, program: clean(state.program) };
+      var payload = { format: 'sallam-program', version: 2, program: clean(state.program) };
       var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
