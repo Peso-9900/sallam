@@ -1,6 +1,6 @@
 /* سَلَّم — Service Worker
    التطبيق كله بيتخزّن على الجهاز، فبيشتغل من غير نت بعد أول فتحة. */
-const VERSION = 'sallam-v39';
+const VERSION = 'sallam-v40';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,10 @@ const ASSETS = [
   './vendor/three.min.js',
   './vendor/OrbitControls.js',
   './vendor/GLTFLoader.js',
+  './assets/props/Barrel_01/Barrel_01.gltf',
+  './assets/props/plastic_crate_03/plastic_crate_03.gltf',
+  './assets/props/cardboard_box_01/cardboard_box_01.gltf',
+  './assets/props/metal_toolbox/metal_toolbox.gltf',
   './vendor/RGBELoader.js',
   './assets/env/empty_warehouse_01_1k.hdr',
   './assets/tex/web/metal_NormalGL.jpg',

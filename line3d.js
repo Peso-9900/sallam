@@ -32,15 +32,39 @@
         g.fillStyle = 'rgba(' + v + ',' + (v + 3) + ',' + (v + 8) + ',' + (0.06 + Math.random() * 0.12) + ')';
         g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 3, 2 + Math.random() * 3);
       }
-      g.strokeStyle = 'rgba(18,20,24,.55)';
-      g.lineWidth = 3;
-      for (var k = 0; k <= w; k += 128) {
-        g.beginPath(); g.moveTo(k, 0); g.lineTo(k, h); g.stroke();
-        g.beginPath(); g.moveTo(0, k); g.lineTo(w, k); g.stroke();
+      // بقع واسعة غير منتظمة — أرضية إيبوكسي مصبوبة مش شبكة
+      for (var b2 = 0; b2 < 26; b2++) {
+        var bx = Math.random() * w, by = Math.random() * h, br = 40 + Math.random() * 150;
+        var grd2 = g.createRadialGradient(bx, by, 2, bx, by, br);
+        var tone = Math.random() > 0.5 ? '255,255,255' : '0,0,0';
+        grd2.addColorStop(0, 'rgba(' + tone + ',' + (0.025 + Math.random() * 0.05) + ')');
+        grd2.addColorStop(1, 'rgba(' + tone + ',0)');
+        g.fillStyle = grd2;
+        g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.fill();
       }
+      // خربشة وعلامات عجل
+      for (var sc = 0; sc < 18; sc++) {
+        g.strokeStyle = 'rgba(12,14,17,' + (0.05 + Math.random() * 0.12) + ')';
+        g.lineWidth = 1 + Math.random() * 3;
+        var x0 = Math.random() * w, y0 = Math.random() * h;
+        g.beginPath();
+        g.moveTo(x0, y0);
+        g.bezierCurveTo(x0 + (Math.random() - 0.5) * 220, y0 + (Math.random() - 0.5) * 90,
+                        x0 + (Math.random() - 0.5) * 320, y0 + (Math.random() - 0.5) * 140,
+                        x0 + (Math.random() - 0.5) * 420, y0 + (Math.random() - 0.5) * 60);
+        g.stroke();
+      }
+      // فواصل صبّ نادرة وبعيدة — خطين بس على مستوى التكستشر
+      g.strokeStyle = 'rgba(10,12,15,.75)';
+      g.lineWidth = 5;
+      g.beginPath(); g.moveTo(0, 96); g.lineTo(w, 96); g.stroke();
+      g.beginPath(); g.moveTo(352, 0); g.lineTo(352, h); g.stroke();
+      g.strokeStyle = 'rgba(120,132,145,.10)';
+      g.lineWidth = 2;
+      g.beginPath(); g.moveTo(0, 99); g.lineTo(w, 99); g.stroke();
     });
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(6, 4);
+    t.repeat.set(2.2, 1.6);
     return t;
   }
 
@@ -177,18 +201,34 @@
     work.position.set(0.4, 6.0, 1.6);
     scene.add(work);
 
-    // لمبات سقف على طول الخط
-    [-5.5, 0, 5.5, 9.5].forEach(function (x) {
-      var lamp = new THREE.PointLight(0xffc07a, 0.85, 16, 2);
-      lamp.position.set(x, 5.6, 1.6);
-      scene.add(lamp);
-      var shade = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.19, 0.28, 18, 1, true),
-        new THREE.MeshStandardMaterial({ color: 0x3a424b, roughness: 0.5, metalness: 0.8, side: THREE.DoubleSide }));
-      shade.position.set(x, 5.82, 1.6);
-      scene.add(shade);
-      var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffdca8 }));
-      bulb.position.set(x, 5.66, 1.6);
-      scene.add(bulb);
+    // لمبات high-bay حقيقية: جسم + عاكس + شمعة، وصفين على طول الصالة
+    var lampBodyMat = new THREE.MeshStandardMaterial({ color: 0x2b323a, roughness: 0.42, metalness: 0.85 });
+    var lampReflMat = new THREE.MeshStandardMaterial({ color: 0xb9c3cc, roughness: 0.22, metalness: 0.95, side: THREE.DoubleSide });
+    var bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xffd9a0, emissiveIntensity: 2.6, roughness: 0.4 });
+    function highBay(x, z, y, inten, dist) {
+      var g = new THREE.Group();
+      var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 8), lampBodyMat);
+      stem.position.y = 0.62;
+      g.add(stem);
+      var body = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.30, 0.30, 16), lampBodyMat);
+      body.position.y = 0.14;
+      g.add(body);
+      var refl = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.52, 0.30, 18, 1, true), lampReflMat);
+      refl.position.y = -0.06;
+      g.add(refl);
+      var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), bulbMat);
+      bulb.position.y = -0.10;
+      g.add(bulb);
+      var pt = new THREE.PointLight(0xffdca8, inten, dist || 20, 2);
+      pt.position.y = -0.22;
+      g.add(pt);
+      g.position.set(x, y, z);
+      scene.add(g);
+      return g;
+    }
+    [-6.2, -1.4, 3.4, 8.2, 13.0].forEach(function (x, i) {
+      highBay(x, 1.7, 5.9, 1.15, 22);
+      if (i % 2 === 0) highBay(x, -4.6, 5.9, 0.95, 20);
     });
 
     /* ------------------------------- المكان ------------------------------ */
@@ -403,6 +443,30 @@
     backWall.position.set(2, 6.5, -16);
     backWall.receiveShadow = true;
     scene.add(backWall);
+
+    // أعمدة وكمرات قدام الصاج المضلّع — بتقطع التكرار وبتدي عمق
+    (function structure() {
+      var colMat = new THREE.MeshStandardMaterial({ color: 0x6f7a84, roughness: 0.55, metalness: 0.85 });
+      for (var cx = -14; cx <= 18; cx += 4.6) {
+        var col = new THREE.Mesh(new THREE.BoxGeometry(0.34, 12.4, 0.46), colMat);
+        col.position.set(cx, 6.2, -15.62);
+        col.castShadow = true; col.receiveShadow = true;
+        scene.add(col);
+        var base = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.62), colMat);
+        base.position.set(cx, 0.25, -15.62);
+        scene.add(base);
+      }
+      [-10.4, -4.2, 2.0, 8.2, 14.4].forEach(function (cy) {
+        var beam = new THREE.Mesh(new THREE.BoxGeometry(40, 0.34, 0.5), colMat);
+        beam.position.set(2, cy, -15.58);
+        beam.castShadow = true;
+        scene.add(beam);
+      });
+      // كمرة أفقية سميكة تحت السقف
+      var big = new THREE.Mesh(new THREE.BoxGeometry(40, 0.62, 0.72), colMat);
+      big.position.set(2, 12.3, -15.4);
+      scene.add(big);
+    })();
 
     // حيطة عند آخر الخط وسقف — عشان مفيش فراغ أسود في الكادر
     var endWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 13, 26), wallMat);
@@ -1634,6 +1698,59 @@
       });
     }
 
+    /* ---- بروبس حقيقية ممسوحة ضوئيًا (Poly Haven، CC0) ---- */
+    var PROP_FILES = ['Barrel_01', 'plastic_crate_03', 'cardboard_box_01', 'metal_toolbox'];
+    var PROPS = {};
+    var propPlaced = false;
+    var PROP_PLAN = [
+      // [اسم البروب، x، z، دوران، مقياس]
+      ['Barrel_01', -8.6, -13.6, 0.4, 1],
+      ['Barrel_01', -8.1, -12.9, 1.9, 1],
+      ['Barrel_01', -7.5, -13.5, 3.1, 1],
+      ['Barrel_01', 15.2, -13.2, 0.9, 1],
+      ['Barrel_01', 15.9, -12.6, 2.2, 1],
+      ['plastic_crate_03', 9.4, -3.6, 0.3, 1],
+      ['plastic_crate_03', 10.2, -3.4, 1.2, 1],
+      ['plastic_crate_03', 9.8, -4.2, 2.4, 1],
+      ['plastic_crate_03', 12.6, -13.0, 0.7, 1],
+      ['cardboard_box_01', 7.4, -4.1, 0.2, 1],
+      ['cardboard_box_01', 7.9, -4.4, 1.1, 0.9],
+      ['cardboard_box_01', -10.4, -12.9, 2.0, 1],
+      ['metal_toolbox', -1.9, -12.4, 0.15, 1],
+      ['metal_toolbox', 4.2, -12.6, 2.6, 1]
+    ];
+
+    function placeProps() {
+      if (propPlaced) return;
+      propPlaced = true;
+      PROP_PLAN.forEach(function (p) {
+        var src = PROPS[p[0]];
+        if (!src) return;
+        var o = src.clone(true);
+        o.position.set(p[1], 0, p[2]);
+        o.rotation.y = p[3];
+        o.scale.setScalar(p[4]);
+        o.traverse(function (n) {
+          if (n.isMesh) {
+            n.castShadow = true;
+            n.receiveShadow = true;
+            if (n.material && n.material.isMeshStandardMaterial) n.material.envMapIntensity = 1.0;
+          }
+        });
+        scene.add(o);
+      });
+    }
+
+    if (THREE.GLTFLoader) {
+      var propLeft = PROP_FILES.length;
+      PROP_FILES.forEach(function (name) {
+        new THREE.GLTFLoader().load('assets/props/' + name + '/' + name + '.gltf', function (g) {
+          PROPS[name] = g.scene;
+          if (--propLeft === 0) placeProps();
+        }, undefined, function () { if (--propLeft === 0) placeProps(); });
+      });
+    }
+
     /* ------------------------------- الحركة ------------------------------ */
     var COOL = new THREE.Color(0x0f74c4);
     var WARM = new THREE.Color(0xe08a1e);
@@ -1854,9 +1971,9 @@
           seen.push(m);
           if (m.metalness < 0.55 || m.map || m.transparent) return;
           m.normalMap = TEX.metalN;
-          m.normalScale.set(0.45, 0.45);
+          m.normalScale.set(0.05, 0.05);
           m.roughnessMap = TEX.metalR;
-          m.roughness = 0.62;
+          m.roughness = 0.42;
           m.metalness = 1.0;
           m.envMapIntensity = 1.15;
           m.needsUpdate = true;
