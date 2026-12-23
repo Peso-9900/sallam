@@ -106,7 +106,7 @@
       wide: { pos: new THREE.Vector3(-2.9, 2.78, 9.2), target: new THREE.Vector3(0.05, 1.52, -1.0), fov: 52 },
       close: { pos: new THREE.Vector3(8.6, 2.25, 4.3), target: new THREE.Vector3(3.0, 1.1, -0.2), fov: 44 },
       // كادر متوسط على مستوى عين إنسان (١.٧٢ م) — العامل عند شباك غرفة التحكم
-      medium: { pos: new THREE.Vector3(-3.9, 1.66, -6.2), target: new THREE.Vector3(-2.45, 1.35, -2.0), fov: 52 }
+      medium: { pos: new THREE.Vector3(2.7, 1.66, -5.6), target: new THREE.Vector3(4.6, 1.22, -9.15), fov: 52 }
     };
     var viewName = 'wide';
     var camera = new THREE.PerspectiveCamera(54, 1, 0.1, 160);
