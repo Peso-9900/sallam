@@ -101,26 +101,30 @@
     scene.background = new THREE.Color(0x070a0d);
     scene.fog = new THREE.Fog(0x070a0d, 20, 46);
 
-    var VIEW = { target: new THREE.Vector3(0.7, 1.12, -0.1), d: 9.6, az: 0.24, el: 0.135 };
-    var camera = new THREE.PerspectiveCamera(50, 1, 0.1, 160);
+    // كادرين: زاوية تأسيسية منخفضة على طول الخط، وزاوية قريبة على الخزانات والتعبئة
+    var VIEWS = {
+      wide: { pos: new THREE.Vector3(-8.6, 2.35, 5.2), target: new THREE.Vector3(3.6, 1.1, -0.6), fov: 52 },
+      close: { pos: new THREE.Vector3(8.6, 2.25, 4.3), target: new THREE.Vector3(3.0, 1.1, -0.2), fov: 44 }
+    };
+    var viewName = 'wide';
+    var camera = new THREE.PerspectiveCamera(54, 1, 0.1, 160);
     function applyView() {
-      var ce = Math.cos(VIEW.el), se = Math.sin(VIEW.el);
-      camera.position.set(
-        VIEW.target.x + VIEW.d * Math.sin(VIEW.az) * ce,
-        VIEW.target.y + VIEW.d * se,
-        VIEW.target.z + VIEW.d * Math.cos(VIEW.az) * ce
-      );
-      camera.lookAt(VIEW.target);
+      var v = VIEWS[viewName] || VIEWS.wide;
+      camera.position.copy(v.pos);
+      camera.fov = v.fov;
+      camera.updateProjectionMatrix();
+      camera.lookAt(v.target);
+      if (controls) { controls.target.copy(v.target); controls.update(); }
     }
     applyView();
 
     var controls = null;
     if (THREE.OrbitControls) {
       controls = new THREE.OrbitControls(camera, renderer.domElement);
-      controls.target.copy(VIEW.target);
+      controls.target.copy(VIEWS.wide.target);
       controls.enableDamping = true;
       controls.dampingFactor = 0.07;
-      controls.minDistance = 6;
+      controls.minDistance = 3;
       controls.maxDistance = 26;
       controls.maxPolarAngle = Math.PI * 0.49;
       controls.update();
@@ -128,27 +132,30 @@
 
     /* ------------------------------- إضاءة ------------------------------- */
     scene.add(new THREE.HemisphereLight(0x26333f, 0x05070a, 0.26));
-    var key = new THREE.DirectionalLight(0xffcf9a, 1.7);
-    key.position.set(8, 12, 8);
+    var key = new THREE.DirectionalLight(0xffcf9a, 1.5);
+    key.position.set(6.5, 9.5, 5.5);
     key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.mapSize.set(512, 512);
     key.shadow.camera.near = 1;
     key.shadow.camera.far = 44;
-    key.shadow.camera.left = -14;
-    key.shadow.camera.right = 14;
-    key.shadow.camera.top = 12;
-    key.shadow.camera.bottom = -12;
+    key.shadow.camera.left = -13;
+    key.shadow.camera.right = 13;
+    key.shadow.camera.top = 11;
+    key.shadow.camera.bottom = -11;
     key.shadow.bias = -0.0008;
     scene.add(key);
-    var rim = new THREE.DirectionalLight(0xff8a3d, 0.6);
-    rim.position.set(-9, 5, -8);
+    var rim = new THREE.DirectionalLight(0xff8a3d, 0.62);
+    rim.position.set(-7, 4.5, -6);
     scene.add(rim);
     var fillL = new THREE.DirectionalLight(0x466f9e, 0.22);
-    fillL.position.set(-7, 3, 9);
+    fillL.position.set(-6, 2.5, 6);
     scene.add(fillL);
+    var work = new THREE.PointLight(0xffc07a, 1.0, 20, 2);
+    work.position.set(0.4, 6.0, 1.6);
+    scene.add(work);
 
     // لمبات سقف على طول الخط
-    [-5.5, 0, 5.5].forEach(function (x) {
+    [-5.5, 0, 5.5, 9.5].forEach(function (x) {
       var lamp = new THREE.PointLight(0xffc07a, 0.85, 16, 2);
       lamp.position.set(x, 5.6, 1.6);
       scene.add(lamp);
@@ -186,10 +193,20 @@
     scene.add(floor);
 
     var wallMat = new THREE.MeshStandardMaterial({ color: 0x12161b, roughness: 0.92, metalness: 0.08 });
-    var backWall = new THREE.Mesh(new THREE.BoxGeometry(44, 9, 0.4), wallMat);
-    backWall.position.set(0, 4.5, -7.5);
+    var backWall = new THREE.Mesh(new THREE.BoxGeometry(44, 12, 0.4), wallMat);
+    backWall.position.set(0, 6, -7.5);
     backWall.receiveShadow = true;
     scene.add(backWall);
+
+    // حيطة عند آخر الخط وسقف — عشان مفيش فراغ أسود في الكادر
+    var endWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 12, 26), wallMat);
+    endWall.position.set(14, 6, 0);
+    scene.add(endWall);
+    var ceiling = new THREE.Mesh(new THREE.PlaneGeometry(44, 16),
+      new THREE.MeshStandardMaterial({ color: 0x0e1216, roughness: 0.95, metalness: 0 }));
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.set(0, 9.4, -1);
+    scene.add(ceiling);
 
     var steel = new THREE.MeshStandardMaterial({ color: 0x3a4149, roughness: 0.5, metalness: 0.75 });
     for (var cx = -12; cx <= 12; cx += 4.5) {
@@ -204,6 +221,40 @@
       var m = new THREE.Mesh(new THREE.BoxGeometry(l[2], 0.012, l[3]), hazard);
       m.position.set(l[0], 0.006, l[1]);
       scene.add(m);
+    });
+
+    // عمق المشهد: مواسير على الحيطة الخلفية + درابزين ميزانين + صينية كابلات
+    var wallPipeMat = new THREE.MeshStandardMaterial({ color: 0x59636e, roughness: 0.45, metalness: 0.8 });
+    function wallPipe(y, r) {
+      var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 24, 12), wallPipeMat);
+      m.rotation.z = Math.PI / 2;
+      m.position.set(0, y, -7.0);
+      scene.add(m);
+      for (var x = -11; x <= 11; x += 3.6) {
+        var br = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.34), wallPipeMat);
+        br.position.set(x, y, -7.2);
+        scene.add(br);
+      }
+    }
+    wallPipe(3.05, 0.14);
+    wallPipe(2.45, 0.1);
+    wallPipe(3.7, 0.08);
+
+    var tray = new THREE.Mesh(new THREE.BoxGeometry(24, 0.08, 0.34),
+      new THREE.MeshStandardMaterial({ color: 0x4a525b, roughness: 0.6, metalness: 0.7 }));
+    tray.position.set(0, 4.35, -7.1);
+    scene.add(tray);
+
+    var railMat = new THREE.MeshStandardMaterial({ color: 0xc8a03a, roughness: 0.55, metalness: 0.6 });
+    for (var rx = -10; rx <= 10; rx += 4) {
+      var post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.1, 0.09), railMat);
+      post.position.set(rx, 3.05, -6.6);
+      scene.add(post);
+    }
+    [3.55, 3.05].forEach(function (y) {
+      var bar = new THREE.Mesh(new THREE.BoxGeometry(21, 0.07, 0.07), railMat);
+      bar.position.set(0, y, -6.6);
+      scene.add(bar);
     });
 
     var pipeMat = new THREE.MeshStandardMaterial({ color: 0x6b7681, roughness: 0.35, metalness: 0.9 });
@@ -364,29 +415,71 @@
     hxStand.castShadow = true;
     hx.add(hxStand);
 
-    var hxMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2a, roughness: 0.42, metalness: 0.8, emissive: 0x000000, emissiveIntensity: 0.6 });
-    var hxShell = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 1.9, 26), hxMat);
+    // جسم معدني لامع + أطواق + فلنجات + فوهات + لوحة اسم
+    var hxMat = new THREE.MeshStandardMaterial({ color: 0x9aa4ae, roughness: 0.28, metalness: 0.92, emissive: 0x000000, emissiveIntensity: 0.6 });
+    var hxShell = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 1.9, 28), hxMat);
     hxShell.rotation.z = Math.PI / 2;
     hxShell.position.set(0, 0.95, 0);
     hxShell.castShadow = true;
     hx.add(hxShell);
 
-    // أطواق على جسم المبادل
+    var tubeMat = new THREE.MeshStandardMaterial({ color: 0x7d8792, roughness: 0.3, metalness: 0.95 });
+    for (var ty = -0.18; ty <= 0.19; ty += 0.18) {
+      for (var tz = -0.18; tz <= 0.19; tz += 0.18) {
+        var tube = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.06, 10), tubeMat);
+        tube.rotation.z = Math.PI / 2;
+        tube.position.set(0.97, 0.95 + ty, tz);
+        hx.add(tube);
+      }
+    }
+
+    var flangeMat = new THREE.MeshStandardMaterial({ color: 0x6f7883, roughness: 0.35, metalness: 0.9 });
+    [-0.95, 0.95].forEach(function (dx) {
+      var fl = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.1, 30), flangeMat);
+      fl.rotation.z = Math.PI / 2;
+      fl.position.set(dx, 0.95, 0);
+      fl.castShadow = true;
+      hx.add(fl);
+      for (var k = 0; k < 8; k++) {
+        var bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.14, 6), tubeMat);
+        bolt.rotation.z = Math.PI / 2;
+        bolt.position.set(dx, 0.95 + Math.sin(k / 8 * Math.PI * 2) * 0.47, Math.cos(k / 8 * Math.PI * 2) * 0.47);
+        hx.add(bolt);
+      }
+    });
+
     var hxBand = new THREE.MeshStandardMaterial({ color: 0x5d6470, roughness: 0.4, metalness: 0.9 });
-    [-0.6, 0, 0.6].forEach(function (dx) {
-      var ring = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.03, 8, 26), hxBand);
+    [-0.45, 0, 0.45].forEach(function (dx) {
+      var ring = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.028, 8, 26), hxBand);
       ring.rotation.y = Math.PI / 2;
       ring.position.set(dx, 0.95, 0);
       hx.add(ring);
     });
-    // غطا الوشين
-    [-0.97, 0.97].forEach(function (dx) {
-      var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 26),
-        new THREE.MeshStandardMaterial({ color: 0x39424b, roughness: 0.45, metalness: 0.85 }));
-      cap.rotation.z = Math.PI / 2;
-      cap.position.set(dx, 0.95, 0);
-      hx.add(cap);
+
+    [[-0.55], [0.55]].forEach(function (nz) {
+      var noz = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.36, 14), flangeMat);
+      noz.position.set(nz[0], 1.37, 0);
+      hx.add(noz);
+      var nf = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.05, 16), flangeMat);
+      nf.position.set(nz[0], 1.56, 0);
+      hx.add(nf);
     });
+
+    var plateTex = tex(function (g, w, hh2) {
+      g.fillStyle = '#1c2126'; g.fillRect(0, 0, w, hh2);
+      g.fillStyle = '#f0a92b'; g.fillRect(0, 0, w, 34);
+      g.fillStyle = '#12151a'; g.font = 'bold 22px sans-serif';
+      g.fillText('HX-101', 12, 25);
+      g.fillStyle = '#cfd6de'; g.font = '15px sans-serif';
+      g.fillText('SHELL & TUBE  ·  2.8 MW', 12, 62);
+      g.fillStyle = '#7d8b9c'; g.font = '13px sans-serif';
+      g.fillText('STEAM 8 bar  ·  WATER/WATER', 12, 86);
+    }, 320, 100);
+    var plate = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.27),
+      new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.8 }));
+    plate.position.set(0, 0.95, 0.48);
+    hx.add(plate);
+
     contact(X_HX, 0, 2.4, 1.5, 0.85);
 
     // مؤشر حرارة المبادل
@@ -406,10 +499,14 @@
     hxNeedle.geometry.translate(0, 0.115, 0);
     hxNeedle.position.z = 0.085;
     hxGauge.add(hxNeedle);
-    var hxStem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.6, 8),
-      new THREE.MeshStandardMaterial({ color: 0x6b7681, roughness: 0.4, metalness: 0.9 }));
-    hxStem.position.set(X_HX + 0.1, 1.55, 0.2);
+    var hxStem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 10),
+      new THREE.MeshStandardMaterial({ color: 0x8d97a2, roughness: 0.35, metalness: 0.92 }));
+    hxStem.position.set(X_HX + 0.1, 1.62, 0.2);
     scene.add(hxStem);
+    var hxFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.05, 12),
+      new THREE.MeshStandardMaterial({ color: 0x8d97a2, roughness: 0.35, metalness: 0.92 }));
+    hxFoot.position.set(X_HX + 0.1, 1.29, 0.2);
+    scene.add(hxFoot);
 
     /* ---------------------------- مؤشر ضغط P-101 ------------------------- */
     var gauge = new THREE.Group();
@@ -434,10 +531,13 @@
     needleCap.rotation.x = Math.PI / 2;
     needleCap.position.z = 0.095;
     gauge.add(needleCap);
-    var gaugeStem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.45, 8),
-      new THREE.MeshStandardMaterial({ color: 0x6b7681, roughness: 0.4, metalness: 0.9 }));
-    gaugeStem.position.set(X_P1 + 1.3, 2.1, 0.0);
+    var stemMat = new THREE.MeshStandardMaterial({ color: 0x8d97a2, roughness: 0.35, metalness: 0.92 });
+    var gaugeStem = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.75, 10), stemMat);
+    gaugeStem.position.set(X_P1 + 1.3, 2.05, 0.0);
     scene.add(gaugeStem);
+    var gaugeFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.06, 14), stemMat);
+    gaugeFoot.position.set(X_P1 + 1.3, 1.66, 0.0);
+    scene.add(gaugeFoot);
 
     /* -------------------------------- المواسير --------------------------- */
     pipe(X_T1 + T_R, PIPE_Y, 0, X_P1 - 0.1, PIPE_Y, 0, 0.12);                 // سحب T-101
@@ -529,13 +629,23 @@
     // العبوات
     var bottleMat = new THREE.MeshStandardMaterial({ color: 0xa8cdf0, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.32 });
     var fillMat = new THREE.MeshStandardMaterial({ color: 0x2f8fd6, emissive: 0x1f6fae, emissiveIntensity: 0.9, roughness: 0.2 });
+    var capMat = new THREE.MeshStandardMaterial({ color: 0xd94b3a, roughness: 0.45, metalness: 0.3 });
     var bottles = [];
     for (var bi = 0; bi < 10; bi++) {
       var g = new THREE.Group();
-      var shell = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.62, 18), bottleMat);
-      shell.position.y = 0.31;
-      g.add(shell);
-      var inner = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 1, 16), fillMat);
+      var body = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.46, 18), bottleMat);
+      body.position.y = 0.23;
+      g.add(body);
+      var shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.19, 0.13, 18), bottleMat);
+      shoulder.position.y = 0.52;
+      g.add(shoulder);
+      var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.12, 14), bottleMat);
+      neck.position.y = 0.64;
+      g.add(neck);
+      var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.07, 14), capMat);
+      cap.position.y = 0.73;
+      g.add(cap);
+      var inner = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 1, 16), fillMat);
       inner.geometry.translate(0, 0.5, 0);
       inner.position.y = 0.02;
       inner.scale.y = 0.001;
@@ -683,7 +793,7 @@
         var targetX = -1.2 + i * 0.44;
         b.group.position.x += (targetX - b.group.position.x) * Math.min(1, dt * 12);
         var f = Math.max(0, Math.min(1, src.fill || 0));
-        b.inner.scale.y = Math.max(0.001, f * 0.58);
+        b.inner.scale.y = Math.max(0.001, f * 0.5);
       }
 
       // شموس الإنذار
@@ -721,10 +831,9 @@
       resize: resize,
       camera: camera,
       state: st,
-      resetView: function () {
-        applyView();
-        if (controls) { controls.target.copy(VIEW.target); controls.update(); }
-      },
+      resetView: function () { applyView(); },
+      setView: function (name) { viewName = (name === 'close') ? 'close' : 'wide'; applyView(); return viewName; },
+      viewName: function () { return viewName; },
       debug: function () {
         return {
           frames: frames,
