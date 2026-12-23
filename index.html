@@ -73,6 +73,50 @@
       <div class="proc-chips" id="proc-chips"></div>
     </div>
 
+    <!-- لوحة خط الإنتاج: حالة كل مرحلة + حالة الخط -->
+    <div class="card line-card" id="line-card" hidden>
+      <div class="card-head">
+        <span class="card-title">خط الإنتاج</span>
+        <span class="card-note" id="line-state">—</span>
+      </div>
+
+      <div class="line-summary">
+        <div class="line-stat"><span>الخط</span><b id="line-run">واقف</b></div>
+        <div class="line-stat"><span>السريان</span><b id="line-flow">0 لتر/ث</b></div>
+        <div class="line-stat"><span>العبوات</span><b id="line-bottles">0 / 0</b></div>
+        <div class="line-stat"><span>الحماية</span><b id="line-trips">سليمة</b></div>
+      </div>
+
+      <div class="line-stages">
+        <div class="line-stage" id="st-t1">
+          <div class="ls-head"><span class="ls-name">T-101 خزان التغذية</span><span class="ls-lamp" data-lamp="t1"></span></div>
+          <div class="ls-bar"><i id="st-t1-bar"></i></div>
+          <div class="ls-vals"><b id="st-t1-pct">0%</b><span id="st-t1-temp">25°</span></div>
+        </div>
+        <div class="line-stage" id="st-p1">
+          <div class="ls-head"><span class="ls-name">P-101 مضخة التغذية</span><span class="ls-lamp" data-lamp="p1"></span></div>
+          <div class="ls-vals"><b id="st-p1-flow">0 لتر/ث</b><span id="st-p1-press">0.0 بار</span></div>
+        </div>
+        <div class="line-stage" id="st-hx">
+          <div class="ls-head"><span class="ls-name">HX-101 مبادل حراري</span><span class="ls-lamp" data-lamp="hx"></span></div>
+          <div class="ls-vals"><b id="st-hx-temp">25°</b><span id="st-hx-out">خروج —</span></div>
+        </div>
+        <div class="line-stage" id="st-t2">
+          <div class="ls-head"><span class="ls-name">T-102 خزان المنتج</span><span class="ls-lamp" data-lamp="t2"></span></div>
+          <div class="ls-bar"><i id="st-t2-bar"></i></div>
+          <div class="ls-vals"><b id="st-t2-pct">0%</b><span id="st-t2-temp">25°</span></div>
+        </div>
+        <div class="line-stage" id="st-p2">
+          <div class="ls-head"><span class="ls-name">P-102 مضخة النقل</span><span class="ls-lamp" data-lamp="p2"></span></div>
+          <div class="ls-vals"><b id="st-p2-flow">0 لتر/ث</b><span id="st-p2-press">0.0 بار</span></div>
+        </div>
+        <div class="line-stage" id="st-fill">
+          <div class="ls-head"><span class="ls-name">التعبئة والسير</span><span class="ls-lamp" data-lamp="fill"></span></div>
+          <div class="ls-vals"><b id="st-fill-state">مقفول</b><span id="st-fill-count">0 عبوة</span></div>
+        </div>
+      </div>
+    </div>
+
     <div class="machine">
 
       <!-- الموتور -->

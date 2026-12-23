@@ -556,6 +556,7 @@
     if (plant3d) plant3d.update(rt.snap);
     if (line3d) line3d.update(rt.snap);
     updatePlant3DOverlay(rt.snap);
+    updateLineCard(rt.snap);
   }
 
   function rafLoop() {
@@ -1270,6 +1271,85 @@
     if (c) { c.textContent = pr.outletOpen ? 'صمام الطرد مفتوح' : 'صمام الطرد مقفول'; c.classList.toggle('on', !!pr.outletOpen); }
     if (l) { l.textContent = 'المنسوب ' + Math.round(pr.levelPct) + '%'; l.classList.toggle('on', pr.levelPct > 15); }
     if (p) { p.textContent = pr.pressure.toFixed(1) + ' بار'; p.classList.toggle('on', pr.pressure > 1); }
+  }
+
+  /* ============================ لوحة الخط =========================== */
+
+  function lamp(el, state) {
+    if (!el) return;
+    el.classList.toggle('on', state === 'on');
+    el.classList.toggle('warn', state === 'warn');
+    el.classList.toggle('bad', state === 'bad');
+  }
+
+  function updateLineCard(snap) {
+    var card = $('#line-card');
+    if (!card) return;
+    var L = snap.line;
+    card.hidden = !L;
+
+    // كروت المحطة الواحدة مالهاش معنى في الخط
+    ['.motor-card', '.conveyor-card', '.io-card', '#process-card'].forEach(function (q) {
+      var el = $(q);
+      if (el && L) el.style.display = 'none';
+      else if (el && !L) el.style.display = '';
+    });
+    if (!L) return;
+
+    var set = function (id, txt, cls) {
+      var el = $(id);
+      if (!el) return;
+      el.textContent = txt;
+      if (cls !== undefined) { el.classList.remove('on', 'bad'); if (cls) el.classList.add(cls); }
+    };
+
+    var running = L.p1.on || L.p2.on || L.filler.conveyor;
+    var trips = L.trips.any;
+    set('#line-state', trips ? 'فصل حماية' : (running ? 'الخط شغال' : 'الخط واقف'));
+    set('#line-run', running ? 'شغال' : 'واقف', running ? 'on' : '');
+    set('#line-flow', (L.p1.q + L.p2.fillQ).toFixed(0) + ' لتر/ث');
+    set('#line-bottles', L.filler.filled + ' / ' + L.filler.packed);
+    set('#line-trips', trips ? 'فاصلة' : 'سليمة', trips ? 'bad' : '');
+
+    // T-101
+    set('#st-t1-pct', Math.round(L.t1.pct) + '%');
+    set('#st-t1-temp', Math.round(L.t1.temp) + '°');
+    var b1 = $('#st-t1-bar');
+    if (b1) {
+      b1.style.width = Math.max(0, Math.min(100, L.t1.pct)) + '%';
+      b1.classList.toggle('low', L.t1.pct < 15);
+    }
+    lamp(document.querySelector('[data-lamp="t1"]'), L.t1.pct < 12 ? 'bad' : (L.alarms.lowT1 || L.alarms.highT1 ? 'warn' : 'on'));
+
+    // P-101
+    set('#st-p1-flow', L.p1.q.toFixed(0) + ' لتر/ث');
+    set('#st-p1-press', L.p1.pressure.toFixed(1) + ' بار');
+    lamp(document.querySelector('[data-lamp="p1"]'), L.p1.on ? 'on' : (trips ? 'bad' : ''));
+
+    // HX
+    set('#st-hx-temp', Math.round(L.hx.tOut) + '°');
+    set('#st-hx-out', L.hx.heater ? 'سخان شغال' : 'سخان مقفول');
+    lamp(document.querySelector('[data-lamp="hx"]'), L.alarms.hxTemp ? 'bad' : (L.hx.heater ? 'on' : ''));
+
+    // T-102
+    set('#st-t2-pct', Math.round(L.t2.pct) + '%');
+    set('#st-t2-temp', Math.round(L.t2.temp) + '°');
+    var b2 = $('#st-t2-bar');
+    if (b2) {
+      b2.style.width = Math.max(0, Math.min(100, L.t2.pct)) + '%';
+      b2.classList.toggle('low', L.t2.pct < 15);
+    }
+    lamp(document.querySelector('[data-lamp="t2"]'), L.alarms.highT2 ? 'warn' : (L.t2.pct > 12 ? 'on' : 'bad'));
+
+    // P-102
+    set('#st-p2-flow', (L.p2.fillQ || 0).toFixed(1) + ' لتر/ث');
+    set('#st-p2-press', L.p2.pressure.toFixed(1) + ' بار');
+    lamp(document.querySelector('[data-lamp="p2"]'), L.p2.on ? 'on' : '');
+
+    // التعبئة
+    set('#st-fill-state', L.filler.valve ? 'بيعبّي' : (L.filler.conveyor ? 'السير ماشي' : 'مقفول'));
+    set('#st-fill-count', L.filler.filled + ' عبوة');
+    lamp(document.querySelector('[data-lamp="fill"]'), L.alarms.spill ? 'bad' : (L.filler.conveyor ? 'on' : ''));
   }
 
   /* ============================== التحقق ============================ */

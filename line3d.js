@@ -103,7 +103,7 @@
 
     // كادرين: زاوية تأسيسية منخفضة على طول الخط، وزاوية قريبة على الخزانات والتعبئة
     var VIEWS = {
-      wide: { pos: new THREE.Vector3(-8.6, 2.35, 5.2), target: new THREE.Vector3(3.6, 1.1, -0.6), fov: 52 },
+      wide: { pos: new THREE.Vector3(-2.9, 2.78, 9.2), target: new THREE.Vector3(0.05, 1.52, -1.0), fov: 52 },
       close: { pos: new THREE.Vector3(8.6, 2.25, 4.3), target: new THREE.Vector3(3.0, 1.1, -0.2), fov: 44 }
     };
     var viewName = 'wide';
@@ -687,6 +687,21 @@
     contact(X_T2 - 1.2, -1.8, 1.0, 1.0, 0.6);
 
     /* ------------------------------- الحركة ------------------------------ */
+    var COOL = new THREE.Color(0x0f74c4);
+    var WARM = new THREE.Color(0xe08a1e);
+    var tmpCol = new THREE.Color();
+    function tint(temp) {
+      var k = Math.max(0, Math.min(1, (temp - 28) / 10));   // ٢٨° أزرق → ٣٨° دافي
+      tmpCol.copy(COOL).lerp(WARM, k);
+      return tmpCol;
+    }
+    function tintInto(mat, temp, glow) {          // لون + إضاءة ذاتية بنفس الحرارة
+      var c = tint(temp);
+      mat.color.copy(c);
+      if (mat.emissive) mat.emissive.copy(c).multiplyScalar(glow);
+      return c;
+    }
+
     var st = {
       t1: 0.7, t2: 0.1, t1Temp: 25, t2Temp: 25,
       q1: 0, q2: 0, fillQ: 0, p1: 0, hxOut: 25,
@@ -739,11 +754,11 @@
       tank2.liquid.scale.y = h2;
       tank2.surface.position.y = 0.26 + h2;
       tank2.waterline.position.y = 0.26 + h2;
-      var hot2 = Math.max(0, Math.min(1, (st.t2Temp - 30) / 25));
-      tank2.liqMat.color.setHex(hot2 > 0.5 ? 0xc26a2a : 0x1168b4);
-      tank2.surfMat.color.setHex(hot2 > 0.5 ? 0xf0a05a : 0x59b6ef);
+      var hot2 = Math.max(0, Math.min(1, (st.t2Temp - 30) / 20));
+      tintInto(tank2.liqMat, st.t2Temp, 0.55);
+      tintInto(tank2.surfMat, st.t2Temp + 6, 0.8);
       tank2.glow.position.y = 0.3 + h2 * 0.8;
-      tank2.glow.color.setHex(hot2 > 0.5 ? 0xff9a4d : 0x4fb4ff);
+      tank2.glow.color.copy(tint(st.t2Temp + 14));
 
       // المضخات
       imp1 += dt * (st.q1 / 44) * 24;
@@ -775,6 +790,8 @@
       vDisch.material.color.setHex(st.pump1 ? 0x37d67a : 0xd94b3a);
 
       // تيار التعبئة
+      tintInto(fillMat, st.t2Temp, 0.75);
+      tintInto(streamMat, st.t2Temp + 6, 1.1);
       var filling = st.fillValve && st.fillQ > 0.2;
       stream.visible = filling;
       if (filling) {
@@ -833,6 +850,15 @@
       state: st,
       resetView: function () { applyView(); },
       setView: function (name) { viewName = (name === 'close') ? 'close' : 'wide'; applyView(); return viewName; },
+      setCam: function (px, py, pz, tx, ty, tz, fov) {
+        var v = VIEWS[viewName];
+        v.pos.set(px, py, pz); v.target.set(tx, ty, tz); if (fov) v.fov = fov;
+        applyView(); return viewName;
+      },
+      colors: function () {
+        return { t1: tank1.liqMat.color.getHexString(), t2: tank2.liqMat.color.getHexString(),
+                 fill: fillMat.color.getHexString(), t1Temp: st.t1Temp, t2Temp: st.t2Temp };
+      },
       viewName: function () { return viewName; },
       debug: function () {
         return {
