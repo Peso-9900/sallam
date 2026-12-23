@@ -145,6 +145,7 @@
     key.shadow.camera.top = 11;
     key.shadow.camera.bottom = -11;
     key.shadow.bias = -0.0008;
+    key.shadow.normalBias = 0.035;
     scene.add(key);
     var rim = new THREE.DirectionalLight(0xff8a3d, 0.62);
     rim.position.set(-7, 4.5, -6);
@@ -203,8 +204,110 @@
       if (hasN) out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
       if (hasU) out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       out.setIndex(idx);
+      var col = new Float32Array(pos.length);
+      for (var c = 0; c < col.length; c++) col[c] = 1;
+      out.setAttribute('color', new THREE.BufferAttribute(col, 3));
       out.computeBoundingSphere();
       return out;
+    }
+
+    var DYN = [];
+    function dyn(o) { if (o) DYN.push(o); return o; }
+
+    var AO_BOXES = [];
+    var AO_BAKE_MS = 0, AO_BAKE_MESHES = 0;
+    function collectAOBoxes(root) {
+      root.traverse(function (o) {
+        if (!o.isMesh || !o.geometry) return;
+        if (o.material && o.material.transparent) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        var bb = new THREE.Box3().setFromObject(o);
+        if (bb.isEmpty()) return;
+        var sz = bb.getSize(new THREE.Vector3());
+        if (sz.x * sz.y * sz.z < 0.0004) return;      // مسامير وبراغي مش بتعمل ظل محسوس
+        AO_BOXES.push(bb);
+      });
+    }
+
+    var AO_GRID = null;
+    function buildAOGrid() {
+      var cell = 1.1, map = {};
+      function key(x, y, z) { return (Math.floor(x / cell)) + ',' + (Math.floor(y / cell)) + ',' + (Math.floor(z / cell)); }
+      AO_BOXES.forEach(function (bb, i) {
+        for (var x = bb.min.x; x <= bb.max.x + cell; x += cell) {
+          for (var y = Math.max(0, bb.min.y); y <= bb.max.y + cell; y += cell) {
+            for (var z = bb.min.z; z <= bb.max.z + cell; z += cell) {
+              var k = key(x, y, z);
+              (map[k] || (map[k] = [])).push(i);
+            }
+          }
+        }
+      });
+      AO_GRID = { cell: cell, map: map, key: key };
+    }
+
+    function occupied(x, y, z) {
+      var g = AO_GRID, list = g.map[g.key(x, y, z)];
+      if (!list) return false;
+      for (var i = 0; i < list.length; i++) {
+        var bb = AO_BOXES[list[i]];
+        if (x > bb.min.x - 0.01 && x < bb.max.x + 0.01 &&
+            y > bb.min.y - 0.01 && y < bb.max.y + 0.01 &&
+            z > bb.min.z - 0.01 && z < bb.max.z + 0.01) return true;
+      }
+      return false;
+    }
+
+    // اتجاهات نصف كرة ثابتة
+    var AO_DIRS = (function () {
+      var out = [];
+      for (var i = 0; i < 9; i++) {
+        var a = (i / 9) * Math.PI * 2;
+        var r = 0.35 + 0.55 * ((i % 3) / 2);
+        out.push([Math.cos(a) * r, Math.sqrt(Math.max(0.05, 1 - r * r)), Math.sin(a) * r]);
+      }
+      return out;
+    })();
+
+    function bakeVertexAO(meshes, maxDist) {
+      maxDist = maxDist || 1.1;
+      var steps = 5;
+      meshes.forEach(function (mesh) {
+        var geo = mesh.geometry;
+        var pos = geo.attributes.position, nor = geo.attributes.normal;
+        if (!pos || !nor) return;
+        var colors = new Float32Array(pos.count * 3);
+        var m = mesh.matrixWorld, nm = new THREE.Matrix3().getNormalMatrix(m);
+        var v = new THREE.Vector3(), n = new THREE.Vector3();
+        for (var i = 0; i < pos.count; i++) {
+          v.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(m);
+          n.set(nor.getX(i), nor.getY(i), nor.getZ(i)).applyMatrix3(nm).normalize();
+          var occ = 0;
+          for (var d = 0; d < AO_DIRS.length; d++) {
+            var dir = AO_DIRS[d];
+            // اتجاه في نصف الكرة حول النرمال
+            var tx = -n.z, ty = 0, tz = n.x;              // تماس أفقي
+            var tl = Math.sqrt(tx * tx + tz * tz) || 1;
+            tx /= tl; tz /= tl;
+            var bx = n.y * tz - n.z * ty, by = n.z * tx - n.x * tz, bz = n.x * ty - n.y * tx;
+            var dx = tx * dir[0] + bx * dir[2] + n.x * dir[1];
+            var dy = ty * dir[0] + by * dir[2] + n.y * dir[1];
+            var dz = tz * dir[0] + bz * dir[2] + n.z * dir[1];
+            for (var st = 1; st <= steps; st++) {
+              var t = (st / steps) * maxDist;
+              if (occupied(v.x + dx * t, v.y + dy * t, v.z + dz * t)) {
+                occ += 1 - (st - 1) / steps;
+                break;
+              }
+            }
+          }
+          var ao = 1 - 0.78 * (occ / AO_DIRS.length);
+          if (n.y < 0.2) ao *= 0.92;                      // وشوش لتحت أغمق شوية
+          ao = Math.max(0.25, Math.min(1, ao));
+          colors[i * 3] = ao; colors[i * 3 + 1] = ao; colors[i * 3 + 2] = ao;
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      });
     }
 
     function bakeStatic(group, keep) {
@@ -231,9 +334,12 @@
       order.forEach(function (k) {
         var bk = buckets[k];
         if (!bk.geos.length) return;
-        var mesh = new THREE.Mesh(mergeGeos(bk.geos), bk.mat);
+        var mat = bk.mat.clone();
+        mat.vertexColors = true;
+        var mesh = new THREE.Mesh(mergeGeos(bk.geos), mat);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+        mesh.userData.bakedAO = true;
         group.add(mesh);
       });
       return group;
@@ -248,7 +354,7 @@
       scene.add(m);
     }
 
-    var floor = new THREE.Mesh(new THREE.PlaneGeometry(44, 24),
+    var floor = new THREE.Mesh(new THREE.PlaneGeometry(44, 24, 88, 48),
       new THREE.MeshStandardMaterial({ map: concreteTex(), roughness: 0.95, metalness: 0, color: 0x4a5057 }));
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
@@ -723,6 +829,7 @@
 
       contact(x, 0, 3.0, 3.0, 0.85);
       bakeStatic(g, [liq, surf, line, sgLiq]);
+      dyn(liq); dyn(surf); dyn(line); dyn(sgLiq);
       return { group: g, liquid: liq, liqMat: liqMat, surface: surf, surfMat: surfMat, waterline: line, glow: glow, sight: sgLiq };
     }
     var tank1 = tank(X_T1, 'T-101 · FEED TANK');
@@ -872,6 +979,7 @@
 
       contact(x - 0.2, 0, 2.6, 1.5, 0.9);
       bakeStatic(g, [impeller, fan]);
+      dyn(impeller); dyn(fan);
       return { group: g, impeller: impeller, fanBlades: fanBlades, motorMat: motorMat };
     }
     var pump1 = pump(X_P1, 0x2c6f9c);
@@ -973,6 +1081,7 @@
     hxNeedle.geometry.translate(0, 0.115, 0);
     hxNeedle.position.z = 0.085;
     hxGauge.add(hxNeedle);
+    dyn(hxNeedle);
     var hxStem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 10),
       new THREE.MeshStandardMaterial({ color: 0x8d97a2, roughness: 0.35, metalness: 0.92 }));
     hxStem.position.set(X_HX + 0.1, 1.62, 0.2);
@@ -1000,6 +1109,7 @@
     needle.geometry.translate(0, 0.165, 0);
     needle.position.z = 0.09;
     gauge.add(needle);
+    dyn(needle);
     var needleCap = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 12),
       new THREE.MeshStandardMaterial({ color: 0x1a1e22 }));
     needleCap.rotation.x = Math.PI / 2;
@@ -1044,8 +1154,8 @@
       scene.add(g);
       return handle;
     }
-    var vFeed = valve(X_T1 - 1.6, 3.4, 0);       // V-101
-    var vDisch = valve(X_P1 + 0.5, 1.5, 0);      // V-102
+    var vFeed = dyn(valve(X_T1 - 1.6, 3.4, 0));   // V-101
+    var vDisch = dyn(valve(X_P1 + 0.5, 1.5, 0));  // V-102
 
     /* --------------------------- السير والتعبئة -------------------------- */
     var beltGroup = new THREE.Group();
@@ -1078,7 +1188,7 @@
     });
 
     // رأس التعبئة
-    var headGroup = new THREE.Group();
+    var headGroup = dyn(new THREE.Group());
     headGroup.position.set(-1.2, 1.05, 0);
     beltGroup.add(headGroup);
     var headBody = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.22, 0.3, 18),
@@ -1127,6 +1237,7 @@
       g.position.set(-1.2 + bi * 0.44, 0.7, 0);
       g.visible = false;
       beltGroup.add(g);
+      dyn(g);
       bottles.push({ group: g, inner: inner, fill: -1 });
     }
 
@@ -1216,6 +1327,7 @@
       opts = opts || {};
       var g = new THREE.Group();
       scene.add(g);
+      dyn(g);
 
       // الرجل: فخذ + رُكبة (مفصل حقيقي) + سمانة + جزمة
       var legs = [0, 1].map(function (i) {
@@ -1585,6 +1697,26 @@
       })();
     })();
 
+    /* دمج كل الهندسة الساكنة في المشهد + خبز الإضاءة المحيطة في ألوان الرؤوس */
+    collectAOBoxes(scene);
+    bakeStatic(scene, DYN);
+    (function () {
+      var t0 = (root.performance || Date).now();
+      buildAOGrid();
+      // الخبز على الأرض بس: هي السطح اللي بيبان عليه ظل التلامس،
+      // والأجسام المنحنية بتخبز نفسها وتطلع خطوط — فبنسيبها للـAO الحقيقي.
+      var merged = [];
+      scene.traverse(function (o) {
+        if (!o.isMesh || !o.userData.bakedAO) return;
+        var bb = new THREE.Box3().setFromObject(o);
+        var sz = bb.getSize(new THREE.Vector3());
+        if (sz.y < 0.35 && sz.x > 12 && sz.z > 8) merged.push(o);   // الأرض
+      });
+      bakeVertexAO(merged, 1.2);
+      AO_BAKE_MS = Math.round((root.performance || Date).now() - t0);
+      AO_BAKE_MESHES = merged.length;
+    })();
+
     /* ---------------- عدسة: tilt-shift + تدريج لوني (photographic pass) ---------------- */
     var POST = {
       on: true, focus: 0.455, band: 0.075, falloff: 0.19, falloffB: 0.40, amount: 7,
@@ -1859,7 +1991,7 @@
       levels: [
         { name: 'full',  dpr: 2,    ao: true,  aoDiv: 2, shadow: 1024, grain: 0.008, postAmount: 7 },
         { name: 'high',  dpr: 1.5,  ao: true,  aoDiv: 2, shadow: 1024, grain: 0.006, postAmount: 7 },
-        { name: 'mid',   dpr: 1.25, ao: true,  aoDiv: 3, shadow: 768,  grain: 0,     postAmount: 6 },
+        { name: 'mid',   dpr: 1.25, ao: false, aoDiv: 3, shadow: 768,  grain: 0,     postAmount: 6 },
         { name: 'low',   dpr: 1,    ao: false, aoDiv: 3, shadow: 512,  grain: 0,     postAmount: 5 }
       ],
       applied: -1,
@@ -2018,8 +2150,9 @@
     initPost();
     resize();
     // على الموبايل ابدأ من مستوى أقل من أول لحظة، والقياس يرفعه لو الجهاز قادر
+    // الموبايل: AO مخبوز على الأرض، من غير pass نورمال/عمق خالص، DPR 1.25 وظل 768
     if ((root.matchMedia && root.matchMedia('(pointer: coarse)').matches) || (root.innerWidth || 1200) < 820) {
-      applyQuality(1);
+      applyQuality(2);
     }
     if (root.ResizeObserver) new ResizeObserver(resize).observe(host);
     else root.addEventListener('resize', resize);
@@ -2053,6 +2186,7 @@
       },
       info: function () {
         return { calls: lastInfo.calls, tris: lastInfo.tris,
+                 bakeMs: AO_BAKE_MS, bakedMeshes: AO_BAKE_MESHES, boxes: AO_BOXES.length,
                  textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries,
                  dpr: renderer.getPixelRatio(), size: [renderer.domElement.width, renderer.domElement.height],
                  aoDiv: POST.aoDiv, ao: POST.ao, shadows: key.shadow.mapSize.x };
