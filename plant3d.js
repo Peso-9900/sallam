@@ -85,12 +85,12 @@
     scene.fog = new THREE.Fog(0x0b0e12, 16, 34);
 
     var camera = new THREE.PerspectiveCamera(42, W / H, 0.1, 120);
-    camera.position.set(5.4, 3.5, 6.4);
+    camera.position.set(-7.9, 3.0, 5.9);
 
     var controls = null;
     if (THREE.OrbitControls) {
       controls = new THREE.OrbitControls(camera, renderer.domElement);
-      controls.target.set(0.1, 0.95, 0);
+      controls.target.set(-0.1, 1.0, -0.3);
       controls.enableDamping = true;
       controls.dampingFactor = 0.07;
       controls.minDistance = 3.2;
@@ -98,7 +98,7 @@
       controls.maxPolarAngle = Math.PI * 0.49;
       controls.update();
     } else {
-      camera.lookAt(0.1, 0.95, 0);
+      camera.lookAt(-0.1, 1.0, -0.3);
     }
 
     /* ------------------------------ الإضاءة ------------------------------ */
@@ -124,6 +124,33 @@
     var workLight = new THREE.PointLight(0xffd9a0, 0.55, 16, 2);
     workLight.position.set(1.2, 3.6, 1.4);
     scene.add(workLight);
+
+    /* --------------------------- ظل التلامس ---------------------------- */
+    var shadowTex = (function () {
+      var c = document.createElement('canvas');
+      c.width = c.height = 128;
+      var g = c.getContext('2d');
+      var grd = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+      grd.addColorStop(0, 'rgba(0,0,0,0.62)');
+      grd.addColorStop(0.45, 'rgba(0,0,0,0.30)');
+      grd.addColorStop(0.75, 'rgba(0,0,0,0.10)');
+      grd.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    })();
+
+    function contactShadow(parent, x, z, w, d, op) {
+      var m = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, d),
+        new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: op == null ? 1 : op })
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(x, 0.008, z);
+      m.renderOrder = 1;
+      parent.add(m);
+      return m;
+    }
 
     /* ------------------------------ الأرض ------------------------------- */
     var floor = new THREE.Mesh(
@@ -153,6 +180,34 @@
     side.position.set(-9.4, 3.5, -0.2);
     side.receiveShadow = true;
     scene.add(side);
+
+    var front = new THREE.Mesh(new THREE.BoxGeometry(26, 7, 0.4), wallMat);
+    front.position.set(0, 3.5, 7.2);
+    front.receiveShadow = true;
+    scene.add(front);
+
+    // حيطة نهاية الخط (الجهة البعيدة) — بتقفل المشهد بدل الفراغ
+    var endWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 7, 14), wallMat);
+    endWall.position.set(9.2, 3.5, 0.4);
+    endWall.receiveShadow = true;
+    scene.add(endWall);
+
+    // لوحة كبيرة على حيطة النهاية
+    var endSign = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.5, 4.2),
+      new THREE.MeshStandardMaterial({ color: 0x2b3138, roughness: 0.7, metalness: 0.4 }));
+    endSign.position.set(8.96, 3.2, 0.2);
+    scene.add(endSign);
+    var endStripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 4.2),
+      new THREE.MeshStandardMaterial({ color: 0xd9a02a, roughness: 0.7, emissive: 0x2a1e04, emissiveIntensity: 0.6 }));
+    endStripe.position.set(8.94, 2.5, 0.2);
+    scene.add(endStripe);
+
+    var winMat = new THREE.MeshStandardMaterial({ color: 0x7f93a8, emissive: 0x2a3a4c, emissiveIntensity: 0.5, roughness: 0.6 });
+    for (var wx = -6; wx <= 6; wx += 4) {
+      var win = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.1, 0.06), winMat);
+      win.position.set(wx, 5.1, 6.98);
+      scene.add(win);
+    }
 
     // أعمدة معدنية
     var steel = new THREE.MeshStandardMaterial({ color: 0x3a4149, roughness: 0.55, metalness: 0.7 });
@@ -223,37 +278,66 @@
     machine.add(motor);
 
     var motorBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.3, 0.3, 1.0, 28),
-      new THREE.MeshStandardMaterial({ color: 0x2c5f86, roughness: 0.5, metalness: 0.6 })
+      new THREE.CylinderGeometry(0.31, 0.31, 1.42, 36),
+      new THREE.MeshStandardMaterial({ color: 0x2b5d84, roughness: 0.46, metalness: 0.62 })
     );
     motorBody.rotation.z = Math.PI / 2;
     motorBody.castShadow = true;
     motor.add(motorBody);
 
-    // زعانف التبريد
-    var finMat = new THREE.MeshStandardMaterial({ color: 0x2a5f8d, roughness: 0.5, metalness: 0.6 });
-    for (var f = -0.38; f <= 0.38; f += 0.19) {
-      var fin = new THREE.Mesh(new THREE.TorusGeometry(0.315, 0.014, 6, 22), finMat);
+    var finMat = new THREE.MeshStandardMaterial({ color: 0x2a5578, roughness: 0.55, metalness: 0.6 });
+    for (var f = -0.52; f <= 0.52; f += 0.26) {
+      var fin = new THREE.Mesh(new THREE.TorusGeometry(0.325, 0.012, 6, 26), finMat);
       fin.rotation.y = Math.PI / 2;
       fin.position.x = f;
       motor.add(fin);
     }
-    [-0.5, 0.5].forEach(function (ex) {
-      var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 28), darkMetal);
-      cap.rotation.z = Math.PI / 2;
-      cap.position.x = ex;
-      motor.add(cap);
-    });
-    var term = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.2), darkMetal);
-    term.position.set(0.1, 0.3, 0);
-    motor.add(term);
 
-    // قاعدة الموتور
-    var base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 0.7), frameMat);
-    base.position.set(-3.95, 0.34, 0);
-    base.castShadow = true;
-    base.receiveShadow = true;
-    machine.add(base);
+    var bellMat = new THREE.MeshStandardMaterial({ color: 0x24506f, roughness: 0.42, metalness: 0.7 });
+    [-0.75, 0.75].forEach(function (ex) {
+      var bell = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.245, 0.16, 32), bellMat);
+      bell.rotation.z = Math.PI / 2;
+      bell.position.x = ex;
+      bell.castShadow = true;
+      motor.add(bell);
+      var rim = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.017, 8, 30),
+        new THREE.MeshStandardMaterial({ color: 0x9aa5b0, roughness: 0.35, metalness: 0.9 }));
+      rim.rotation.y = Math.PI / 2;
+      rim.position.x = ex + (ex > 0 ? 0.08 : -0.08);
+      motor.add(rim);
+    });
+
+    var term = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.26), darkMetal);
+    term.position.set(0.06, 0.35, 0);
+    term.castShadow = true;
+    motor.add(term);
+    var termLid = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.04, 0.29),
+      new THREE.MeshStandardMaterial({ color: 0x3a434c, roughness: 0.5, metalness: 0.7 }));
+    termLid.position.set(0.06, 0.46, 0);
+    motor.add(termLid);
+    var termCable = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.5, 8),
+      new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: 0.95 }));
+    termCable.rotation.z = 0.5;
+    termCable.position.set(0.16, 0.6, 0);
+    motor.add(termCable);
+
+    var plate = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.18),
+      new THREE.MeshStandardMaterial({ color: 0xb8c0c9, roughness: 0.4, metalness: 0.6 }));
+    plate.position.set(-0.1, 0.06, 0.305);
+    motor.add(plate);
+
+    [-0.42, 0.42].forEach(function (fx) {
+      var foot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.5), frameMat);
+      foot.position.set(fx, -0.36, 0);
+      foot.castShadow = true;
+      motor.add(foot);
+    });
+
+    var outShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.34, 14),
+      new THREE.MeshStandardMaterial({ color: 0xc7ced6, roughness: 0.22, metalness: 1 }));
+    outShaft.rotation.z = Math.PI / 2;
+    outShaft.position.x = 0.94;
+    motor.add(outShaft);
 
     // مروحة التبريد (بتلف)
     var fanPivot = new THREE.Group();
@@ -330,7 +414,7 @@
 
     /* ------------------------------ اللمبة ------------------------------- */
     var lampGroup = new THREE.Group();
-    lampGroup.position.set(3.4, 0, 0.7);
+    lampGroup.position.set(3.55, 0, -0.15);
     machine.add(lampGroup);
 
     var lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 1.9, 12), darkMetal);
@@ -346,12 +430,12 @@
     var bulbMat = new THREE.MeshStandardMaterial({
       color: 0x3a3a30, emissive: 0xffd48a, emissiveIntensity: 0, roughness: 0.3
     });
-    var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), bulbMat);
+    var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 12), bulbMat);
     bulb.position.y = 1.9;
     lampGroup.add(bulb);
 
     var lampLight = new THREE.PointLight(0xffce7a, 0, 9, 2);
-    lampLight.position.set(3.4, 1.85, 0.7);
+    lampLight.position.set(3.55, 1.85, -0.15);
     machine.add(lampLight);
 
     /* --------------------------- برج الإشارة ----------------------------- */
@@ -422,6 +506,119 @@
     cable.rotation.y = 0.42;
     cable.position.set(-2.6, 0.2, -1.2);
     machine.add(cable);
+
+    /* --------------------------- تفاصيل المكان --------------------------- */
+
+    contactShadow(machine, -3.95, 0, 2.0, 1.5, 0.9);
+    contactShadow(machine, -1.6, 0, 1.6, 1.0, 0.5);
+    contactShadow(machine, 0.2, 0, 1.8, 1.0, 0.45);
+    contactShadow(machine, 2.2, 0, 1.8, 1.0, 0.5);
+    contactShadow(machine, -0.6, -1.9, 2.1, 1.2, 0.8);
+    contactShadow(machine, 3.55, -0.15, 1.0, 1.0, 0.7);
+    contactShadow(machine, 3.0, -0.85, 0.8, 0.8, 0.6);
+
+    var floorCableMat = new THREE.MeshStandardMaterial({ color: 0x121417, roughness: 0.95 });
+    function floorCable(x1, z1, x2, z2, r) {
+      var dx = x2 - x1, dz = z2 - z1;
+      var len = Math.sqrt(dx * dx + dz * dz);
+      var c = new THREE.Mesh(new THREE.CylinderGeometry(r || 0.032, r || 0.032, len, 8), floorCableMat);
+      c.rotation.z = Math.PI / 2;
+      c.rotation.y = -Math.atan2(dz, dx);
+      c.position.set((x1 + x2) / 2, (r || 0.032) + 0.004, (z1 + z2) / 2);
+      c.castShadow = true;
+      scene.add(c);
+      return c;
+    }
+    floorCable(-0.6, -1.35, -3.6, -0.5, 0.036);
+    floorCable(-3.6, -0.5, -3.95, -0.35, 0.03);
+    floorCable(0.4, -1.3, 2.6, -0.9, 0.03);
+    floorCable(-0.9, -1.2, -2.2, -2.6, 0.028);
+
+    var woodMat = new THREE.MeshStandardMaterial({ color: 0x8a6a42, roughness: 0.9, metalness: 0.02 });
+    function pallet(x, z, rot) {
+      var g = new THREE.Group();
+      g.position.set(x, 0, z);
+      g.rotation.y = rot || 0;
+      for (var i = -1; i <= 1; i++) {
+        var bearer = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.12), woodMat);
+        bearer.position.set(0, 0.05, i * 0.36);
+        bearer.castShadow = true;
+        bearer.receiveShadow = true;
+        g.add(bearer);
+      }
+      for (var j = -2; j <= 2; j++) {
+        var slat = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.86), woodMat);
+        slat.position.set(j * 0.26, 0.115, 0);
+        slat.castShadow = true;
+        g.add(slat);
+      }
+      var box = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.44, 0.5),
+        new THREE.MeshStandardMaterial({ color: 0xa88a5f, roughness: 0.95 }));
+      box.position.set(0.05, 0.35, 0);
+      box.castShadow = true;
+      box.receiveShadow = true;
+      g.add(box);
+      scene.add(g);
+      contactShadow(scene, x, z, 1.7, 1.3, 0.55);
+      return g;
+    }
+    pallet(-6.6, -3.2, 0.3);
+    pallet(-7.4, -2.0, -0.2);
+
+    var binGroup = new THREE.Group();
+    binGroup.position.set(2.9, 0, -2.3);
+    var bin = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.6),
+      new THREE.MeshStandardMaterial({ color: 0x9c3b2e, roughness: 0.7, metalness: 0.2 }));
+    bin.position.y = 0.25;
+    bin.castShadow = true;
+    bin.receiveShadow = true;
+    binGroup.add(bin);
+    var binLid = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.06, 0.64),
+      new THREE.MeshStandardMaterial({ color: 0x7d2f25, roughness: 0.7 }));
+    binLid.position.y = 0.53;
+    binGroup.add(binLid);
+    for (var sb = 0; sb < 4; sb++) {
+      var smallBox = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), partMat);
+      smallBox.position.set(-0.3 + sb * 0.2, 0.6, (sb % 2) * 0.12 - 0.06);
+      smallBox.castShadow = true;
+      binGroup.add(smallBox);
+    }
+    scene.add(binGroup);
+    contactShadow(scene, 2.9, -2.3, 1.5, 1.1, 0.6);
+
+    var boardCanvas = document.createElement('canvas');
+    boardCanvas.width = 512;
+    boardCanvas.height = 256;
+    var bgc = boardCanvas.getContext('2d');
+    bgc.fillStyle = '#e8e4d8';
+    bgc.fillRect(0, 0, 512, 256);
+    bgc.fillStyle = '#c8452f';
+    bgc.fillRect(0, 0, 512, 34);
+    bgc.fillStyle = '#f5f2e9';
+    bgc.font = 'bold 22px sans-serif';
+    bgc.fillText('SAFETY FIRST', 18, 25);
+    for (var pp = 0; pp < 6; pp++) {
+      bgc.fillStyle = pp % 2 ? '#f7f4ea' : '#dcd8cc';
+      bgc.fillRect(24 + (pp % 3) * 156, 60 + Math.floor(pp / 3) * 92, 132, 76);
+      bgc.strokeStyle = '#9a958a';
+      bgc.lineWidth = 2;
+      bgc.strokeRect(24 + (pp % 3) * 156, 60 + Math.floor(pp / 3) * 92, 132, 76);
+    }
+    var boardTex = new THREE.CanvasTexture(boardCanvas);
+    var board = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.3),
+      new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.85 }));
+    board.position.set(-3.4, 3.1, -5.98);
+    scene.add(board);
+    var boardFrame = new THREE.Mesh(new THREE.BoxGeometry(2.75, 1.45, 0.06), frameMat);
+    boardFrame.position.set(-3.4, 3.1, -6.02);
+    scene.add(boardFrame);
+
+    var hazardMat = new THREE.MeshStandardMaterial({ color: 0xd9a02a, roughness: 0.8, emissive: 0x2a1e04, emissiveIntensity: 0.5 });
+    [[0, -2.9, 9.4, 0.08], [0, 2.9, 9.4, 0.08], [-4.7, 0, 0.08, 5.8], [4.7, 0, 0.08, 5.8]].forEach(function (l) {
+      var m = new THREE.Mesh(new THREE.BoxGeometry(l[2], 0.012, l[3]), hazardMat);
+      m.position.set(l[0], 0.006, l[1]);
+      scene.add(m);
+    });
 
     /* ------------------------------ الحركة ------------------------------- */
 
