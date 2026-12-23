@@ -1289,6 +1289,8 @@
     card.hidden = !L;
 
     // كروت المحطة الواحدة مالهاش معنى في الخط
+    var machine = document.querySelector('.machine');
+    if (machine) machine.classList.toggle('line-mode', !!L);
     ['.motor-card', '.conveyor-card', '.io-card', '#process-card'].forEach(function (q) {
       var el = $(q);
       if (el && L) el.style.display = 'none';
@@ -1308,8 +1310,9 @@
     set('#line-state', trips ? 'فصل حماية' : (running ? 'الخط شغال' : 'الخط واقف'));
     set('#line-run', running ? 'شغال' : 'واقف', running ? 'on' : '');
     set('#line-flow', (L.p1.q + L.p2.fillQ).toFixed(0) + ' لتر/ث');
-    set('#line-bottles', L.filler.filled + ' / ' + L.filler.packed);
-    set('#line-trips', trips ? 'فاصلة' : 'سليمة', trips ? 'bad' : '');
+    set('#line-bottles', L.filler.filled + ' معبأة · ' + L.filler.packed + ' مقفولة');
+    var press = !!(L.alarms && L.alarms.highPress);
+    set('#line-trips', trips ? 'فاصلة' : (press ? 'ضغط عالي' : 'سليمة'), (trips || press) ? 'bad' : '');
 
     // T-101
     set('#st-t1-pct', Math.round(L.t1.pct) + '%');
