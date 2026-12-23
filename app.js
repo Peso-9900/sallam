@@ -26,6 +26,7 @@
   // المحرك والماكينة عايشين في الـ Worker — الواجهة بتقرا صور الحالة بس
   var rt = PlcRT.create({ stepMs: SCAN_MS });
   var hmiView = null;
+  var plant3d = null;
   var lastUI = 0;
 
   var liveRefs = [];      // [{el, type, node|out}]
@@ -150,6 +151,7 @@
     renderBits();
     if (state.tab === 'editor') renderEditor();
     if (state.tab === 'hmi') renderHMI();
+    if (state.tab === 'plant3d') renderPlant3D();
     saveStore();
   }
 
@@ -546,6 +548,10 @@
     if (speedSel && String(s.speed) !== speedSel.value) speedSel.value = String(s.speed);
 
     if (hmiView) hmiView.update();
+    if (plant3d) {
+      plant3d.update(rt.snap);
+      updatePlant3DOverlay(rt.snap);
+    }
   }
 
   function rafLoop() {
@@ -636,12 +642,13 @@
   function setTab(tab) {
     state.tab = tab;
     $$('.tab').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === tab); });
-    ['plant', 'ladder', 'hmi', 'editor', 'about'].forEach(function (t) {
+    ['plant', 'plant3d', 'ladder', 'hmi', 'editor', 'about'].forEach(function (t) {
       var p = $('#panel-' + t);
       if (p) p.hidden = t !== tab;
     });
     if (tab === 'editor') renderEditor();
     if (tab === 'hmi') renderHMI();
+    if (tab === 'plant3d') renderPlant3D();
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
@@ -1054,6 +1061,39 @@
     });
   }
 
+  /* ============================ المصنع 3D ========================== */
+
+  function renderPlant3D() {
+    var host = $('#plant3d-host');
+    if (!host) return;
+    if (!plant3d) {
+      plant3d = (typeof Plc3D !== 'undefined') ? Plc3D.create(host, rt) : null;
+      if (!plant3d) {
+        host.innerHTML = '<p class="hint" style="padding:18px">المتصفح مش بيدعم WebGL، فالمشهد ثلاثي الأبعاد مش هيشتغل. تبويب «المشغّل» شغال عادي.</p>';
+        return;
+      }
+      plant3d.update(rt.snap);
+      var resetBtn = $('#plant3d-reset-view');
+      if (resetBtn) resetBtn.addEventListener('click', function () {
+        if (plant3d.camera) {
+          plant3d.camera.position.set(5.4, 3.5, 6.4);
+          if (plant3d.camera.lookAt) plant3d.camera.lookAt(0.1, 0.95, 0);
+        }
+      });
+    }
+    plant3d.resize();
+    plant3d.update(rt.snap);
+  }
+
+  function updatePlant3DOverlay(snap) {
+    var ps = snap.plant;
+    var m = $('#p3d-motor'), c = $('#p3d-conv'), l = $('#p3d-lamp'), p = $('#p3d-parts');
+    if (m) { m.textContent = 'الموتور ' + Math.round(ps.rpm) + ' لفة/د'; m.classList.toggle('on', !!ps.motor); }
+    if (c) { c.textContent = ps.conveyor ? 'السير شغال' : 'السير واقف'; c.classList.toggle('on', !!ps.conveyor); }
+    if (l) { l.textContent = ps.lamp ? 'اللمبة نوّارة' : 'اللمبة مطفتة'; l.classList.toggle('on', !!ps.lamp); }
+    if (p) { p.textContent = 'القطع ' + (ps.parts ? ps.parts.length : 0); p.classList.toggle('on', !!(ps.parts && ps.parts.length)); }
+  }
+
   /* ============================== الشاشة ============================ */
 
   function renderHMI() {
@@ -1095,7 +1135,7 @@
   /* ============================== الإقلاع =========================== */
 
   function buildProgSelects() {
-    ['#prog-select', '#prog-select-2', '#prog-select-3'].forEach(function (q) {
+    ['#prog-select', '#prog-select-2', '#prog-select-3', '#prog-select-4'].forEach(function (q) {
       var s = $(q);
       if (!s) return;
       s.innerHTML = '';

@@ -24,7 +24,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const browser = await puppeteer.launch({
     executablePath: CHROME,
     headless: 'new',
-    args: ['--no-sandbox', '--disable-dev-shm-usage', '--font-render-hinting=none', '--lang=ar-EG']
+    args: ['--no-sandbox', '--disable-dev-shm-usage', '--font-render-hinting=none', '--lang=ar-EG',
+      '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
   });
 
   const page = await browser.newPage();
@@ -359,6 +360,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok('RTO محتفظ بالقيمة بعد الإيقاف', acc2 >= acc1 && acc2 > 1000, { acc1, acc2 });
   const starts = await page.evaluate(() => (window.__sallam.rt.counter('C2') || {}).acc || 0);
   eq('ONS عدّ تشغيل واحد بس', starts, 1);
+
+  console.log('\n١٣) المصنع ثلاثي الأبعاد');
+  await page.evaluate(() => { window.__sallam.load('ctu-batch'); window.__sallam.setTab('plant3d'); });
+  await sleep(1800);
+  const c3d = await page.evaluate(() => {
+    const c = document.querySelector('#plant3d-host canvas');
+    if (!c) return null;
+    return { w: c.width, h: c.height };
+  });
+  ok('مشهد WebGL اترسم', !!c3d && c3d.w > 200 && c3d.h > 150, c3d);
+  const overlay = await page.evaluate(() => document.querySelector('#p3d-motor').textContent);
+  ok('شريط الحالة بيقرا من المحرك', /الموتور/.test(overlay), overlay);
+  await page.screenshot({ path: path.join(SHOTS, '17-plant3d.png') });
 
   console.log('\n٩) أخطاء الكونسول');
   eq('مفيش أخطاء طول الاختبار', errors.length, 0);

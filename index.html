@@ -162,6 +162,34 @@
     </div>
   </section>
 
+  <!-- ================= المصنع 3D ================= -->
+  <section class="tab-panel" id="panel-plant3d" hidden>
+    <div class="prog-strip">
+      <label class="prog-label" for="prog-select-4">البرنامج</label>
+      <select id="prog-select-4" class="prog-select"></select>
+      <button class="btn btn-ghost btn-sm" id="plant3d-reset-view" type="button">رجّع الكاميرا</button>
+    </div>
+    <div class="card card-3d">
+      <div class="plant3d-host" id="plant3d-host">
+        <div class="p3d-overlay">
+          <span class="p3d-chip" id="p3d-motor">الموتور</span>
+          <span class="p3d-chip" id="p3d-conv">السير</span>
+          <span class="p3d-chip" id="p3d-lamp">اللمبة</span>
+          <span class="p3d-chip" id="p3d-parts">القطع ٠</span>
+        </div>
+        <div class="p3d-hint">اسحب بالماوس للف والكاميرا، وعجلة الماوس للتقريب</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">المشهد بيتحرك من إيه</span></div>
+      <p class="prog-note">
+        كل حركة في المشهد جاية من أرقام المحرك: سرعة الموتور بتلف المروحة والعمود، حالة السير بتحرّك
+        النقشة والبكرات، والقطع بتتحرك على السير من نفس مواضعها اللي المحرك بيحسبها. لمبة البيان
+        والحساس وبرج الإشارة كلهم بيقروا من المخرجات. مفيش أنيميشن متعمول جانب المحرك.
+      </p>
+    </div>
+  </section>
+
   <!-- ================= السلم ================= -->
   <section class="tab-panel" id="panel-ladder" hidden>
     <div class="prog-strip">
@@ -299,6 +327,10 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14M21 5v14M3 12h6M15 12h6M9 8v8M15 8v8"/></svg>
     السلم
   </button>
+  <button class="tab" data-tab="plant3d" role="tab">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l8 4.6v9.6l-8 4.6-8-4.6V7.2z"/><path d="M12 12l8-4.6M12 12v9.4M12 12L4 7.4"/></svg>
+    المصنع
+  </button>
   <button class="tab" data-tab="hmi" role="tab">
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M7 20h10M12 17v3M7 9h5M7 12.5h3"/></svg>
     الشاشة
@@ -328,6 +360,9 @@
   <option value="Q0.0"></option><option value="Q0.1"></option><option value="M0"></option><option value="M1"></option>
 </datalist>
 
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="plant3d.js"></script>
 <script src="engine.js"></script>
 <script src="plant.js"></script>
 <script src="sim.js"></script>
