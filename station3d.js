@@ -537,7 +537,7 @@
     tower.add(pole);
     var halos = [];
     function beacon(y, color) {
-      var mat = new THREE.MeshStandardMaterial({ color: 0x14181c, emissive: color, emissiveIntensity: 0.04, roughness: 0.3, transparent: true, opacity: 0.96 });
+      var mat = new THREE.MeshStandardMaterial({ color: 0x0b0e11, emissive: color, emissiveIntensity: 0.04, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.96 });
       var m = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.26, 22), mat);
       m.position.y = y;
       tower.add(m);
@@ -675,12 +675,12 @@
       // شموس الإنذار
       var red = !!(st.alarms.highPressure || st.trips || st.relief);
       var amber = !!(st.alarms.highLevel || st.alarms.lowLevel);
-      beaconGreen.emissiveIntensity = st.pump ? 1.15 : 0.05;
-      beaconAmber.emissiveIntensity = amber ? 1.35 : 0.05;
-      beaconRed.emissiveIntensity = red ? 1.55 : 0.05;
-      halos[0].opacity = st.pump ? 0.26 : 0;
-      halos[1].opacity = amber ? 0.30 : 0;
-      halos[2].opacity = red ? 0.38 : 0;
+      beaconGreen.emissiveIntensity = st.pump ? 0.55 : 0.04;
+      beaconAmber.emissiveIntensity = amber ? 0.7 : 0.04;
+      beaconRed.emissiveIntensity = red ? 0.85 : 0.04;
+      halos[0].opacity = st.pump ? 0.34 : 0;
+      halos[1].opacity = amber ? 0.40 : 0;
+      halos[2].opacity = red ? 0.46 : 0;
       beaconLight.intensity = red ? 2.6 : (amber ? 1.8 : 0);
       beaconLight.color.setHex(red ? 0xff3b3b : 0xffb02e);
 
