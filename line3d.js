@@ -561,6 +561,76 @@
       liner.position.y = 0.22 + T_H / 2;
       g.add(liner);
 
+      // منوَل (manway) بمسامير + فوهة علوية + مخرج سفلي — كيت خزان حقيقي
+      var mwMat = new THREE.MeshStandardMaterial({ color: 0x6d757f, roughness: 0.4, metalness: 0.85 });
+      var manway = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 22), mwMat);
+      manway.rotation.x = Math.PI / 2;
+      manway.position.set(-0.30, 1.35, T_R - 0.01);
+      manway.castShadow = true;
+      g.add(manway);
+      var mwBolt = new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.35, metalness: 0.9 });
+      for (var mb = 0; mb < 10; mb++) {
+        var ma = (mb / 10) * Math.PI * 2;
+        var bm = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.075, 6), mwBolt);
+        bm.rotation.x = Math.PI / 2;
+        bm.position.set(-0.30 + Math.cos(ma) * 0.205, 1.35 + Math.sin(ma) * 0.205, T_R + 0.01);
+        g.add(bm);
+      }
+      var mwHandle = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.014, 6, 16), mwBolt);
+      mwHandle.position.set(-0.30, 1.35, T_R + 0.05);
+      g.add(mwHandle);
+
+      var topNoz = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.26, 14), mwMat);
+      topNoz.position.set(0.34, 0.22 + T_H + 0.10, 0);
+      g.add(topNoz);
+      var topFl = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.045, 18), mwMat);
+      topFl.position.set(0.34, 0.22 + T_H + 0.24, 0);
+      g.add(topFl);
+
+      var botNoz = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.3, 14), mwMat);
+      botNoz.rotation.x = Math.PI / 2;
+      botNoz.position.set(0.30, 0.30, -T_R - 0.10);
+      g.add(botNoz);
+
+      // سلم بأطواق على ضهر الخزان
+      var ladMat = new THREE.MeshStandardMaterial({ color: 0x59636e, roughness: 0.45, metalness: 0.85 });
+      [-0.17, 0.17].forEach(function (sx) {
+        var rail = new THREE.Mesh(new THREE.BoxGeometry(0.045, T_H + 0.35, 0.045), ladMat);
+        rail.position.set(sx, (T_H + 0.35) / 2 + 0.22, -T_R - 0.12);
+        g.add(rail);
+      });
+      for (var r = 0; r < 9; r++) {
+        var rung = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.34, 8), ladMat);
+        rung.rotation.z = Math.PI / 2;
+        rung.position.set(0, 0.42 + r * 0.30, -T_R - 0.12);
+        g.add(rung);
+      }
+      [0.9, 1.9].forEach(function (hy) {
+        var hoop = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.016, 6, 18, Math.PI), ladMat);
+        hoop.rotation.x = Math.PI / 2;
+        hoop.rotation.z = Math.PI;
+        hoop.position.set(0, 0.22 + hy, -T_R - 0.12);
+        g.add(hoop);
+      });
+
+      // لوحة اسم الخزان
+      if (label) {
+        var tagTex = tex(function (gg, w, hh3) {
+          gg.fillStyle = '#161b20'; gg.fillRect(0, 0, w, hh3);
+          gg.fillStyle = '#f0a92b'; gg.fillRect(0, 0, w, 30);
+          gg.fillStyle = '#12151a'; gg.font = 'bold 20px sans-serif';
+          gg.fillText(label.split('·')[0].trim(), 10, 22);
+          gg.fillStyle = '#cfd6de'; gg.font = '14px sans-serif';
+          gg.fillText(label.split('·')[1] ? label.split('·')[1].trim() : '', 10, 56);
+          gg.fillStyle = '#7d8b9c'; gg.font = '12px sans-serif';
+          gg.fillText('2.4 m³  ·  SS316', 10, 80);
+        }, 300, 96);
+        var tag = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.23),
+          new THREE.MeshStandardMaterial({ map: tagTex, roughness: 0.82 }));
+        tag.position.set(0.30, 1.62, T_R + 0.005);
+        g.add(tag);
+      }
+
       // أنبوبة مستوى نضيفة على وش الخزان — المستوى يتقري من نظرة
       var sgZ = T_R + 0.055;
       var sgGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, T_H - 0.04, 14, 1, true),
@@ -594,8 +664,8 @@
       contact(x, 0, 3.0, 3.0, 0.85);
       return { group: g, liquid: liq, liqMat: liqMat, surface: surf, surfMat: surfMat, waterline: line, glow: glow, sight: sgLiq };
     }
-    var tank1 = tank(X_T1);
-    var tank2 = tank(X_T2);
+    var tank1 = tank(X_T1, 'T-101 · FEED TANK');
+    var tank2 = tank(X_T2, 'T-102 · PRODUCT TANK');
 
     /* ------------------------------- المضخات ----------------------------- */
     function pump(x, color) {

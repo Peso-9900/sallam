@@ -1,6 +1,6 @@
 /* سَلَّم — Service Worker
    التطبيق كله بيتخزّن على الجهاز، فبيشتغل من غير نت بعد أول فتحة. */
-const VERSION = 'sallam-v32';
+const VERSION = 'sallam-v33';
 const ASSETS = [
   './',
   './index.html',
