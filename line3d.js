@@ -37,7 +37,7 @@
         var bx = Math.random() * w, by = Math.random() * h, br = 40 + Math.random() * 150;
         var grd2 = g.createRadialGradient(bx, by, 2, bx, by, br);
         var tone = Math.random() > 0.5 ? '255,255,255' : '0,0,0';
-        grd2.addColorStop(0, 'rgba(' + tone + ',' + (0.025 + Math.random() * 0.05) + ')');
+        grd2.addColorStop(0, 'rgba(' + tone + ',' + (0.055 + Math.random() * 0.10) + ')');
         grd2.addColorStop(1, 'rgba(' + tone + ',0)');
         g.fillStyle = grd2;
         g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.fill();
@@ -468,8 +468,12 @@
     [TEX.metalN, TEX.metalR, TEX.metalM].forEach(function (t) { t.repeat.set(2, 2); });
     [TEX.wallC, TEX.wallN, TEX.wallR].forEach(function (t) { t.repeat.set(16, 5); });
 
+    var fTex = concreteTex();
+    fTex.wrapS = fTex.wrapT = THREE.RepeatWrapping;
+    fTex.repeat.set(2.4, 1.3);
     var floor = new THREE.Mesh(new THREE.PlaneGeometry(44, 24, 88, 48),
-      new THREE.MeshStandardMaterial({ map: concreteTex(), roughness: 0.95, metalness: 0, color: 0x4a5057 }));
+      new THREE.MeshStandardMaterial({ map: fTex, roughness: 0.95, metalness: 0,
+        color: new THREE.Color(0x555c64).convertSRGBToLinear() }));
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
@@ -862,7 +866,8 @@
       scene.add(g);
 
       var shell = new THREE.Mesh(new THREE.CylinderGeometry(T_R, T_R, T_H, 36, 1, true),
-        new THREE.MeshStandardMaterial({ color: 0x8fb4d2, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.34, side: THREE.DoubleSide }));
+        new THREE.MeshStandardMaterial({ color: new THREE.Color(0xa2a8ae).convertSRGBToLinear(),
+          roughness: 0.27, metalness: 1.0, side: THREE.DoubleSide }));
       shell.position.y = 0.22 + T_H / 2;
       g.add(shell);
 
