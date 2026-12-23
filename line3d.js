@@ -179,6 +179,66 @@
       g.fillStyle = grd; g.fillRect(0, 0, w, h);
     }, 128, 128);
 
+    /* --------- دمج الهندسة الساكنة: نص نداءات الرسم على الموبايل --------- */
+    function mergeGeos(geos) {
+      var pos = [], nor = [], uv = [], idx = [], off = 0, hasN = true, hasU = true;
+      geos.forEach(function (g) {
+        if (!g.attributes.normal) hasN = false;
+        if (!g.attributes.uv) hasU = false;
+      });
+      geos.forEach(function (g) {
+        var p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv;
+        for (var i = 0; i < p.count; i++) {
+          pos.push(p.getX(i), p.getY(i), p.getZ(i));
+          if (hasN) nor.push(n.getX(i), n.getY(i), n.getZ(i));
+          if (hasU) uv.push(u ? u.getX(i) : 0, u ? u.getY(i) : 0);
+        }
+        if (g.index) { for (var j = 0; j < g.index.count; j++) idx.push(g.index.getX(j) + off); }
+        else { for (var k = 0; k < p.count; k++) idx.push(k + off); }
+        off += p.count;
+        g.dispose();
+      });
+      var out = new THREE.BufferGeometry();
+      out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      if (hasN) out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      if (hasU) out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      out.setIndex(idx);
+      out.computeBoundingSphere();
+      return out;
+    }
+
+    function bakeStatic(group, keep) {
+      keep = keep || [];
+      var buckets = {}, order = [], remove = [];
+      group.updateMatrixWorld(true);
+      var inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+      group.traverse(function (o) {
+        if (!o.isMesh) return;
+        for (var p = o; p && p !== group; p = p.parent) { if (keep.indexOf(p) >= 0) return; }
+        var m = o.material;
+        if (!m || Array.isArray(m) || m.transparent) return;
+        var g2 = o.geometry.clone();
+        g2.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+        var sig = [m.type, m.color ? m.color.getHexString() : '', m.roughness, m.metalness,
+                   m.emissive ? m.emissive.getHexString() : '', m.emissiveIntensity,
+                   m.transparent, m.opacity, m.side, m.flatShading,
+                   m.map ? m.map.uuid : ''].join('|');
+        if (!buckets[sig]) { buckets[sig] = { mat: m, geos: [] }; order.push(sig); }
+        buckets[sig].geos.push(g2);
+        remove.push(o);
+      });
+      remove.forEach(function (o) { if (o.parent) o.parent.remove(o); });
+      order.forEach(function (k) {
+        var bk = buckets[k];
+        if (!bk.geos.length) return;
+        var mesh = new THREE.Mesh(mergeGeos(bk.geos), bk.mat);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+      });
+      return group;
+    }
+
     function contact(x, z, w, d, op) {
       var m = new THREE.Mesh(new THREE.PlaneGeometry(w, d),
         new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: op == null ? 0.8 : op }));
@@ -662,6 +722,7 @@
       });
 
       contact(x, 0, 3.0, 3.0, 0.85);
+      bakeStatic(g, [liq, surf, line, sgLiq]);
       return { group: g, liquid: liq, liqMat: liqMat, surface: surf, surfMat: surfMat, waterline: line, glow: glow, sight: sgLiq };
     }
     var tank1 = tank(X_T1, 'T-101 · FEED TANK');
@@ -810,6 +871,7 @@
       g.add(tray2);
 
       contact(x - 0.2, 0, 2.6, 1.5, 0.9);
+      bakeStatic(g, [impeller, fan]);
       return { group: g, impeller: impeller, fanBlades: fanBlades, motorMat: motorMat };
     }
     var pump1 = pump(X_P1, 0x2c6f9c);
@@ -891,6 +953,7 @@
     plate.position.set(0, 0.95, 0.48);
     hx.add(plate);
 
+    bakeStatic(hx, []);
     contact(X_HX, 0, 2.4, 1.5, 0.85);
 
     // مؤشر حرارة المبادل
@@ -1526,7 +1589,7 @@
     var POST = {
       on: true, focus: 0.455, band: 0.075, falloff: 0.19, falloffB: 0.40, amount: 7,
       sat: 1.34, contrast: 1.20, warm: 0.03, vig: 0.36, grain: 0.008,
-      ao: true, aoStr: 1.0, aoRadius: 0.55, aoBias: 0.035, aoDebug: false
+      ao: true, aoStr: 1.0, aoRadius: 0.55, aoBias: 0.035, aoDebug: false, aoDiv: 2
     };
     var rtScene = null, rtHalf = null, postScene = null, postCam = null,
         matH = null, matV = null, postQuad = null,
@@ -1686,8 +1749,9 @@
         if (rtAO) { rtAO.dispose(); rtAOc.dispose(); }
         var aoo = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
                     format: THREE.RGBAFormat, stencilBuffer: false, depthBuffer: true };
-        rtAO = new THREE.WebGLRenderTarget(Math.max(4, w >> 1), Math.max(4, hh >> 1), aoo);
-        rtAOc = new THREE.WebGLRenderTarget(Math.max(4, w >> 1), Math.max(4, hh >> 1), aoo);
+        var ad = Math.max(1, POST.aoDiv | 0 || 2);
+        rtAO = new THREE.WebGLRenderTarget(Math.max(4, Math.floor(w / ad)), Math.max(4, Math.floor(hh / ad)), aoo);
+        rtAOc = new THREE.WebGLRenderTarget(Math.max(4, Math.floor(w / ad)), Math.max(4, Math.floor(hh / ad)), aoo);
         rtAO.texture.encoding = THREE.LinearEncoding;
         rtAOc.texture.encoding = THREE.LinearEncoding;
         if (!postScene) {
@@ -1740,6 +1804,8 @@
 
     var _clearCol = new THREE.Color(0x000000);
 
+    var lastInfo = { calls: 0, tris: 0 };
+
     function renderAO() {
       root.__aoCalls = (root.__aoCalls || 0) + 1;
       renderer.getClearColor(_clearCol);
@@ -1767,6 +1833,7 @@
       postSync();
       renderer.setRenderTarget(rtScene);
       renderer.render(scene, camera);
+      lastInfo = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
       if (POST.ao) renderAO();
       renderer.setRenderTarget(rtHalf);
       postQuad.material = matH;
@@ -1785,11 +1852,62 @@
       renderer.render(postScene, postCam);
     }
 
+    /* ---------------- جودة تلقائية: الصفحة لازم تجري على موبايل متوسط ---------------- */
+    var QUALITY = {
+      level: 0,
+      auto: true,
+      levels: [
+        { name: 'full',  dpr: 2,    ao: true,  aoDiv: 2, shadow: 1024, grain: 0.008, postAmount: 7 },
+        { name: 'high',  dpr: 1.5,  ao: true,  aoDiv: 2, shadow: 1024, grain: 0.006, postAmount: 7 },
+        { name: 'mid',   dpr: 1.25, ao: true,  aoDiv: 3, shadow: 768,  grain: 0,     postAmount: 6 },
+        { name: 'low',   dpr: 1,    ao: false, aoDiv: 3, shadow: 512,  grain: 0,     postAmount: 5 }
+      ],
+      applied: -1,
+      samples: 0,
+      acc: 0,
+      warm: 0
+    };
+
+    function applyQuality(level) {
+      var L = QUALITY.levels[Math.max(0, Math.min(QUALITY.levels.length - 1, level | 0))];
+      QUALITY.level = Math.max(0, Math.min(QUALITY.levels.length - 1, level | 0));
+      QUALITY.applied = QUALITY.level;
+      var dpr = Math.min(root.devicePixelRatio || 1, L.dpr);
+      renderer.setPixelRatio(Math.max(0.5, dpr));
+      renderer.setSize(host.clientWidth || 900, host.clientHeight || 520, false);
+      POST.ao = L.ao;
+      POST.aoDiv = L.aoDiv;
+      POST.grain = L.grain;
+      POST.amount = L.postAmount;
+      if (key.shadow.mapSize.x !== L.shadow) {
+        key.shadow.mapSize.set(L.shadow, L.shadow);
+        if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; }
+      }
+      if (POST.on) initPost();
+      QUALITY.samples = 0; QUALITY.acc = 0;
+      return L.name;
+    }
+
+    function qualityTick(dt) {
+      if (!QUALITY.auto) return;
+      QUALITY.warm += dt;
+      if (QUALITY.warm < 1.5) return;
+      QUALITY.samples++;
+      QUALITY.acc += dt;
+      if (QUALITY.samples < 45) return;
+      var avg = QUALITY.acc / QUALITY.samples;
+      QUALITY.samples = 0; QUALITY.acc = 0;
+      var fps = 1 / Math.max(0.0001, avg);
+      if (fps < 26 && QUALITY.level < QUALITY.levels.length - 1) applyQuality(QUALITY.level + 1);
+      else if (fps > 55 && QUALITY.level > 0) applyQuality(QUALITY.level - 1);
+    }
+
     var clock = new THREE.Clock();
 
     function frame() {
       var dt = Math.min(clock.getDelta(), 0.1);
       frames++;
+      qualityTick(dt);
       updateWorkers(dt);
 
       // خزان التغذية
@@ -1899,6 +2017,10 @@
     }
     initPost();
     resize();
+    // على الموبايل ابدأ من مستوى أقل من أول لحظة، والقياس يرفعه لو الجهاز قادر
+    if ((root.matchMedia && root.matchMedia('(pointer: coarse)').matches) || (root.innerWidth || 1200) < 820) {
+      applyQuality(1);
+    }
     if (root.ResizeObserver) new ResizeObserver(resize).observe(host);
     else root.addEventListener('resize', resize);
 
@@ -1922,6 +2044,18 @@
         Object.keys(o).forEach(function (k) { if (k in POST) POST[k] = o[k]; });
         if (o.on && !rtScene) initPost();
         return POST;
+      },
+      quality: function (level) {
+        if (level === undefined) return { level: QUALITY.level, name: QUALITY.levels[QUALITY.level].name, auto: QUALITY.auto };
+        if (level === 'auto') { QUALITY.auto = true; return 'auto'; }
+        QUALITY.auto = false;
+        return applyQuality(level);
+      },
+      info: function () {
+        return { calls: lastInfo.calls, tris: lastInfo.tris,
+                 textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries,
+                 dpr: renderer.getPixelRatio(), size: [renderer.domElement.width, renderer.domElement.height],
+                 aoDiv: POST.aoDiv, ao: POST.ao, shadows: key.shadow.mapSize.x };
       },
       setQuality: function (r) {
         renderer.setPixelRatio(Math.max(0.35, Math.min(1, Number(r) || 1)));
