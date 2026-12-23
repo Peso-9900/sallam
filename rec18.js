@@ -5,8 +5,9 @@ const BASE = process.argv[2];
 const ONLY = process.argv[3] ? Number(process.argv[3]) : -1;
 const SHOTS = [
   [[4.40,1.60,5.20, 0.80,1.50,-0.40, 38], [3.95,1.59,4.70, 0.70,1.51,-0.40, 37]],
-  [[8.90,1.56,1.35, 6.00,1.18, 0.00, 38], [8.50,1.53,1.05, 6.00,1.18, 0.00, 37]],
-  [[-6.60,1.60,2.80, -2.40,1.48,-0.50, 44], [-6.00,1.58,2.25, -2.20,1.49,-0.50, 43]]
+  [[10.60,1.60,3.40, 5.90,1.22,0.00, 36], [10.20,1.58,3.00, 5.90,1.22,0.00, 35]],
+  [[-6.60,1.60,2.80, -2.40,1.48,-0.50, 44], [-6.00,1.58,2.25, -2.20,1.49,-0.50, 43]],
+  [[9.45,1.62,2.25, 6.05,1.06,0.00, 44], [9.00,1.60,1.85, 6.15,1.06,0.05, 43]]
 ];
 const DUR = 16;
 
@@ -41,6 +42,13 @@ async function shot(idx) {
   await p.evaluate(a => window.__sallam.line3d.setCam(a[0],a[1],a[2],a[3],a[4],a[5],a[6]), A);
   await sleep(1200);
   await p.evaluate(() => { window.__sallam.rt.press('start'); setTimeout(() => window.__sallam.rt.release('start'), 260); });
+  await sleep(20000);   // نخلي الخط يلف والعبوات تتملى قبل التسجيل
+  await p.evaluate(() => { window.__sallam.setTab('plant3d'); });
+  await sleep(1200);
+  await p.evaluate(() => { if (window.__capture) window.__capture(true); window.dispatchEvent(new Event('resize')); });
+  await sleep(1200);
+  await p.evaluate(a => window.__sallam.line3d.setCam(a[0],a[1],a[2],a[3],a[4],a[5],a[6]), SHOTS[idx][0]);
+  await sleep(800);
   await client.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1000, maxHeight: 700 });
   await p.evaluate(([A2, B2, dur]) => {
     const L = window.__sallam.line3d, t0 = performance.now();

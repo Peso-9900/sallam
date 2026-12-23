@@ -137,7 +137,7 @@
           ENV.tex = pm.fromEquirectangular(t).texture;
           scene.environment = ENV.tex;
           scene.traverse(function (o) {
-            if (o.isMesh && o.material && o.material.isMeshStandardMaterial) o.material.envMapIntensity = 1.10;
+            if (o.isMesh && o.material && o.material.isMeshStandardMaterial) { var mm = o.material; mm.envMapIntensity = (mm.metalness > 0.5) ? 1.15 : 0.8; }
           });
           ENV.ready = true;
           t.dispose(); pm.dispose();
@@ -177,8 +177,8 @@
     }
 
     /* ------------------------------- إضاءة ------------------------------- */
-    scene.add(new THREE.HemisphereLight(0x2a3a4c, 0x080b0f, 0.10));
-    var key = new THREE.DirectionalLight(0xffd9b0, 1.30);
+    scene.add(new THREE.HemisphereLight(0x22303e, 0x05070a, 0.035));
+    var key = new THREE.DirectionalLight(0xffeedd, 0.78);
     key.position.set(6.5, 9.5, 5.5);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
@@ -191,10 +191,10 @@
     key.shadow.bias = -0.0008;
     key.shadow.normalBias = 0.035;
     scene.add(key);
-    var rim = new THREE.DirectionalLight(0xff8a3d, 0.40);
+    var rim = new THREE.DirectionalLight(0xff8a3d, 0.22);
     rim.position.set(-7, 4.5, -6);
     scene.add(rim);
-    var fillL = new THREE.DirectionalLight(0x5d86b6, 0.26);
+    var fillL = new THREE.DirectionalLight(0x5d86b6, 0.10);
     fillL.position.set(-6, 2.5, 6);
     scene.add(fillL);
     var work = new THREE.PointLight(0xffc07a, 1.25, 22, 2);
@@ -225,7 +225,7 @@
       var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), bulbMat);
       bulb.position.y = 0.02;
       g.add(bulb);
-      var pt = new THREE.PointLight(0xffdca8, inten, dist || 20, 2);
+      var pt = new THREE.PointLight(0xffe9d2, inten, dist || 20, 2);
       pt.position.y = -0.14;
       g.add(pt);
       g.position.set(x, y, z);
@@ -234,7 +234,7 @@
     }
     // سقف حقيقي: شيربات وكمرات وصاج — مش فراغ أسود
     (function roof() {
-      var steel = new THREE.MeshStandardMaterial({ color: 0x6b757f, roughness: 0.6, metalness: 0.8 });
+      var steel = new THREE.MeshStandardMaterial({ color: 0x4a535d, roughness: 0.65, metalness: 0.75 });
       var deckM = new THREE.MeshStandardMaterial({ color: 0x2a3037, roughness: 0.92, metalness: 0.25 });
       var deck = new THREE.Mesh(new THREE.BoxGeometry(46, 0.25, 30), deckM);
       deck.position.set(2, 13.35, -3);
@@ -474,7 +474,7 @@
     floor.receiveShadow = true;
     scene.add(floor);
 
-    var wallMat = new THREE.MeshStandardMaterial({ color: 0x59636d, roughness: 0.92, metalness: 0.25,
+    var wallMat = new THREE.MeshStandardMaterial({ color: 0x363d45, roughness: 0.94, metalness: 0.18,
       normalMap: TEX.wallN, roughnessMap: TEX.wallR });
     wallMat.normalScale.set(0.34, 0.34);
     var backWall = new THREE.Mesh(new THREE.BoxGeometry(46, 13, 0.4), wallMat);
@@ -639,7 +639,7 @@
     }
 
     /* --------------- صالة أكبر: صوامع، ونش علوي، غرفة تحكم، تعبئة --------------- */
-    var hallSteel = new THREE.MeshStandardMaterial({ color: 0x394048, roughness: 0.5, metalness: 0.78 });
+    var hallSteel = new THREE.MeshStandardMaterial({ color: 0x272d34, roughness: 0.55, metalness: 0.72 });
     var siloMat = new THREE.MeshStandardMaterial({ color: 0x59616a, roughness: 0.55, metalness: 0.45 });
 
     function silo(x, z, r, h) {
@@ -1427,11 +1427,25 @@
     beltGroup.position.set(X_FILL, 0, 0);
     scene.add(beltGroup);
 
-    var beltMat = new THREE.MeshStandardMaterial({ color: 0x2b3138, roughness: 0.75, metalness: 0.3 });
+    var beltMat = new THREE.MeshStandardMaterial({ color: 0x121417, roughness: 0.96, metalness: 0.02 });
     var belt = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.16, 0.95), beltMat);
     belt.position.set(1.0, 0.62, 0);
     belt.castShadow = true; belt.receiveShadow = true;
     beltGroup.add(belt);
+    // حواجز جانبية + وصلة السير — مش بلاطة بيضة
+    var railBelt = new THREE.MeshStandardMaterial({ color: 0x6f7883, roughness: 0.42, metalness: 0.9 });
+    [-0.50, 0.50].forEach(function (dz) {
+      var rail = new THREE.Mesh(new THREE.BoxGeometry(4.7, 0.09, 0.045), railBelt);
+      rail.position.set(1.0, 0.73, dz);
+      rail.castShadow = true;
+      beltGroup.add(rail);
+    });
+    for (var sx = -1.0; sx < 3.4; sx += 1.1) {
+      var seam = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.005, 0.94),
+        new THREE.MeshStandardMaterial({ color: 0x0a0b0d, roughness: 0.98, metalness: 0 }));
+      seam.position.set(sx, 0.702, 0);
+      beltGroup.add(seam);
+    }
 
     var beltLeg = new THREE.MeshStandardMaterial({ color: 0x3a4149, roughness: 0.5, metalness: 0.8 });
     [-1.0, 1.0, 3.0].forEach(function (dx) {
@@ -1545,8 +1559,8 @@
     beltGroup.add(stream);
 
     // العبوات
-    var bottleMat = new THREE.MeshStandardMaterial({ color: 0xa8cdf0, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.32 });
-    var fillMat = new THREE.MeshStandardMaterial({ color: 0x2f8fd6, emissive: 0x1f6fae, emissiveIntensity: 0.9, roughness: 0.2 });
+    var bottleMat = new THREE.MeshStandardMaterial({ color: 0xdff0fb, roughness: 0.05, metalness: 0.0, transparent: true, opacity: 0.20, side: THREE.DoubleSide });
+    var fillMat = new THREE.MeshStandardMaterial({ color: 0x1f6fc4, emissive: 0x0d3f78, emissiveIntensity: 0.25, roughness: 0.3, metalness: 0.05 });
     var capMat = new THREE.MeshStandardMaterial({ color: 0xd94b3a, roughness: 0.45, metalness: 0.3 });
     var bottles = [];
     for (var bi = 0; bi < 10; bi++) {
@@ -1563,7 +1577,7 @@
       var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.07, 14), capMat);
       cap.position.y = 0.73;
       g.add(cap);
-      var inner = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 1, 16), fillMat);
+      var inner = new THREE.Mesh(new THREE.CylinderGeometry(0.179, 0.179, 1, 18), fillMat);
       inner.geometry.translate(0, 0.5, 0);
       inner.position.y = 0.02;
       inner.scale.y = 0.001;
@@ -1918,7 +1932,7 @@
       var plan = [
         // عامل التعبئة — واقف/ماشي جانب خط التعبئة
         { h: 1.84, skin: 0x8f5f3d, shirt: 0x3f4a5c, trouser: 0x232a33, vest: 0xe8621c, hat: 0xe0cb3c,
-          pts: [[5.0, 0.9], [5.3, -1.6]], sp: 0.55, pose: 'clipboard', prop: 'clipboard' },
+          pts: [[5.2, -4.0], [5.5, -6.6]], sp: 0.6, pose: 'clipboard', prop: 'clipboard' },
         // عامل بيعدي قدام T-102
         { h: 1.72, skin: 0xa06a42, shirt: 0x4a5560, trouser: 0x2a3038, vest: 0xc8d43a, hat: 0xf0efe6,
           pts: [[0.4, -3.6], [4.2, -3.9]], sp: 1.22 },
@@ -2882,7 +2896,7 @@
         var targetX = -1.2 + i * 0.44;
         b.group.position.x += (targetX - b.group.position.x) * Math.min(1, dt * 12);
         var f = Math.max(0, Math.min(1, src.fill || 0));
-        b.inner.scale.y = Math.max(0.001, f * 0.5);
+        b.inner.scale.y = Math.max(0.001, f * 0.42);
       }
 
       // شموس الإنذار

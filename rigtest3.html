@@ -1,0 +1,36 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#3a4249}</style></head>
+<body>
+<script src="vendor/three.min.js"></script>
+<script src="people2.js"></script>
+<script>
+var W = 1200, Hh = 1000;
+var scene = new THREE.Scene();
+scene.background = new THREE.Color(0x39424a);
+var cam = new THREE.PerspectiveCamera(58, W/Hh, 0.05, 100);
+cam.position.set(0.78, 1.02, 1.86);
+cam.lookAt(0, 0.96, 0);
+var ren = new THREE.WebGLRenderer({antialias:true});
+ren.setSize(W, Hh); ren.setPixelRatio(1);
+if ('outputEncoding' in ren) ren.outputEncoding = THREE.sRGBEncoding;
+ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 0.82;
+ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xd8e6ff, 0x2a3138, 0.55));
+var d = new THREE.DirectionalLight(0xfff2de, 1.75); d.position.set(2.4, 4.2, 3.0);
+d.castShadow = true; d.shadow.mapSize.set(1024,1024); scene.add(d);
+var d2 = new THREE.DirectionalLight(0x9fc0ff, 0.4); d2.position.set(-3, 2.4, -2.5); scene.add(d2);
+var fl = new THREE.Mesh(new THREE.PlaneGeometry(8,8), new THREE.MeshStandardMaterial({color:0x4a5057, roughness:0.95}));
+fl.rotation.x = -Math.PI/2; fl.receiveShadow = true; scene.add(fl);
+var P = SallamPeople2.build({h:1.78});
+scene.add(P);
+window.P = P;
+window.shot = function(t, moving) { SallamPeople2.walk(P, 0.05, 1.15, moving !== false); ren.render(scene, cam); };
+window.mid = function(w, h, steps) {
+  ren.setSize(w, h); cam.aspect = w / h; cam.fov = 47;
+  cam.position.set(2.6, 1.62, 9.0); cam.lookAt(0, 0.95, 0);
+  cam.updateProjectionMatrix();
+  for (var i = 0; i < (steps || 1); i++) SallamPeople2.walk(P, 0.05, 1.15, true);
+  ren.render(scene, cam);
+};
+window.shot(1, false);
+</script></body></html>
