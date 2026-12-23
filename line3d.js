@@ -1643,7 +1643,7 @@
       var mDark = new THREE.MeshStandardMaterial({ color: 0x22282e, roughness: 0.82, metalness: 0.3 });
       var mWood = new THREE.MeshStandardMaterial({ color: 0x7b5b37, roughness: 0.92, metalness: 0.03 });
       var mCard = new THREE.MeshStandardMaterial({ color: 0xb28a56, roughness: 0.94, metalness: 0.02 });
-      var mPaint = new THREE.MeshStandardMaterial({ color: 0x4f4526, roughness: 0.9, metalness: 0.05 });
+      var mPaint = new THREE.MeshStandardMaterial({ color: 0x3a3527, roughness: 0.94, metalness: 0.03 });
       var mRub = new THREE.MeshStandardMaterial({ color: 0x14181c, roughness: 0.96, metalness: 0.04 });
       var mRed = new THREE.MeshStandardMaterial({ color: 0x8c2a1e, roughness: 0.68, metalness: 0.2 });
       var mBlue = new THREE.MeshStandardMaterial({ color: 0x2c4a63, roughness: 0.7, metalness: 0.25 });
@@ -1668,8 +1668,8 @@
       }
 
       // خطوط المشي والتحذير على الأرض
-      paint(17.5, 0.09, 3.0, 2.55, mPaint);
-      paint(17.5, 0.09, 3.0, 2.95, mPaint);
+      paint(12.0, 0.09, 2.0, 2.55, mPaint);
+      paint(12.0, 0.09, 2.0, 2.95, mPaint);
       paint(0.09, 1.4, -3.9, -0.4, mPaint);
       paint(0.09, 1.4, 10.2, -0.4, mPaint);
       paint(0.09, 3.6, 6.4, 1.6, mPaint);
@@ -2139,11 +2139,30 @@
     }
 
     var clock = new THREE.Clock();
+    var CAMMOVE = null;
+
+    function stepDolly(dt) {
+      if (!CAMMOVE) return;
+      CAMMOVE.t += dt;
+      var k = Math.min(1, CAMMOVE.t / CAMMOVE.dur);
+      var e = k * k * (3 - 2 * k);
+      var a = CAMMOVE.a, b = CAMMOVE.b;
+      var L = function (i) { return a[i] + (b[i] - a[i]) * e; };
+      var v = VIEWS.__free || (VIEWS.__free = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 45 });
+      viewName = '__free';
+      v.pos.set(L(0), L(1), L(2));
+      v.target.set(L(3), L(4), L(5));
+      v.fov = L(6);
+      if (a.length > 7 && b.length > 7) POST.focus = L(7);
+      applyView();
+      if (k >= 1) CAMMOVE = null;
+    }
 
     function frame() {
       var dt = Math.min(clock.getDelta(), 0.1);
       frames++;
       qualityTick(dt);
+      stepDolly(dt);
       updateWorkers(dt);
       if (window.SallamPeople) SallamPeople.update(dt);
 
@@ -2301,6 +2320,12 @@
         renderer.setSize(host.clientWidth || 900, host.clientHeight || 520, false);
         return renderer.getPixelRatio();
       },
+      // حركة كاميرا ناعمة: من موضع لموضع في مدة محددة (دوللي)
+      dolly: function (from, to, seconds) {
+        CAMMOVE = { a: from.slice(), b: to.slice(), t: 0, dur: Math.max(1, seconds || 12) };
+        return true;
+      },
+      stopDolly: function () { CAMMOVE = null; },
       setCam: function (px, py, pz, tx, ty, tz, fov, band) {
         // كاميرا حرة: تُكتب في مدخل منفصل حتى لا تلوّث الكوادر المسماة
         if (!VIEWS.__free) VIEWS.__free = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 45 };
