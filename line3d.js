@@ -1526,6 +1526,10 @@
                  speed: 0.42, crate: true, helmet: 0xffd24a })
     ];
 
+    // مؤقتًا: العمال مخفيين لحد ما الناس الحقيقية تدخل — مصنع فاضي أحسن من عمال كرتون
+    var SHOW_PEOPLE = false;
+    workers.forEach(function (w) { w.g.visible = SHOW_PEOPLE; });
+
     /* ---------- المرحلة ٣: ناس بـrig حقيقي مكان المكعبات ---------- */
     var WORKER_LOOK = [
       { src: 'm', height: 1.87, vest: 0xf05a1e, hat: 0xf5c518, pants: 0x2b3037 },
@@ -2164,7 +2168,7 @@
       qualityTick(dt);
       stepDolly(dt);
       updateWorkers(dt);
-      if (window.SallamPeople) SallamPeople.update(dt);
+      if (window.SallamPeople && SHOW_PEOPLE) SallamPeople.update(dt);
 
       // خزان التغذية
       t1Smooth += (st.t1 - t1Smooth) * Math.min(1, dt * 8);
