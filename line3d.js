@@ -519,7 +519,7 @@
       scene.add(g);
 
       var shell = new THREE.Mesh(new THREE.CylinderGeometry(T_R, T_R, T_H, 36, 1, true),
-        new THREE.MeshStandardMaterial({ color: 0x9dc4e2, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.26, side: THREE.DoubleSide }));
+        new THREE.MeshStandardMaterial({ color: 0x8fb4d2, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.34, side: THREE.DoubleSide }));
       shell.position.y = 0.22 + T_H / 2;
       g.add(shell);
 
@@ -535,7 +535,7 @@
 
       var liqMat = new THREE.MeshStandardMaterial({
         color: 0x1168b4, emissive: 0x0b4d86, emissiveIntensity: 0.75,
-        transparent: true, opacity: 0.92, roughness: 0.15, metalness: 0.15
+        transparent: false, opacity: 1, roughness: 0.15, metalness: 0.15
       });
       var liq = new THREE.Mesh(new THREE.CylinderGeometry(T_R - 0.03, T_R - 0.03, 1, 32), liqMat);
       liq.geometry.translate(0, 0.5, 0);
@@ -986,75 +986,88 @@
       var g = new THREE.Group();
       scene.add(g);
 
+      // الرجل: فخذ + رُكبة (مفصل حقيقي) + سمانة + جزمة
       var legs = [0, 1].map(function (i) {
         var hip = new THREE.Group();
         hip.position.set(i === 0 ? -0.145 : 0.145, 0.88, 0);
-        var leg = box(0.16, 0.84, 0.17, TROUSER, 0.85);
-        leg.position.y = -0.42;
-        hip.add(leg);
-        hull(leg, 0.022);
-        var boot = box(0.18, 0.12, 0.26, BOOT, 0.6);
-        boot.position.set(0, -0.84, 0.04);
-        hip.add(boot);
+        var thigh = box(0.165, 0.46, 0.175, TROUSER, 0.85);
+        thigh.position.y = -0.23;
+        hip.add(thigh);
+        hull(thigh, 0.022);
+        var knee = new THREE.Group();
+        knee.position.y = -0.46;
+        hip.add(knee);
+        var shin = box(0.15, 0.40, 0.16, TROUSER, 0.85);
+        shin.position.y = -0.20;
+        knee.add(shin);
+        hull(shin, 0.02);
+        var boot = box(0.17, 0.11, 0.25, BOOT, 0.6);
+        boot.position.set(0, -0.40, 0.045);
+        knee.add(boot);
         g.add(hip);
-        return hip;
+        return { hip: hip, knee: knee };
       });
 
+      // الجزء العلوي في جروب مستقل عشان الميل البسيط لقدام وقت المشي
+      var body = new THREE.Group();
+      body.position.y = 0.88;
+      g.add(body);
+
       var torso = box(0.40, 0.56, 0.24, VEST, 0.62, 0x8a2200, 0.55);
-      torso.position.y = 1.18;
+      torso.position.y = 0.30;
       torso.castShadow = true;
-      g.add(torso);
+      body.add(torso);
       hull(torso, 0.03);
-      [1.06, 1.28].forEach(function (y) {
+      [0.18, 0.40].forEach(function (y) {
         var band = box(0.415, 0.05, 0.255, BAND, 0.35, 0x3a4048, 0.45);
         band.position.y = y;
-        g.add(band);
+        body.add(band);
       });
       var shoulders = box(0.44, 0.10, 0.26, VEST, 0.62, 0x8a2200, 0.55);
-      shoulders.position.y = 1.44;
-      g.add(shoulders);
+      shoulders.position.y = 0.56;
+      body.add(shoulders);
 
       var arms = [0, 1].map(function (i) {
         var sh = new THREE.Group();
-        sh.position.set(i === 0 ? -0.26 : 0.26, 1.42, 0);
+        sh.position.set(i === 0 ? -0.26 : 0.26, 0.54, 0);
         var arm = box(0.11, 0.58, 0.13, SLEEVE, 0.85);
         arm.position.y = -0.29;
         sh.add(arm);
         var hand = box(0.10, 0.12, 0.12, SKIN, 0.9);
         hand.position.y = -0.62;
         sh.add(hand);
-        g.add(sh);
+        body.add(sh);
         return sh;
       });
 
       var neck = box(0.11, 0.08, 0.11, SKIN, 0.9);
-      neck.position.y = 1.50;
-      g.add(neck);
+      neck.position.y = 0.62;
+      body.add(neck);
       var head = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10),
         new THREE.MeshStandardMaterial({ color: SKIN, roughness: 0.9 }));
-      head.position.y = 1.60;
-      g.add(head);
+      head.position.y = 0.72;
+      body.add(head);
       hull(head, 0.026);
       var hatMat = new THREE.MeshStandardMaterial({ color: opts.helmet || HELMET, roughness: 0.45, metalness: 0.08,
         emissive: new THREE.Color(0x4a3400), emissiveIntensity: 0.4 });
       var hat = new THREE.Mesh(new THREE.SphereGeometry(0.128, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), hatMat);
-      hat.position.y = 1.625;
-      g.add(hat);
+      hat.position.y = 0.745;
+      body.add(hat);
       hull(hat, 0.026);
       var brim = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.022, 16), hatMat);
-      brim.position.set(0, 1.625, 0.055);
-      g.add(brim);
+      brim.position.set(0, 0.745, 0.055);
+      body.add(brim);
       // حرام غامق عند قاعدة الخوذة — بيفصل الراس عن الكتف
       var hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.134, 0.134, 0.038, 16),
         new THREE.MeshStandardMaterial({ color: HATBAND, roughness: 0.7, metalness: 0.1 }));
-      hatBand.position.y = 1.622;
-      g.add(hatBand);
+      hatBand.position.y = 0.742;
+      body.add(hatBand);
 
       if (opts.crate) {
         var crate = box(0.42, 0.32, 0.32, 0x6b5940, 0.9);
-        crate.position.set(0, 1.06, 0.30);
+        crate.position.set(0, 0.18, 0.30);
         crate.castShadow = true;
-        g.add(crate);
+        body.add(crate);
         arms[0].rotation.x = -1.25;
         arms[1].rotation.x = -1.25;
       }
@@ -1067,8 +1080,8 @@
       g.add(wsh);
 
       g.position.set(opts.pts[0][0], 0, opts.pts[0][1]);
-      return { g: g, legs: legs, arms: arms, pts: opts.pts, i: opts.i == null ? 1 : opts.i, timer: 0, phase: 0,
-               speed: opts.speed || 0.85, walking: false, crate: !!opts.crate };
+      return { g: g, legs: legs, arms: arms, body: body, pts: opts.pts, i: opts.i == null ? 1 : opts.i,
+               timer: 0, phase: 0, speed: opts.speed || 0.85, walking: false, crate: !!opts.crate };
     }
 
     var workers = [
@@ -1105,14 +1118,22 @@
           if (w.timer >= (target[2] || 0)) { w.timer = 0; w.i = (w.i + 1) % w.pts.length; }
           w.phase += dt * 0.9;
         }
-        var swing = w.walking ? Math.sin(w.phase) * 0.38 : Math.sin(w.phase) * 0.06;
-        w.legs[0].rotation.x = swing;
-        w.legs[1].rotation.x = -swing;
+        // مشية بشرية: أقصى فتح بين الرجلين = عرض الكتفين، والرُكبة بتتني وهي بترفع
+        var ph = w.phase;
+        var amp = w.walking ? 0.24 : 0.05;
+        var a0 = Math.sin(ph) * amp;
+        w.legs[0].hip.rotation.x = a0;
+        w.legs[1].hip.rotation.x = -a0;
+        var k0 = Math.max(0, Math.sin(ph - 1.15));
+        var k1 = Math.max(0, Math.sin(-ph - 1.15));
+        w.legs[0].knee.rotation.x = w.walking ? Math.pow(k0, 1.35) * 0.9 : 0;
+        w.legs[1].knee.rotation.x = w.walking ? Math.pow(k1, 1.35) * 0.9 : 0;
         if (!w.crate) {
-          w.arms[0].rotation.x = -swing * 0.85;
-          w.arms[1].rotation.x = swing * 0.85;
+          w.arms[0].rotation.x = a0 * 0.42;
+          w.arms[1].rotation.x = -a0 * 0.42;
         }
-        w.g.position.y = w.walking ? Math.abs(Math.sin(w.phase)) * 0.028 : 0;
+        w.body.rotation.x += ((w.walking ? 0.045 : 0.0) - w.body.rotation.x) * Math.min(1, dt * 4);
+        w.g.position.y = w.walking ? Math.abs(Math.sin(ph)) * 0.022 : 0;
       });
     }
 
@@ -1167,7 +1188,7 @@
       var mDark = new THREE.MeshStandardMaterial({ color: 0x22282e, roughness: 0.82, metalness: 0.3 });
       var mWood = new THREE.MeshStandardMaterial({ color: 0x7b5b37, roughness: 0.92, metalness: 0.03 });
       var mCard = new THREE.MeshStandardMaterial({ color: 0xb28a56, roughness: 0.94, metalness: 0.02 });
-      var mPaint = new THREE.MeshStandardMaterial({ color: 0x6b5c30, roughness: 0.88, metalness: 0.05 });
+      var mPaint = new THREE.MeshStandardMaterial({ color: 0x4f4526, roughness: 0.9, metalness: 0.05 });
       var mRub = new THREE.MeshStandardMaterial({ color: 0x14181c, roughness: 0.96, metalness: 0.04 });
       var mRed = new THREE.MeshStandardMaterial({ color: 0x8c2a1e, roughness: 0.68, metalness: 0.2 });
       var mBlue = new THREE.MeshStandardMaterial({ color: 0x2c4a63, roughness: 0.7, metalness: 0.25 });
