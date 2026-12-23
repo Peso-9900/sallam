@@ -1042,13 +1042,13 @@
     }
 
     var workers = [
-      makeWorker({ pts: [[7.6, -9.2, 5], [8.2, -8.8, 4]], speed: 0.35, helmet: 0xffd24a }),
+      makeWorker({ pts: [[7.6, -9.2, 5], [8.2, -8.8, 4]], speed: 0.22, helmet: 0xffd24a }),
       makeWorker({ pts: [[-5.6, -2.1, 2.5], [-2.4, -2.0, 3.5], [-0.3, -2.1, 3.0], [1.6, -2.0, 2.5],
                          [3.4, -2.2, 3.0], [1.6, -2.0, 0], [-0.3, -2.1, 0], [-2.4, -2.0, 0], [-5.6, -2.1, 0]],
-                 speed: 0.8 }),
-      makeWorker({ pts: [[4.6, -2.5, 5], [5.2, -2.9, 4]], speed: 0.3, helmet: 0xffb020 }),
+                 speed: 0.45 }),
+      makeWorker({ pts: [[4.6, -2.5, 5], [5.2, -2.9, 4]], speed: 0.2, helmet: 0xffb020 }),
       makeWorker({ pts: [[12.4, -6.4, 3], [10.2, -7.9, 1], [7.6, -9.4, 3], [10.2, -7.9, 1], [12.4, -6.4, 1]],
-                 speed: 0.7, crate: true, helmet: 0xffd24a })
+                 speed: 0.42, crate: true, helmet: 0xffd24a })
     ];
 
     function updateWorkers(dt) {
@@ -1063,7 +1063,7 @@
           var want = Math.atan2(dx, dz);
           var diff = ((want - w.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
           w.g.rotation.y += diff * Math.min(1, dt * 5);
-          w.phase += dt * w.speed * 4.2;
+          w.phase += dt * w.speed * 3.4;
           w.walking = true;
         } else {
           w.walking = false;
