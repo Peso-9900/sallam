@@ -139,7 +139,10 @@
         case 'word': sim.writeWord(m.addr, m.v); return true;
         case 'step': sim.stepOnce(); return true;
         case 'valve':
-          if (sim.plant.override) sim.plant.override.outletClosed = !!m.closed;
+          if (sim.plant.override) {
+            sim.plant.override.outletClosed = !!m.closed;
+            if ('v102Closed' in sim.plant.override) sim.plant.override.v102Closed = !!m.closed;
+          }
           return true;
         default: return false;
       }

@@ -28,6 +28,7 @@
   var hmiView = null;
   var valveClosed = false;
   var plant3d = null;
+  var line3d = null;
   var lastUI = 0;
 
   var liveRefs = [];      // [{el, type, node|out}]
@@ -552,10 +553,9 @@
     if (speedSel && String(s.speed) !== speedSel.value) speedSel.value = String(s.speed);
 
     if (hmiView) hmiView.update();
-    if (plant3d) {
-      plant3d.update(rt.snap);
-      updatePlant3DOverlay(rt.snap);
-    }
+    if (plant3d) plant3d.update(rt.snap);
+    if (line3d) line3d.update(rt.snap);
+    updatePlant3DOverlay(rt.snap);
   }
 
   function rafLoop() {
@@ -1158,6 +1158,20 @@
     if (h > 0) host.style.height = Math.max(280, h) + 'px';
   }
 
+  // كل مشهد ليه حاوية لوحده، والتبديل بينهم على حسب نوع البرنامج
+  function stageHost(which) {
+    var base = $('#plant3d-host');
+    var id = which === 'line' ? 'stage-line' : 'stage-station';
+    var el = document.getElementById(id);
+    if (!el) {
+      el = document.createElement('div');
+      el.id = id;
+      el.className = 'stage-host';
+      base.insertBefore(el, base.firstChild);
+    }
+    return el;
+  }
+
   function renderPlant3D() {
     var host = $('#plant3d-host');
     if (!host) return;
@@ -1165,19 +1179,7 @@
 
     var lineProg = !!(state.program && state.program.plant === 'line');
 
-    // خط الإنتاج لسه من غير مشهد ثلاثي الأبعاد — بنقولها بصراحة بدل مشهد ميت
-    var note = $('#p3d-note');
-    if (!note) {
-      note = document.createElement('div');
-      note.id = 'p3d-note';
-      note.className = 'p3d-note';
-      note.innerHTML = 'مشهد خط الإنتاج بيتجهز. المحاكاة الكاملة للخط شغالة في تبويب «المشغّل».';
-      host.appendChild(note);
-    }
-    var isLine = lineProg;
-    note.hidden = !isLine;
-
-    // المشهد بتاع المحطة بس — لو البرنامج الحالي مش برنامج محطة (ولا خط)، بنحمّل برنامج المحطة
+    // لو البرنامج مش برنامج محطة ولا خط، بنحمّل مشروع المحطة
     if (!lineProg && (!state.program || state.program.plant !== 'process')) {
       var station = state.programs.filter(function (p) { return p.id === 'process-pump'; })[0];
       if (station) {
@@ -1186,26 +1188,49 @@
       }
     }
 
-    if (!plant3d) {
-      plant3d = (typeof PlcStation3D !== 'undefined') ? PlcStation3D.create(host, rt) : null;
-      if (!plant3d) {
-        host.innerHTML = '<p class="hint" style="padding:18px">المتصفح مش بيدعم WebGL، فالمشهد ثلاثي الأبعاد مش هيشتغل. تبويب «المشغّل» شغال عادي.</p>';
-        return;
+    var stHost = stageHost('station');
+    var lnHost = stageHost('line');
+    stHost.hidden = lineProg;
+    lnHost.hidden = !lineProg;
+
+    if (lineProg) {
+      if (!line3d) {
+        line3d = (typeof PlcLine3D !== 'undefined') ? PlcLine3D.create(lnHost, rt) : null;
       }
-      plant3d.update(rt.snap);
-      var resetBtn = $('#plant3d-reset-view');
-      if (resetBtn) resetBtn.addEventListener('click', function () {
-        if (plant3d.resetView) plant3d.resetView();
-      });
+      if (line3d) {
+        fitStage();
+        line3d.resize();
+        line3d.update(rt.snap);
+        window.__sallam.line3d = line3d;
+      } else {
+        lnHost.innerHTML = '<p class="hint" style="padding:18px">المتصفح مش بيدعم WebGL، فمشهد الخط مش هيشتغل. تبويب «المشغّل» شغال عادي.</p>';
+      }
+    } else {
+      if (!plant3d) {
+        plant3d = (typeof PlcStation3D !== 'undefined') ? PlcStation3D.create(stHost, rt) : null;
+      }
+      if (plant3d) {
+        fitStage();
+        plant3d.resize();
+        plant3d.update(rt.snap);
+        window.__sallam.station = plant3d;
+      } else {
+        stHost.innerHTML = '<p class="hint" style="padding:18px">المتصفح مش بيدعم WebGL، فالمشهد ثلاثي الأبعاد مش هيشتغل. تبويب «المشغّل» شغال عادي.</p>';
+      }
     }
-    fitStage();
-    plant3d.resize();
-    if (!isLine) plant3d.update(rt.snap);
-    window.__sallam.station = plant3d;
     wire3DControls();
   }
 
   function wire3DControls() {
+    var rv = $('#plant3d-reset-view');
+    if (rv && !rv._w) {
+      rv._w = 1;
+      rv.addEventListener('click', function () {
+        var ln = document.getElementById('stage-line');
+        var sc = (ln && !ln.hidden) ? line3d : plant3d;
+        if (sc && sc.resetView) sc.resetView();
+      });
+    }
     var st = $('#p3d-start'), sp = $('#p3d-stop'), rs = $('#p3d-reset'), vv = $('#p3d-valve');
     if (!st || st._w) return;
     st._w = 1;
@@ -1229,6 +1254,15 @@
   }
 
   function updatePlant3DOverlay(snap) {
+    var ln = snap.line;
+    if (ln) {
+      var m0 = $('#p3d-motor'), c0 = $('#p3d-conv'), l0 = $('#p3d-lamp'), p0 = $('#p3d-parts');
+      if (m0) { m0.textContent = (ln.p1.on ? 'P-101 شغالة' : 'P-101 واقفة'); m0.classList.toggle('on', !!ln.p1.on); }
+      if (c0) { c0.textContent = 'T-102 ' + Math.round(ln.t2.pct) + '%'; c0.classList.toggle('on', ln.t2.pct > 15); }
+      if (l0) { l0.textContent = 'T-101 ' + Math.round(ln.t1.pct) + '%'; l0.classList.toggle('on', ln.t1.pct > 15); }
+      if (p0) { p0.textContent = ln.p1.pressure.toFixed(1) + ' بار'; p0.classList.toggle('on', ln.p1.pressure > 1); }
+      return;
+    }
     var pr = snap.process;
     if (!pr) return;
     var m = $('#p3d-motor'), c = $('#p3d-conv'), l = $('#p3d-lamp'), p = $('#p3d-parts');
