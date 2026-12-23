@@ -29,10 +29,10 @@
 
   function concreteTex() {
     var t = tex(function (g, w, h) {
-      g.fillStyle = '#33383e';
+      g.fillStyle = '#20242a';
       g.fillRect(0, 0, w, h);
       for (var i = 0; i < 9000; i++) {
-        var v = 38 + Math.random() * 40;
+        var v = 26 + Math.random() * 34;
         g.fillStyle = 'rgba(' + v + ',' + (v + 3) + ',' + (v + 8) + ',' + (0.06 + Math.random() * 0.12) + ')';
         g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 3, 2 + Math.random() * 3);
       }
@@ -50,26 +50,47 @@
 
   function gaugeFaceTex() {
     return tex(function (g, w, h) {
-      g.fillStyle = '#f2f0e8';
-      g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 4, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#22262b'; g.lineWidth = 8;
-      g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 8, 0, Math.PI * 2); g.stroke();
+      var cx = w / 2, cy = h / 2, R = w / 2 - 4;
+      g.clearRect(0, 0, w, h);
+      // وش أبيض بحلقة معدنية
+      g.fillStyle = '#f5f2e6';
+      g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#20242a'; g.lineWidth = R * 0.055;
+      g.beginPath(); g.arc(cx, cy, R - R * 0.03, 0, Math.PI * 2); g.stroke();
+      // قوس المنطقة الحمرا (٦–٨ بار)
+      g.strokeStyle = 'rgba(200,69,47,.85)'; g.lineWidth = R * 0.09;
+      g.beginPath();
+      g.arc(cx, cy, R * 0.79, (-225 + (6 / 8) * 270) * Math.PI / 180, (-225 + 270) * Math.PI / 180);
+      g.stroke();
       // تدريج من ٠ لـ ٨ بار
-      for (var i = 0; i <= 8; i++) {
-        var a = (-225 + (i / 8) * 270) * Math.PI / 180;
-        var r1 = w / 2 - 26, r2 = w / 2 - (i % 2 ? 44 : 56);
-        g.strokeStyle = i >= 6 ? '#c8452f' : '#22262b';
-        g.lineWidth = i % 2 ? 3 : 6;
+      for (var i = 0; i <= 40; i++) {
+        var f = i / 40;
+        var a = (-225 + f * 270) * Math.PI / 180;
+        var major = i % 5 === 0;
+        var r1 = R * 0.90, r2 = R * (major ? 0.72 : 0.81);
+        g.strokeStyle = (f >= 0.75) ? '#b03a26' : '#1b1f24';
+        g.lineWidth = major ? R * 0.032 : R * 0.016;
         g.beginPath();
-        g.moveTo(w / 2 + Math.cos(a) * r1, h / 2 + Math.sin(a) * r1);
-        g.lineTo(w / 2 + Math.cos(a) * r2, h / 2 + Math.sin(a) * r2);
+        g.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+        g.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
         g.stroke();
       }
-      g.fillStyle = '#22262b';
-      g.font = 'bold 44px sans-serif';
+      // أرقام
       g.textAlign = 'center';
-      g.fillText('bar', w / 2, h / 2 + 74);
-    }, 256, 256);
+      g.textBaseline = 'middle';
+      g.font = 'bold ' + Math.round(R * 0.20) + 'px sans-serif';
+      for (var n = 0; n <= 8; n++) {
+        var na = (-225 + (n / 8) * 270) * Math.PI / 180;
+        g.fillStyle = n >= 6 ? '#b03a26' : '#1b1f24';
+        g.fillText(String(n), cx + Math.cos(na) * R * 0.56, cy + Math.sin(na) * R * 0.56);
+      }
+      g.fillStyle = '#1b1f24';
+      g.font = 'bold ' + Math.round(R * 0.16) + 'px sans-serif';
+      g.fillText('bar', cx, cy + R * 0.42);
+      g.font = Math.round(R * 0.10) + 'px sans-serif';
+      g.fillStyle = '#5b646e';
+      g.fillText('P-101', cx, cy - R * 0.30);
+    }, 512, 512);
   }
 
   function create(host, rt) {
@@ -84,51 +105,77 @@
     renderer.shadowMap.type = THREE.PCFShadowMap;
     if ('outputEncoding' in renderer) renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.9;
+    renderer.toneMappingExposure = 0.78;
     renderer.domElement.className = 'plant3d-canvas';
     host.appendChild(renderer.domElement);
 
     var scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0a0d11);
-    scene.fog = new THREE.Fog(0x0a0d11, 18, 40);
+    scene.background = new THREE.Color(0x070a0d);
+    scene.fog = new THREE.Fog(0x070a0d, 15, 34);
 
-    var camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
-    camera.position.set(4.9, 3.3, 7.1);
+    // كادر ثابت: المحطة تملأ الشاشة، مفيش أرض فاضية
+    var VIEW = { target: new THREE.Vector3(-0.35, 2.2, -0.25), d: 7.7, az: 0.50, el: 0.215 };
+    var camera = new THREE.PerspectiveCamera(46, 1, 0.1, 120);
+    function applyView() {
+      var ce = Math.cos(VIEW.el), se = Math.sin(VIEW.el);
+      camera.position.set(
+        VIEW.target.x + VIEW.d * Math.sin(VIEW.az) * ce,
+        VIEW.target.y + VIEW.d * se,
+        VIEW.target.z + VIEW.d * Math.cos(VIEW.az) * ce
+      );
+      camera.lookAt(VIEW.target);
+    }
+    applyView();
 
     var controls = null;
     if (THREE.OrbitControls) {
       controls = new THREE.OrbitControls(camera, renderer.domElement);
-      controls.target.set(-0.4, 1.7, 0);
+      controls.target.copy(VIEW.target);
       controls.enableDamping = true;
       controls.dampingFactor = 0.07;
-      controls.minDistance = 3.5;
-      controls.maxDistance = 16;
+      controls.minDistance = 4;
+      controls.maxDistance = 14;
       controls.maxPolarAngle = Math.PI * 0.49;
       controls.update();
-    } else {
-      camera.lookAt(-0.4, 1.7, 0);
     }
 
     /* ------------------------------- إضاءة ------------------------------- */
-    scene.add(new THREE.HemisphereLight(0x7d90a8, 0x14171b, 0.32));
-    var key = new THREE.DirectionalLight(0xfff0d6, 1.25);
-    key.position.set(5, 9, 6);
+    // مفتاح دافي من فوق يمين + حاشية دافية من ورا + ملء بارد خفيف
+    scene.add(new THREE.HemisphereLight(0x26333f, 0x05070a, 0.26));
+    var key = new THREE.DirectionalLight(0xffcf9a, 1.5);
+    key.position.set(6.5, 9.5, 5.5);
     key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.mapSize.set(512, 512);
     key.shadow.camera.near = 1;
     key.shadow.camera.far = 34;
-    key.shadow.camera.left = -10;
-    key.shadow.camera.right = 10;
-    key.shadow.camera.top = 10;
-    key.shadow.camera.bottom = -10;
-    key.shadow.bias = -0.0006;
+    key.shadow.camera.left = -9;
+    key.shadow.camera.right = 9;
+    key.shadow.camera.top = 9;
+    key.shadow.camera.bottom = -9;
+    key.shadow.bias = -0.0008;
     scene.add(key);
-    var fill = new THREE.DirectionalLight(0x5f7ea8, 0.35);
-    fill.position.set(-7, 5, -5);
+    var rim = new THREE.DirectionalLight(0xff8a3d, 0.62);
+    rim.position.set(-7, 4.5, -6);
+    scene.add(rim);
+    var fill = new THREE.DirectionalLight(0x466f9e, 0.22);
+    fill.position.set(-6, 2.5, 6);
     scene.add(fill);
-    var work = new THREE.PointLight(0xffd9a0, 0.5, 18, 2);
-    work.position.set(0.5, 4.2, 2.2);
+    // لمبة سقف دافية (شكل + ضوء)
+    var work = new THREE.PointLight(0xffc07a, 1.0, 20, 2);
+    work.position.set(0.4, 6.0, 1.6);
     scene.add(work);
+    var lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.2, 0.3, 20, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0x3a424b, roughness: 0.5, metalness: 0.8, side: THREE.DoubleSide }));
+    lampShade.position.set(0.4, 6.22, 1.6);
+    scene.add(lampShade);
+    var lampBulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffdca8 }));
+    lampBulb.position.set(0.4, 6.05, 1.6);
+    scene.add(lampBulb);
+    var lampWire = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.8, 6),
+      new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.7 }));
+    lampWire.position.set(0.4, 7.2, 1.6);
+    scene.add(lampWire);
 
     /* ------------------------------- المكان ------------------------------ */
     var shadowTex = tex(function (g, w, h) {
@@ -149,12 +196,12 @@
     }
 
     var floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 22),
-      new THREE.MeshStandardMaterial({ map: concreteTex(), roughness: 1, metalness: 0, color: 0x8a9099 }));
+      new THREE.MeshStandardMaterial({ map: concreteTex(), roughness: 0.95, metalness: 0, color: 0x4a5057 }));
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
 
-    var wallMat = new THREE.MeshStandardMaterial({ color: 0x191e24, roughness: 0.92, metalness: 0.08 });
+    var wallMat = new THREE.MeshStandardMaterial({ color: 0x12161b, roughness: 0.92, metalness: 0.08 });
     var backWall = new THREE.Mesh(new THREE.BoxGeometry(30, 8, 0.4), wallMat);
     backWall.position.set(0, 4, -7.5);
     backWall.receiveShadow = true;
@@ -188,8 +235,8 @@
     scene.add(tankGroup);
 
     var shellMat = new THREE.MeshStandardMaterial({
-      color: 0xa8cdf0, roughness: 0.08, metalness: 0.2,
-      transparent: true, opacity: 0.3, side: THREE.DoubleSide
+      color: 0x93bcdd, roughness: 0.06, metalness: 0.15,
+      transparent: true, opacity: 0.17, side: THREE.DoubleSide
     });
     var shell = new THREE.Mesh(new THREE.CylinderGeometry(TANK_R, TANK_R, TANK_H, 40, 1, true), shellMat);
     shell.position.y = TANK_Y + TANK_H / 2;
@@ -209,8 +256,8 @@
 
     // السائل — بيتغيّر ارتفاعه مع المنسوب
     var liquidMat = new THREE.MeshStandardMaterial({
-      color: 0x1f7fc0, emissive: 0x0d4a75, emissiveIntensity: 0.55,
-      transparent: true, opacity: 0.9, roughness: 0.2, metalness: 0.2
+      color: 0x0d63ab, emissive: 0x0b4d86, emissiveIntensity: 0.75,
+      transparent: true, opacity: 0.92, roughness: 0.15, metalness: 0.15
     });
     var liquid = new THREE.Mesh(new THREE.CylinderGeometry(TANK_R - 0.03, TANK_R - 0.03, 1, 36), liquidMat);
     liquid.geometry.translate(0, 0.5, 0);   // نقطة الأصل في القاع
@@ -219,8 +266,8 @@
 
     // سطح السائل (دائرة لامعة)
     var surfaceMat = new THREE.MeshStandardMaterial({
-      color: 0x6fc2ff, emissive: 0x2b7fbf, emissiveIntensity: 0.5,
-      transparent: true, opacity: 0.85, roughness: 0.1, metalness: 0.3
+      color: 0x59b6ef, emissive: 0x2f86cf, emissiveIntensity: 1.15,
+      transparent: true, opacity: 0.9, roughness: 0.08, metalness: 0.25
     });
     var surface = new THREE.Mesh(new THREE.CircleGeometry(TANK_R - 0.04, 36), surfaceMat);
     surface.rotation.x = -Math.PI / 2;
@@ -232,6 +279,11 @@
     );
     waterline.rotation.x = Math.PI / 2;
     tankGroup.add(waterline);
+
+    // ضوء جوّا الخزان: بيخلّي السائل ألمع حاجة في الكادر وبيتحرك مع المنسوب
+    var tankGlow = new THREE.PointLight(0x4fb4ff, 2.2, 5.5, 2);
+    tankGlow.position.set(TANK_X, 1.5, 0);
+    scene.add(tankGlow);
 
     var bandMat = new THREE.MeshStandardMaterial({ color: 0x59636e, roughness: 0.4, metalness: 0.85 });
     [0.15, 0.5, 0.85].forEach(function (f) {
@@ -442,51 +494,69 @@
     var valveOut = valve(2.6, 1.35, 0);    // صمام الطرد
 
     /* ------------------------------ مؤشر الضغط --------------------------- */
+    // مؤشر كبير فوق ماسورة الطرد: التدريج والأرقام تتقرا من بعيد
     var gauge = new THREE.Group();
-    gauge.position.set(1.9, 2.35, 0.16);
+    gauge.position.set(1.95, 2.95, 0.08);
+    gauge.rotation.y = -0.17;
     scene.add(gauge);
-    var gaugeBody = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.1, 32),
-      new THREE.MeshStandardMaterial({ color: 0x2b3138, roughness: 0.5, metalness: 0.7 }));
+    var gaugeBody = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.14, 44),
+      new THREE.MeshStandardMaterial({ color: 0x2b3138, roughness: 0.45, metalness: 0.8 }));
     gaugeBody.rotation.x = Math.PI / 2;
     gauge.add(gaugeBody);
-    var face = new THREE.Mesh(new THREE.CircleGeometry(0.3, 32),
-      new THREE.MeshStandardMaterial({ map: gaugeFaceTex(), roughness: 0.7 }));
-    face.position.z = 0.056;
+    var face = new THREE.Mesh(new THREE.CircleGeometry(0.6, 48),
+      new THREE.MeshStandardMaterial({ map: gaugeFaceTex(), roughness: 0.55, metalness: 0.05, emissive: 0x2a2a26, emissiveIntensity: 0.35 }));
+    face.position.z = 0.076;
     gauge.add(face);
-    var needle = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.26, 0.012),
-      new THREE.MeshStandardMaterial({ color: 0xc8452f, roughness: 0.4, emissive: 0x3a0a06, emissiveIntensity: 0.6 }));
-    needle.geometry.translate(0, 0.11, 0);
-    needle.position.z = 0.07;
+    var needle = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.46, 0.014),
+      new THREE.MeshStandardMaterial({ color: 0xd23b25, roughness: 0.35, emissive: 0x5a0f06, emissiveIntensity: 0.9 }));
+    needle.geometry.translate(0, 0.19, 0);
+    needle.position.z = 0.095;
     gauge.add(needle);
-    var needleCap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 12),
-      new THREE.MeshStandardMaterial({ color: 0x1a1e22 }));
+    var needleCap = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.03, 14),
+      new THREE.MeshStandardMaterial({ color: 0x1a1e22, roughness: 0.5, metalness: 0.7 }));
     needleCap.rotation.x = Math.PI / 2;
-    needleCap.position.z = 0.08;
+    needleCap.position.z = 0.1;
     gauge.add(needleCap);
-    var gaugeLight = new THREE.PointLight(0xffe0a0, 0.25, 2, 2);
-    gaugeLight.position.set(0, 0, 0.4);
+    // حامل المؤشر من الماسورة
+    var gaugeStem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 10),
+      new THREE.MeshStandardMaterial({ color: 0x6b7681, roughness: 0.4, metalness: 0.9 }));
+    gaugeStem.position.set(1.95, 2.4, 0.0);
+    scene.add(gaugeStem);
+    var gaugeLight = new THREE.PointLight(0xffe6b8, 0.35, 3, 2);
+    gaugeLight.position.set(0, 0, 0.6);
     gauge.add(gaugeLight);
 
     /* ------------------------------ برج الإنذار -------------------------- */
     var tower = new THREE.Group();
-    tower.position.set(3.9, 0, -1.5);
+    tower.position.set(3.55, 0, -1.3);
     scene.add(tower);
-    var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 10),
+    var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.7, 10),
       new THREE.MeshStandardMaterial({ color: 0x2b3138, roughness: 0.5, metalness: 0.7 }));
-    pole.position.y = 1.2;
+    pole.position.y = 1.35;
     pole.castShadow = true;
     tower.add(pole);
+    var halos = [];
     function beacon(y, color) {
-      var mat = new THREE.MeshStandardMaterial({ color: 0x14181c, emissive: color, emissiveIntensity: 0.04, roughness: 0.35, transparent: true, opacity: 0.95 });
-      var m = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.22, 20), mat);
+      var mat = new THREE.MeshStandardMaterial({ color: 0x14181c, emissive: color, emissiveIntensity: 0.04, roughness: 0.3, transparent: true, opacity: 0.96 });
+      var m = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.26, 22), mat);
       m.position.y = y;
       tower.add(m);
+      // هالة ضوئية حوالين اللمبة لما تنوّر
+      var halo = new THREE.Mesh(new THREE.SphereGeometry(0.33, 14, 12),
+        new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      halo.position.y = y;
+      tower.add(halo);
+      halos.push(halo.material);
       return mat;
     }
-    var beaconGreen = beacon(2.5, 0x2fe07a);
-    var beaconAmber = beacon(2.24, 0xffb02e);
-    var beaconRed = beacon(1.98, 0xff3b3b);
-    contact(3.9, -1.5, 1.0, 1.0, 0.6);
+    var beaconGreen = beacon(2.72, 0x2fe07a);
+    var beaconAmber = beacon(2.36, 0xffb02e);
+    var beaconRed = beacon(2.0, 0xff3b3b);
+    // ضوء برج الإنذار: بيضوي المكان لما إنذار شغّال
+    var beaconLight = new THREE.PointLight(0xff3b3b, 0, 8, 2);
+    beaconLight.position.set(3.55, 2.4, -1.3);
+    scene.add(beaconLight);
+    contact(3.55, -1.3, 1.0, 1.0, 0.6);
 
     /* --------------------------- لوحة صغيرة على الحيطة -------------------- */
     var plateTex = tex(function (g, w, h) {
@@ -535,6 +605,7 @@
     }
 
     var clock = new THREE.Clock();
+    var frameCount = 0;
 
     function frame() {
       if (!running) return;
@@ -548,8 +619,11 @@
       surface.position.y = TANK_Y + 0.05 + h;
       waterline.position.y = TANK_Y + 0.05 + h;
       var pct = levelSmooth / TANK_H;
-      liquidMat.color.setHex(pct < 0.12 ? 0xd9a02a : 0x2f8fd6);
-      surfaceMat.color.setHex(pct < 0.12 ? 0xf0c05a : 0x6fc2ff);
+      liquidMat.color.setHex(pct < 0.12 ? 0xc98a12 : 0x1168b4);
+      surfaceMat.color.setHex(pct < 0.12 ? 0xe0a832 : 0x59b6ef);
+      tankGlow.position.y = TANK_Y + 0.05 + h * 0.8;
+      tankGlow.color.setHex(pct < 0.12 ? 0xffa02a : 0x4fb4ff);
+      tankGlow.intensity = 1.5 + Math.sin(performance.now() / 700) * 0.12;
 
       // المضخة: المروحة بتلف بمعدل السحب
       var speed = st.qOut / 14;
@@ -599,9 +673,18 @@
       });
 
       // شموس الإنذار
-      beaconGreen.emissiveIntensity = st.pump ? 2.0 : 0.05;
-      beaconAmber.emissiveIntensity = (st.alarms.highLevel || st.alarms.lowLevel) ? 2.2 : 0.05;
-      beaconRed.emissiveIntensity = (st.alarms.highPressure || st.trips || st.relief) ? 2.4 : 0.05;
+      var red = !!(st.alarms.highPressure || st.trips || st.relief);
+      var amber = !!(st.alarms.highLevel || st.alarms.lowLevel);
+      beaconGreen.emissiveIntensity = st.pump ? 1.15 : 0.05;
+      beaconAmber.emissiveIntensity = amber ? 1.35 : 0.05;
+      beaconRed.emissiveIntensity = red ? 1.55 : 0.05;
+      halos[0].opacity = st.pump ? 0.26 : 0;
+      halos[1].opacity = amber ? 0.30 : 0;
+      halos[2].opacity = red ? 0.38 : 0;
+      beaconLight.intensity = red ? 2.6 : (amber ? 1.8 : 0);
+      beaconLight.color.setHex(red ? 0xff3b3b : 0xffb02e);
+
+      frameCount++;
 
       if (controls) controls.update();
       renderer.render(scene, camera);
@@ -626,8 +709,13 @@
       resize: resize,
       camera: camera,
       state: st,
+      resetView: function () {
+        applyView();
+        if (controls) { controls.target.copy(VIEW.target); controls.update(); }
+      },
       debug: function () {
         return {
+          frames: frameCount,
           liquidH: liquid.scale.y,
           impeller: impeller.rotation.z,
           fan: fanBlades.rotation.x,

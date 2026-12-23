@@ -1052,8 +1052,8 @@ main { max-width: 760px; margin: 0 auto; padding: 12px; }
 .plant3d-host {
   position: relative;
   width: 100%;
-  height: min(calc(100vh - 230px), 760px);
-  min-height: 380px;
+  height: min(calc(100vh - 250px), 780px);
+  min-height: 260px;
   border-radius: 12px;
   overflow: hidden;
   background: #0b0e12;
@@ -1199,3 +1199,4 @@ main { max-width: 760px; margin: 0 auto; padding: 12px; }
   margin-top: 8px;
 }
 .p3d-controls .btn { flex: 1 1 140px; }
+.p3d-controls { position: relative; z-index: 3; }

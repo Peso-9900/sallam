@@ -1142,9 +1142,23 @@
 
   /* ============================ المصنع 3D ========================== */
 
+  // تظبيط طول المشهد عشان الأزرار واللمبات تبان كاملة فوق شريط التنقل
+  function fitStage() {
+    var host = $('#plant3d-host');
+    if (!host || !host.offsetParent) return;
+    var ctrls = document.querySelector('.p3d-controls');
+    var tabbar = document.querySelector('.tabbar');
+    var top = host.getBoundingClientRect().top;
+    var limit = (tabbar ? tabbar.getBoundingClientRect().top : window.innerHeight) - 14;
+    var reserve = (ctrls ? ctrls.getBoundingClientRect().height : 48) + 18;
+    var h = Math.round(limit - reserve - top);
+    if (h > 0) host.style.height = Math.max(280, h) + 'px';
+  }
+
   function renderPlant3D() {
     var host = $('#plant3d-host');
     if (!host) return;
+    fitStage();
 
     // المشهد بتاع المحطة بس — لو البرنامج الحالي مش برنامج محطة، بنحمّل برنامج المحطة
     if (!state.program || state.program.plant !== 'process') {
@@ -1164,12 +1178,10 @@
       plant3d.update(rt.snap);
       var resetBtn = $('#plant3d-reset-view');
       if (resetBtn) resetBtn.addEventListener('click', function () {
-        if (plant3d.camera) {
-          plant3d.camera.position.set(4.9, 3.3, 7.1);
-          if (plant3d.camera.lookAt) plant3d.camera.lookAt(-0.4, 1.7, 0);
-        }
+        if (plant3d.resetView) plant3d.resetView();
       });
     }
+    fitStage();
     plant3d.resize();
     plant3d.update(rt.snap);
     window.__sallam.station = plant3d;
@@ -1409,6 +1421,14 @@
     requestAnimationFrame(rafLoop);
     tickUI();
 
+    // طول المشهد بيتظبط مع الشاشة ومع شريط التنقل
+    window.addEventListener('resize', fitStage);
+    window.addEventListener('orientationchange', function () { setTimeout(fitStage, 150); });
+    if (window.ResizeObserver) {
+      var tb = document.querySelector('.tabbar');
+      if (tb) new ResizeObserver(fitStage).observe(tb);
+    }
+
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
         navigator.serviceWorker.register('sw.js').catch(function () {});
@@ -1420,6 +1440,7 @@
   window.__sallam = {
     rt: rt, state: state, setTab: setTab, selectProgram: selectProgram,
     hmi: function () { return hmiView; },
+    fitStage: fitStage,
     verify: function () { return PlcVerify.run(clean(state.program), currentProject()); },
     load: function (id) { selectProgram(id); }
   };
