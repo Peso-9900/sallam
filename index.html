@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1113">
+<meta name="description" content="سلم — محاكي PLC عربي في المتصفح: منطق سلم بيتنفّذ فعلاً، ماكينة افتراضية، ومؤقتات وعدادات.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="سلم">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+<title>سلم — محاكي PLC</title>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+      <rect x="1" y="1" width="38" height="38" rx="10" fill="#1b1f25" stroke="#2c333c"/>
+      <path d="M11 9v22M29 9v22" stroke="#f0a92b" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M11 20h6M23 20h6" stroke="#f0a92b" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M17 15v10M23 15v10" stroke="#f0a92b" stroke-width="2.4" stroke-linecap="round"/>
+    </svg>
+    <div class="brand-text">
+      <span class="brand-name">سَلَّم</span>
+      <span class="brand-sub">محاكي PLC في المتصفح</span>
+    </div>
+  </div>
+  <div class="scan-pill" id="scan-pill">
+    <span class="scan-led" id="scan-led"></span>
+    <span id="scan-text">—</span>
+  </div>
+</header>
+
+<main id="view">
+
+  <!-- ================= المشغّل ================= -->
+  <section class="tab-panel" id="panel-plant">
+    <div class="prog-strip">
+      <label class="prog-label" for="prog-select">البرنامج</label>
+      <select id="prog-select" class="prog-select"></select>
+      <button class="btn btn-ghost btn-sm" id="prog-restart" title="صفّر الماكينة وابدأ من الأول">تصفير</button>
+    </div>
+    <div class="uses-line" id="uses-line"></div>
+
+    <div class="machine">
+
+      <!-- الموتور -->
+      <div class="card motor-card" id="motor-card">
+        <div class="card-head">
+          <span class="card-title">الموتور</span>
+          <span class="state-chip" id="motor-chip">واقف</span>
+        </div>
+        <div class="motor-stage">
+          <svg class="motor" viewBox="0 0 120 120" aria-hidden="true">
+            <circle cx="60" cy="60" r="52" fill="#12151a" stroke="#2c333c" stroke-width="2"/>
+            <circle cx="60" cy="60" r="38" fill="none" stroke="#232a32" stroke-width="1.5"/>
+            <g id="motor-rotor" class="rotor">
+              <circle cx="60" cy="60" r="30" fill="none" stroke="#39424d" stroke-width="1.5" stroke-dasharray="6 6"/>
+              <rect x="56" y="26" width="8" height="68" rx="4" fill="#4a5561"/>
+              <rect x="26" y="56" width="68" height="8" rx="4" fill="#4a5561"/>
+              <circle cx="60" cy="60" r="7" fill="#6b7684"/>
+            </g>
+            <circle cx="60" cy="60" r="3.5" fill="#f0a92b" opacity="0"/>
+          </svg>
+          <div class="motor-read">
+            <span class="big-num" id="motor-rpm">0</span>
+            <span class="unit">لفة/دقيقة</span>
+            <span class="motor-tag" id="motor-tag">الكونتاكتور مفتوح</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- أزرار المشغّل -->
+      <div class="card controls-card">
+        <div class="card-head"><span class="card-title">لوحة المشغّل</span></div>
+        <div class="btn-grid">
+          <button class="btn btn-start" id="btn-start" data-press="start">
+            <span class="btn-dot"></span> تشغيل
+          </button>
+          <button class="btn btn-stop" id="btn-stop" data-press="stop">
+            <span class="btn-dot"></span> إيقاف
+          </button>
+          <button class="btn btn-mid" id="btn-reset" data-press="reset">إعادة ضبط</button>
+          <button class="btn btn-over" id="btn-overload" aria-pressed="false">
+            أوفرلود
+            <span class="mini-state" id="overload-state">سليم</span>
+          </button>
+        </div>
+        <p class="hint">لمسة واحدة كفاية — الزرار بيشتغل لحظة ما تدوس وتسيب.</p>
+      </div>
+
+      <!-- السلم المصغّر -->
+      <div class="card ladder-card">
+        <div class="card-head">
+          <span class="card-title">السلم — مباشر</span>
+          <button class="btn btn-ghost btn-sm" id="goto-ladder">تكبير</button>
+        </div>
+        <div class="ladder-scroll" id="ladder-mini"></div>
+      </div>
+      <!-- السير -->
+      <div class="card conveyor-card">
+        <div class="card-head">
+          <span class="card-title">السير</span>
+          <span class="state-chip" id="conv-chip">واقف</span>
+        </div>
+        <div class="conveyor" id="conveyor">
+          <div class="belt" id="belt"></div>
+          <div class="sensor" id="sensor">
+            <span class="sensor-beam" id="sensor-beam"></span>
+            <span class="sensor-label">حساس I0.3</span>
+          </div>
+          <div class="parts-layer" id="parts-layer"></div>
+        </div>
+      </div>
+
+      <!-- اللمبة والمروحة -->
+      <div class="card io-card">
+        <div class="card-head"><span class="card-title">المخرجات</span></div>
+        <div class="dev-row">
+          <div class="device" id="dev-lamp">
+            <div class="lamp-bulb"></div>
+            <span class="dev-name">اللمبة</span>
+            <span class="dev-addr">Q0.1</span>
+          </div>
+          <div class="device" id="dev-fan">
+            <svg class="fan" viewBox="0 0 60 60" aria-hidden="true">
+              <g id="fan-blades">
+                <circle cx="30" cy="30" r="26" fill="none" stroke="#2c333c" stroke-width="1.5"/>
+                <path d="M30 30 L30 8 A22 22 0 0 1 48 19 Z" fill="#3d4650"/>
+                <path d="M30 30 L52 30 A22 22 0 0 1 41 48 Z" fill="#3d4650"/>
+                <path d="M30 30 L30 52 A22 22 0 0 1 12 41 Z" fill="#3d4650"/>
+                <path d="M30 30 L8 30 A22 22 0 0 1 19 12 Z" fill="#3d4650"/>
+                <circle cx="30" cy="30" r="5" fill="#6b7684"/>
+              </g>
+            </svg>
+            <span class="dev-name">المروحة</span>
+            <span class="dev-addr">Q0.3</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- حالة المدخلات والمخرجات -->
+      <div class="card bits-card">
+        <div class="card-head">
+          <span class="card-title">حالة الإدخال/الإخراج</span>
+          <span class="card-note">مباشر من دورة المسح</span>
+        </div>
+        <div class="bits-grid" id="bits-grid"></div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ================= السلم ================= -->
+  <section class="tab-panel" id="panel-ladder" hidden>
+    <div class="prog-strip">
+      <label class="prog-label" for="prog-select-2">البرنامج</label>
+      <select id="prog-select-2" class="prog-select"></select>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title" id="ladder-title">—</span>
+      </div>
+      <p class="prog-desc" id="ladder-desc"></p>
+      <div class="ladder-scroll ladder-big" id="ladder-full"></div>
+      <div class="legend">
+        <span><i class="lg lg-no"></i> تلامس مفتوح (NO)</span>
+        <span><i class="lg lg-nc"></i> تلامس مقفول (NC)</span>
+        <span><i class="lg lg-coil"></i> ملف / كويل</span>
+        <span><i class="lg lg-flow"></i> الكهربا واصلة</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">إيه اللي بيحصل</span></div>
+      <p class="prog-note" id="ladder-note"></p>
+    </div>
+  </section>
+
+  <!-- ================= المحرر ================= -->
+  <section class="tab-panel" id="panel-editor" hidden>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">تعديل البرنامج</span>
+        <span class="card-note" id="editor-status">محفوظ</span>
+      </div>
+      <div class="editor-meta">
+        <input class="input" id="ed-name" placeholder="اسم البرنامج" aria-label="اسم البرنامج">
+        <textarea class="input" id="ed-desc" rows="2" placeholder="وصف قصير" aria-label="وصف البرنامج"></textarea>
+      </div>
+      <div id="rungs-editor"></div>
+      <button class="btn btn-ghost btn-block" id="btn-add-rung">+ رنق جديد</button>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">حفظ وتحميل</span></div>
+      <div class="save-grid">
+        <button class="btn btn-amber" id="btn-save">حفظ في المتصفح</button>
+        <button class="btn btn-ghost" id="btn-export">تصدير ملف</button>
+        <button class="btn btn-ghost" id="btn-import">تحميل ملف</button>
+        <button class="btn btn-ghost" id="btn-restore">رجوع للنسخة الأصلية</button>
+      </div>
+      <input type="file" id="file-input" accept="application/json,.json" hidden>
+      <p class="hint" id="save-hint">التعديلات بتتحفظ على الجهاز ده بس. مفيش سيرفر ومفيش حساب.</p>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">العناوين المتاحة</span></div>
+      <div class="addr-help" id="addr-help"></div>
+    </div>
+  </section>
+
+  <!-- ================= عن المحاكي ================= -->
+  <section class="tab-panel" id="panel-about" hidden>
+    <div class="card">
+      <div class="card-head"><span class="card-title">إيه ده</span></div>
+      <p class="prog-note">
+        محاكي منطق سلم بيشتغل في المتصفح. البرنامج بيتنفّذ في دورة مسح ثابتة كل ٢٠ مللي ثانية،
+        بنفس ترتيب أي PLC حقيقي: قراءة المدخلات، حل المنطق من أعلى لتحت، كتابة المخرجات.
+        اللي بتشوفه في السلم هو حالة الكهربا في الدورة الأخيرة — مش رسم متحرك.
+      </p>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">خريطة الإدخال/الإخراج</span></div>
+      <div class="io-map" id="io-map"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">اللي بيعمله المحرك</span></div>
+      <ul class="feat-list">
+        <li>دورة مسح ثابتة ٢٠ مللي، بترتيب قراءة ← حل ← كتابة.</li>
+        <li>تلامس NO و NC، توصيل على التوالي، وتفريعات متوازية (OR).</li>
+        <li>ملف عادي، SET، RESET.</li>
+        <li>مؤقت TON ومؤقت TOF بزمن قابل للتعديل، وعداد CTU بحد وتصفير.</li>
+        <li>مناطق I و Q و M، ومؤقتات T وعدادات C.</li>
+        <li>حفظ في المتصفح، وتصدير/تحميل البرنامج كملف JSON.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">اللي لسه مش موجود</span></div>
+      <ul class="feat-list feat-off">
+        <li>مفيش اتصال بـ Modbus أو أي جهاز حقيقي — الماكينة افتراضية بالكامل.</li>
+        <li>مفيش حسابات ولا مشاركة برامج بين الناس (البرنامج على جهازك بس).</li>
+        <li>مفيش لغات IEC التانية (Function Block / Structured Text) ولا تعليمات حسابية.</li>
+        <li>مفيش محرر بالسحب — التعديل بأزرار وقوائم.</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<nav class="tabbar" role="tablist">
+  <button class="tab active" data-tab="plant" role="tab">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h10M12 16v4"/></svg>
+    المشغّل
+  </button>
+  <button class="tab" data-tab="ladder" role="tab">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14M21 5v14M3 12h6M15 12h6M9 8v8M15 8v8"/></svg>
+    السلم
+  </button>
+  <button class="tab" data-tab="editor" role="tab">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L20 8l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>
+    المحرر
+  </button>
+  <button class="tab" data-tab="about" role="tab">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
+    عن
+  </button>
+</nav>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="engine.js"></script>
+<script src="programs.js"></script>
+<script src="plant.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

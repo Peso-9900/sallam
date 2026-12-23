@@ -1,0 +1,14 @@
+{
+  "name": "sallam-plc",
+  "version": "1.0.0",
+  "description": "سَلَّم — محاكي PLC عربي في المتصفح",
+  "private": true,
+  "scripts": {
+    "test": "node test/engine.test.js",
+    "test:browser": "node test/live.test.js",
+    "serve": "python3 -m http.server 8080"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^23.0.0"
+  }
+}
