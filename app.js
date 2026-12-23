@@ -538,6 +538,9 @@
     var ov = $('#btn-overload'); if (ov) ov.setAttribute('aria-pressed', ps.ins.overload ? 'true' : 'false');
     var ols = $('#overload-state'); if (ols) ols.textContent = ps.ins.overload ? 'فاصل' : 'سليم';
 
+    // العملية (محطة الضخ)
+    updateProcessCard(s);
+
     // الساعة
     var pauseBtn = $('#btn-pause');
     if (pauseBtn) {
@@ -625,15 +628,15 @@
 
     document.addEventListener('keydown', function (e) {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-      if (e.key === 's' || e.key === 'S') { plant.press('start'); }
-      if (e.key === 't' || e.key === 'T') { plant.press('stop'); }
-      if (e.key === 'r' || e.key === 'R') { plant.press('reset'); }
+      if (e.key === 's' || e.key === 'S') { rt.press('start'); }
+      if (e.key === 't' || e.key === 'T') { rt.press('stop'); }
+      if (e.key === 'r' || e.key === 'R') { rt.press('reset'); }
     });
     document.addEventListener('keyup', function (e) {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-      if (e.key === 's' || e.key === 'S') plant.release('start');
-      if (e.key === 't' || e.key === 'T') plant.release('stop');
-      if (e.key === 'r' || e.key === 'R') plant.release('reset');
+      if (e.key === 's' || e.key === 'S') rt.release('start');
+      if (e.key === 't' || e.key === 'T') rt.release('stop');
+      if (e.key === 'r' || e.key === 'R') rt.release('reset');
     });
   }
 
@@ -1062,11 +1065,79 @@
     });
   }
 
+  /* ============================ العملية ============================ */
+
+  function updateProcessCard(snap) {
+    var card = $('#process-card');
+    if (!card) return;
+    var pr = snap.process;
+    var isProcess = !!pr;
+    card.hidden = !isProcess;
+    // كروت السير مالهاش معنى في محطة الضخ
+    ['.motor-card', '.conveyor-card', '.io-card'].forEach(function (q) {
+      var el = $(q);
+      if (el) el.style.display = isProcess ? 'none' : '';
+    });
+    var machine = $('.machine');
+    if (machine) machine.classList.toggle('process-mode', isProcess);
+    if (!isProcess) return;
+
+    var pct = Math.max(0, Math.min(100, pr.levelPct || 0));
+    var fill = $('#proc-level-fill');
+    if (fill) fill.style.width = pct.toFixed(1) + '%';
+    var bar = card.querySelector('.proc-bar');
+    if (bar) {
+      bar.classList.toggle('alarm', pct > 80 || pct < 10);
+      bar.classList.toggle('warn', !(pct > 80 || pct < 10) && (pct > 65 || pct < 25));
+    }
+    $('#proc-level').textContent = pct.toFixed(0) + '%';
+    $('#proc-press').textContent = (pr.pressure || 0).toFixed(2) + ' بار';
+    $('#proc-flow').textContent = (pr.qOut || 0).toFixed(1) + ' لتر/ث';
+    $('#proc-temp').textContent = (pr.temp || 0).toFixed(0) + '°';
+    $('#proc-litres').textContent = Math.round(pr.litresPumped || 0);
+
+    var state = $('#proc-state');
+    if (state) {
+      var txt = pr.tripDry ? 'فصل: سحب جاف' : pr.tripOverload ? 'فصل: حماية حرارية' : pr.pumpOn ? 'المضخة شغالة' : 'المضخة واقفة';
+      state.textContent = txt;
+      state.style.color = (pr.tripDry || pr.tripOverload) ? '#ff6b6f' : '';
+    }
+
+    var chips = $('#proc-chips');
+    if (chips) {
+      var defs = [
+        ['المضخة', pr.pumpOn, 'on'],
+        ['صمام التغذية', pr.inletOpen, 'on'],
+        ['صمام الطرد', pr.outletOpen, 'on'],
+        ['منسوب عالي', pr.alarms && pr.alarms.highLevel, 'bad'],
+        ['منسوب واطي', pr.alarms && pr.alarms.lowLevel, 'bad'],
+        ['ضغط عالي', pr.alarms && pr.alarms.highPressure, 'bad'],
+        ['صمام أمان', pr.reliefOpen, 'bad'],
+        ['فصل حراري', pr.tripOverload || pr.tripDry, 'bad']
+      ];
+      chips.innerHTML = '';
+      defs.forEach(function (d) {
+        chips.appendChild(h('span', {
+          class: 'proc-chip' + (d[1] ? ' ' + d[2] : ''),
+          text: d[0]
+        }));
+      });
+    }
+  }
+
   /* ============================ المصنع 3D ========================== */
 
   function renderPlant3D() {
     var host = $('#plant3d-host');
     if (!host) return;
+    if (state.program && state.program.plant === 'process') {
+      host.innerHTML = '<p class="hint" style="padding:22px;line-height:1.9">' +
+        'المشهد ثلاثي الأبعاد لمحطة الضخ لسه مش مبني — دي الخطوة الجاية. ' +
+        'العملية نفسها شغالة بالفعل: شوف قراءات المنسوب والضغط والحرارة في تبويب «المشغّل»، ' +
+        'والحمايات بتفصل المضخة فعلاً.</p>';
+      plant3d = null;
+      return;
+    }
     if (!plant3d) {
       plant3d = (typeof Plc3D !== 'undefined') ? Plc3D.create(host, rt) : null;
       if (!plant3d) {

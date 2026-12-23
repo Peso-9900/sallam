@@ -11,11 +11,11 @@
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory(require('./engine.js'), require('./plant.js'));
+    module.exports = factory(require('./engine.js'), require('./plant.js'), require('./process.js'));
   } else {
-    root.PlcSim = factory(root.Plc, root.PlcPlant);
+    root.PlcSim = factory(root.Plc, root.PlcPlant, root.PlcProcess);
   }
-})(typeof self !== 'undefined' ? self : globalThis, function (Plc, PlcPlant) {
+})(typeof self !== 'undefined' ? self : globalThis, function (Plc, PlcPlant, PlcProcess) {
   'use strict';
 
   var SPEEDS = [0.25, 0.5, 1, 2, 5];
@@ -35,6 +35,11 @@
     opts = opts || {};
     var stepMs = opts.stepMs || 20;
 
+    function makePlant(kind) {
+      if (kind === 'process' && PlcProcess) return PlcProcess.createProcessPlant();
+      return PlcPlant.createPlant();
+    }
+
     var sim = {
       stepMs: stepMs,
       speed: 1,
@@ -42,16 +47,25 @@
       budget: 0,
       program: null,
       engine: new Plc.Engine({ scanMs: stepMs }),
-      plant: PlcPlant.createPlant(),
+      plantKind: opts.plantKind || 'conveyor',
+      plant: null,
       errors: [],
       seq: 0
     };
+    sim.plant = makePlant(sim.plantKind);
     sim.engine.inputSource = sim.plant;
 
     /* --------------------------- التحكم --------------------------- */
 
     sim.load = function (program) {
       sim.program = program || null;
+      // المشروع بيحدد المعدة: سير ولا محطة ضخ
+      var kind = (program && program.plant) || opts.plantKind || 'conveyor';
+      if (kind !== sim.plantKind) {
+        sim.plantKind = kind;
+        sim.plant = makePlant(kind);
+        sim.engine.inputSource = sim.plant;
+      }
       sim.errors = program ? Plc.validate(program) : [];
       if (program) Plc.indexNodes(program);
       sim.engine.load(program || { rungs: [] });
@@ -228,9 +242,18 @@
         counters: counters,
         live: live,
         rungLive: rungLive,
+        plantKind: sim.plantKind,
+        process: sim.plantKind === 'process' ? {
+          level: s.level, levelPct: s.level / 4 * 100, volume: s.volume,
+          qIn: s.qIn, qOut: s.qOut, pressure: s.pressure, temp: s.temp,
+          pumpOn: s.pumpOn ? 1 : 0, inletOpen: s.inletOpen ? 1 : 0, outletOpen: s.outletOpen ? 1 : 0,
+          beacon: s.beacon ? 1 : 0, tripDry: s.tripDry ? 1 : 0, tripOverload: s.tripOverload ? 1 : 0,
+          reliefOpen: s.reliefOpen ? 1 : 0, trips: s.trips, litresPumped: s.litresPumped,
+          alarms: s.alarms, timeMs: pl.timeMs
+        } : null,
         plant: {
-          rpm: s.rpm, angle: s.angle, fanAngle: s.fanAngle,
-          parts: s.parts.map(function (p) { return { id: p.id, x: p.x }; }),
+          rpm: s.rpm || 0, angle: s.angle || 0, fanAngle: s.fanAngle || 0,
+          parts: (s.parts || []).map(function (p) { return { id: p.id, x: p.x }; }),
           motor: s.motor ? 1 : 0, conveyor: s.conveyor ? 1 : 0,
           fan: s.fan ? 1 : 0, lamp: s.lamp ? 1 : 0,
           ins: { start: pl.ins.start ? 1 : 0, stop: pl.ins.stop ? 1 : 0, overload: pl.ins.overload ? 1 : 0, reset: pl.ins.reset ? 1 : 0, sensor: pl.ins.sensor ? 1 : 0 },

@@ -53,6 +53,26 @@
     </div>
     <div class="uses-line" id="uses-line"></div>
 
+    <!-- محطة الضخ: قراءات العملية -->
+    <div class="card process-card" id="process-card" hidden>
+      <div class="card-head">
+        <span class="card-title">العملية</span>
+        <span class="card-note" id="proc-state">—</span>
+      </div>
+      <div class="proc-row">
+        <span class="proc-lbl">المنسوب</span>
+        <div class="proc-bar"><i id="proc-level-fill"></i></div>
+        <b class="proc-val" id="proc-level">0%</b>
+      </div>
+      <div class="proc-grid">
+        <div class="proc-cell"><span>الضغط</span><b id="proc-press">0.0 بار</b></div>
+        <div class="proc-cell"><span>السحب</span><b id="proc-flow">0.0 لتر/ث</b></div>
+        <div class="proc-cell"><span>حرارة الموتور</span><b id="proc-temp">28°</b></div>
+        <div class="proc-cell"><span>اللترات المسحوبة</span><b id="proc-litres">0</b></div>
+      </div>
+      <div class="proc-chips" id="proc-chips"></div>
+    </div>
+
     <div class="machine">
 
       <!-- الموتور -->
