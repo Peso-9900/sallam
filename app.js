@@ -22,9 +22,10 @@
     tab: 'plant'
   };
 
-  var engine = new Plc.Engine({ scanMs: SCAN_MS });
-  var plant = PlcPlant.createPlant();
-  engine.inputSource = plant;
+  // المحرك والماكينة عايشين في الـ Worker — الواجهة بتقرا صور الحالة بس
+  var rt = PlcRT.create({ stepMs: SCAN_MS });
+  var hmiView = null;
+  var lastUI = 0;
 
   var liveRefs = [];      // [{el, type, node|out}]
   var valueRefs = [];     // [{el, kind, addr}]
@@ -117,14 +118,14 @@
     var errs = Plc.validate(p);
     if (errs.length && !opts.quiet) toast(errs[0], true);
 
-    engine.load(p);
-    plant.reset();
+    rt.load(clean(p));
     partEls.forEach(function (el) { el.remove(); });
     partEls.clear();
 
-    var sel1 = $('#prog-select'), sel2 = $('#prog-select-2');
-    if (sel1) sel1.value = p.id;
-    if (sel2) sel2.value = p.id;
+    ['#prog-select', '#prog-select-2', '#prog-select-3'].forEach(function (q) {
+      var el = $(q);
+      if (el) el.value = p.id;
+    });
 
     $('#ladder-title').textContent = p.name;
     $('#ladder-desc').textContent = p.desc || '';
@@ -141,6 +142,7 @@
     renderLadders();
     renderBits();
     if (state.tab === 'editor') renderEditor();
+    if (state.tab === 'hmi') renderHMI();
     saveStore();
   }
 
@@ -157,6 +159,7 @@
   function measure(node) {
     if (!node) return { w: GEO.contactW, h: GEO.contactH };
     if (node.kind === 'contact') return { w: GEO.contactW, h: GEO.contactH };
+    if (node.kind === 'compare') return { w: 150, h: 52 };
     var bs = (node.branches || []).map(function (b) { return measureSeries(b); });
     if (!bs.length) return { w: GEO.contactW, h: GEO.contactH };
     var w = Math.max.apply(null, bs.map(function (b) { return b.w; }));
@@ -177,6 +180,7 @@
     if (!out) return { w: GEO.coilW, h: GEO.coilH };
     if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'CTU') return { w: GEO.blockW, h: GEO.blockH };
     if (out.kind === 'RES') return { w: GEO.resW, h: GEO.resH };
+    if (Plc.MATH_KINDS.indexOf(out.kind) !== -1) return { w: 156, h: 62 };
     return { w: GEO.coilW, h: GEO.coilH };
   }
 
@@ -206,6 +210,19 @@
       g += '</g>';
       liveRefs.push({ type: 'contact', id: node.id, node: node });
       return g;
+    }
+    if (node.kind === 'compare') {
+      var cw = m.w, cy2 = cy;
+      var g2 = '<g class="contact-node cmp-node" data-nid="' + esc(node.id) + '">';
+      g2 += svgLine(x, cy2, x + 6, cy2);
+      g2 += '<rect x="' + (x + 6) + '" y="' + (cy2 - 16) + '" width="' + (cw - 12) + '" height="32" rx="4" class="cmp-box"/>';
+      g2 += '<text x="' + (x + cw / 2) + '" y="' + (cy2 - 20) + '" class="cmp-tag">مقارنة</text>';
+      g2 += '<text x="' + (x + cw / 2) + '" y="' + (cy2 + 6) + '" class="cmp-label" dir="ltr">' +
+        esc(String(node.a)) + ' ' + esc(opSym(node.op)) + ' ' + esc(String(node.b)) + '</text>';
+      g2 += svgLine(x + cw - 6, cy2, x + cw, cy2);
+      g2 += '</g>';
+      liveRefs.push({ type: 'compare', id: node.id, node: node });
+      return g2;
     }
     if (node.kind === 'group') {
       var bs = node.branches || [];
@@ -244,8 +261,25 @@
     return { svg: out, width: cur - x };
   }
 
+  function opSym(op) {
+    return { '<=': '\u2264', '>=': '\u2265', '<>': '\u2260', '==': '=' }[op] || op;
+  }
+
   function drawOut(out, x, cy) {
     var m = measureOut(out);
+    if (Plc.MATH_KINDS.indexOf(out.kind) !== -1) {
+      var mtop = cy - m.h / 2;
+      var mg = '<g class="block-node math-node" data-oid="' + esc(out.id) + '">';
+      mg += svgLine(x, cy, x + 8, cy);
+      mg += '<rect x="' + (x + 8) + '" y="' + mtop + '" width="' + (m.w - 16) + '" height="' + m.h + '" rx="5" class="block-box"/>';
+      mg += '<text x="' + (x + m.w / 2) + '" y="' + (mtop + 17) + '" class="block-title">' + esc(out.kind) + ' \u2190 ' + esc(out.addr) + '</text>';
+      mg += '<text x="' + (x + m.w / 2) + '" y="' + (mtop + 33) + '" class="block-sub" dir="ltr">' +
+        esc(String(out.a)) + (out.kind === 'MOV' ? '' : ' , ' + esc(String(out.b))) + '</text>';
+      mg += '<text x="' + (x + m.w / 2) + '" y="' + (mtop + 52) + '" class="block-val" data-val="' + esc(out.addr) + '">0</text>';
+      mg += '</g>';
+      liveRefs.push({ type: 'out', id: out.id, out: out });
+      return mg;
+    }
     if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'CTU') {
       var top = cy - m.h / 2;
       var g = '<g class="block-node" data-oid="' + esc(out.id) + '">';
@@ -319,6 +353,9 @@
             kind: ref.out.kind === 'CTU' ? 'counter' : 'timer',
             addr: ref.out.addr
           });
+        } else if (ref.el && Plc.MATH_KINDS.indexOf(ref.out.kind) !== -1) {
+          var wv = ref.el.querySelector('[data-val]');
+          if (wv) valueRefs.push({ el: wv, kind: 'word', addr: ref.out.addr });
         }
       }
     });
@@ -337,10 +374,20 @@
     var seen = {};
     var list = [];
     function add(addr, kind) {
+      if (!addr) return;
       var key = addr + '|' + kind;
       if (seen[key]) return;
       seen[key] = 1;
       list.push({ addr: addr, kind: kind });
+    }
+    function addOperand(op) {
+      if (typeof op !== 'string') return;
+      var a = op.trim().toUpperCase();
+      if (!a || /^-?\d+$/.test(a)) return;
+      if (Plc.parseWord(a)) { add(a, 'word'); return; }
+      var p = Plc.parseAddr(a);
+      if (!p) return;
+      add(a, p.area === 'T' ? 'timer' : p.area === 'C' ? 'counter' : 'bit');
     }
     function walk(nodes) {
       (nodes || []).forEach(function (n) {
@@ -348,6 +395,9 @@
           var p = Plc.parseAddr(n.addr);
           if (!p) return;
           add(n.addr, p.area === 'T' ? 'timer' : p.area === 'C' ? 'counter' : 'bit');
+        } else if (n.kind === 'compare') {
+          addOperand(n.a);
+          addOperand(n.b);
         } else if (n.kind === 'group') {
           (n.branches || []).forEach(walk);
         }
@@ -355,13 +405,19 @@
     }
     program.rungs.forEach(function (r) {
       walk(r.nodes);
-      var p = Plc.parseAddr(r.out.addr);
+      var out = r.out || {};
+      if (Plc.MATH_KINDS.indexOf(out.kind) !== -1) {
+        add(out.addr, 'word');
+        addOperand(out.a);
+        if (out.kind !== 'MOV') addOperand(out.b);
+        return;
+      }
+      var p = Plc.parseAddr(out.addr);
       if (!p) return;
-      if (r.out.kind === 'TON' || r.out.kind === 'TOF') add(r.out.addr, 'timer');
-      else if (r.out.kind === 'CTU') add(r.out.addr, 'counter');
-      else if (r.out.kind !== 'RES') add(r.out.addr, 'bit');
+      if (out.kind === 'TON' || out.kind === 'TOF') add(out.addr, 'timer');
+      else if (out.kind === 'CTU') add(out.addr, 'counter');
+      else if (out.kind !== 'RES') add(out.addr, 'bit');
     });
-    // المدخلات الأساسية دايمًا ظاهرة
     ['I0.0', 'I0.1', 'I0.2', 'I0.3', 'I0.4'].forEach(function (a) { add(a, 'bit'); });
     return list;
   }
@@ -389,102 +445,116 @@
 
   function tickUI() {
     if (!state.program) return;
+    var s = rt.snap;
 
     var scanEl = $('#scan-text');
-    if (scanEl) {
-      scanEl.textContent = '#' + engine.scanCount + ' · ' + (engine.cycleMs || engine.scanMs).toFixed(1) + 'ms';
-    }
+    if (scanEl) scanEl.textContent = '#' + s.scanCount + ' · ' + (s.cycleMs || s.stepMs).toFixed(1) + 'ms';
+    var clockEl = $('#clock-text');
+    if (clockEl) clockEl.textContent = (s.clockMs / 1000).toFixed(1) + 'ث';
 
-    // السلم
+    // السلم — الكهربا في آخر دورة
     liveRefs.forEach(function (ref) {
       if (!ref.el) return;
       if (ref.type === 'contact') {
-        ref.el.classList.toggle('flow', !!ref.node._flow);
-        ref.el.classList.toggle('closed', !!ref.node._closed);
+        var closed = ref.node.type === 'NC' ? !rt.bit(ref.node.addr) : rt.bit(ref.node.addr);
+        ref.el.classList.toggle('closed', closed);
+        ref.el.classList.toggle('flow', rt.live(ref.id));
       } else if (ref.type === 'group') {
-        ref.el.classList.toggle('flow', !!ref.node._flow);
+        ref.el.classList.toggle('flow', rt.live(ref.id));
+      } else if (ref.type === 'compare') {
+        ref.el.classList.toggle('flow', rt.live(ref.id));
       } else if (ref.type === 'out') {
-        ref.el.classList.toggle('flow', !!(ref.rung && ref.rung._live && ref.rung._live.__rung));
+        ref.el.classList.toggle('flow', ref.rung ? rt.rungLive(ref.rung.id) : false);
       }
     });
 
-    // قيم المؤقتات والعدادات
+    // قيم المؤقتات والعدادات والكلمات
     valueRefs.forEach(function (v) {
       if (!v.el) return;
       if (v.kind === 'timer') {
-        var t = engine.timers[String(v.addr).toUpperCase()];
+        var t = rt.timer(v.addr);
         if (t) v.el.textContent = (t.acc / 1000).toFixed(1) + '/' + (t.preset / 1000).toFixed(1) + 's';
-      } else {
-        var c = engine.counters[String(v.addr).toUpperCase()];
+      } else if (v.kind === 'counter') {
+        var c = rt.counter(v.addr);
         if (c) v.el.textContent = c.acc + '/' + c.preset;
+      } else if (v.kind === 'word') {
+        v.el.textContent = String(rt.word(v.addr));
       }
     });
 
     // البتات
     bitRefs.forEach(function (b) {
       if (b.kind === 'bit') {
-        b.el.classList.toggle('on', engine.getBit(b.addr));
+        b.el.classList.toggle('on', rt.bit(b.addr));
       } else if (b.kind === 'timer') {
-        var tt = engine.timers[String(b.addr).toUpperCase()];
+        var tt = rt.timer(b.addr);
         if (tt) {
           b.el.classList.toggle('on', !!tt.dn);
           if (b.valEl) b.valEl.textContent = (tt.acc / 1000).toFixed(1) + 's';
         }
-      } else {
-        var cc = engine.counters[String(b.addr).toUpperCase()];
+      } else if (b.kind === 'counter') {
+        var cc = rt.counter(b.addr);
         if (cc) {
           b.el.classList.toggle('on', !!cc.dn);
           if (b.valEl) b.valEl.textContent = cc.acc + '/' + cc.preset;
         }
+      } else if (b.kind === 'word') {
+        if (b.valEl) b.valEl.textContent = String(rt.word(b.addr));
       }
     });
 
     // الماكينة
-    var s = plant.state;
+    var ps = rt.plant.state;
     var rpmEl = $('#motor-rpm');
-    if (rpmEl) {
-      rpmEl.textContent = Math.round(s.rpm);
-      rpmEl.classList.toggle('on', s.motor);
-    }
+    if (rpmEl) { rpmEl.textContent = Math.round(ps.rpm); rpmEl.classList.toggle('on', !!ps.motor); }
     var chip = $('#motor-chip');
-    if (chip) {
-      chip.textContent = s.motor ? 'شغّال' : 'واقف';
-      chip.classList.toggle('on', s.motor);
-    }
+    if (chip) { chip.textContent = ps.motor ? 'شغّال' : 'واقف'; chip.classList.toggle('on', !!ps.motor); }
     var tag = $('#motor-tag');
-    if (tag) tag.textContent = s.motor ? 'الكونتاكتور شادّ' : 'الكونتاكتور مفتوح';
-    $('#dev-lamp').classList.toggle('on', s.lamp);
-    $('#dev-fan').classList.toggle('on', s.fan);
-    $('#conv-chip').textContent = s.conveyor ? 'شغّال' : 'واقف';
-    $('#conv-chip').classList.toggle('on', s.conveyor);
-    $('#conveyor').classList.toggle('on', s.conveyor);
-    $('#sensor').classList.toggle('active', !!plant.ins.sensor);
-    var ov = $('#btn-overload');
-    ov.setAttribute('aria-pressed', plant.ins.overload ? 'true' : 'false');
-    $('#overload-state').textContent = plant.ins.overload ? 'فاصل' : 'سليم';
+    if (tag) tag.textContent = ps.motor ? 'الكونتاكتور شادّ' : 'الكونتاكتور مفتوح';
+    var dl = $('#dev-lamp'); if (dl) dl.classList.toggle('on', !!ps.lamp);
+    var df = $('#dev-fan'); if (df) df.classList.toggle('on', !!ps.fan);
+    var cv = $('#conv-chip');
+    if (cv) { cv.textContent = ps.conveyor ? 'شغّال' : 'واقف'; cv.classList.toggle('on', !!ps.conveyor); }
+    var cvd = $('#conveyor'); if (cvd) cvd.classList.toggle('on', !!ps.conveyor);
+    var sn = $('#sensor'); if (sn) sn.classList.toggle('active', !!ps.ins.sensor);
+    var ov = $('#btn-overload'); if (ov) ov.setAttribute('aria-pressed', ps.ins.overload ? 'true' : 'false');
+    var ols = $('#overload-state'); if (ols) ols.textContent = ps.ins.overload ? 'فاصل' : 'سليم';
+
+    // الساعة
+    var pauseBtn = $('#btn-pause');
+    if (pauseBtn) {
+      pauseBtn.textContent = s.running ? 'إيقاف مؤقت' : 'تشغيل';
+      pauseBtn.classList.toggle('paused', !s.running);
+    }
+    var speedSel = $('#speed-select');
+    if (speedSel && String(s.speed) !== speedSel.value) speedSel.value = String(s.speed);
+
+    if (hmiView) hmiView.update();
   }
 
   function rafLoop() {
-    var s = plant.state;
+    var ps = rt.plant.state;
     var rotor = $('#motor-rotor');
-    if (rotor) rotor.style.transform = 'rotate(' + s.angle + 'deg)';
+    if (rotor) rotor.style.transform = 'rotate(' + ps.angle + 'deg)';
     var fan = $('#fan-blades');
-    if (fan) fan.style.transform = 'rotate(' + s.fanAngle + 'deg)';
-    if (fan) fan.style.transformOrigin = '30px 30px';
+    if (fan) {
+      fan.style.transform = 'rotate(' + ps.fanAngle + 'deg)';
+      fan.style.transformOrigin = '30px 30px';
+    }
 
     // القطع على السير
     var layer = $('#parts-layer');
     if (layer) {
-      var alive = new Set(plant.state.parts);
-      partEls.forEach(function (el, p) {
-        if (!alive.has(p)) { el.remove(); partEls.delete(p); }
+      var alive = new Set(ps.parts.map(function (p) { return p.id; }));
+      partEls.forEach(function (el, id) {
+        if (!alive.has(id)) { el.remove(); partEls.delete(id); }
       });
-      plant.state.parts.forEach(function (p) {
-        var el = partEls.get(p);
+      ps.parts.forEach(function (p) {
+        var el = partEls.get(p.id);
         if (!el) {
           el = h('div', { class: 'part' });
           layer.appendChild(el);
-          partEls.set(p, el);
+          partEls.set(p.id, el);
         }
         el.style.left = (p.x * 100) + '%';
       });
@@ -498,12 +568,12 @@
     if (!el) return;
     var down = function (e) {
       e.preventDefault();
-      plant.press(name);
+      rt.press(name);
       el.classList.add('pressed');
       try { el.setPointerCapture && e.pointerId != null && el.setPointerCapture(e.pointerId); } catch (err) {}
     };
     var up = function () {
-      plant.release(name);
+      rt.release(name);
       el.classList.remove('pressed');
     };
     el.addEventListener('pointerdown', down);
@@ -520,13 +590,12 @@
     wirePress($('#btn-reset'), 'reset');
 
     $('#btn-overload').addEventListener('click', function () {
-      var on = plant.toggleOverload();
+      var on = rt.toggleOverload();
       toast(on ? 'الأوفرلود فصل — المنطق هو اللي بيوقف الموتور' : 'الأوفرلود رجع سليم');
     });
 
     $('#prog-restart').addEventListener('click', function () {
-      engine.reset();
-      plant.reset();
+      rt.reset();
       toast('تصفير');
     });
 
@@ -551,11 +620,12 @@
   function setTab(tab) {
     state.tab = tab;
     $$('.tab').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === tab); });
-    ['plant', 'ladder', 'editor', 'about'].forEach(function (t) {
+    ['plant', 'ladder', 'hmi', 'editor', 'about'].forEach(function (t) {
       var p = $('#panel-' + t);
       if (p) p.hidden = t !== tab;
     });
     if (tab === 'editor') renderEditor();
+    if (tab === 'hmi') renderHMI();
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
@@ -567,6 +637,8 @@
   var TIMER_ADDRS = ['T1', 'T2', 'T3', 'T4'];
   var COUNTER_ADDRS = ['C1', 'C2', 'C3'];
   var RES_ADDRS = ['C1', 'C2', 'C3', 'T1', 'T2', 'T3', 'M0', 'M1', 'M2', 'Q0.0', 'Q0.1', 'Q0.2'];
+  var WORD_ADDRS = ['MW0', 'MW1', 'MW2', 'MW3', 'MW4', 'MW5', 'MW6', 'MW7', 'MW8', 'MW9',
+    'MW10', 'MW11', 'MW12', 'MW13', 'MW14', 'MW15'];
 
   function opts(list, value) {
     return list.map(function (a) {
@@ -590,7 +662,7 @@
     $('#ladder-title').textContent = state.program.name;
     $('#ladder-desc').textContent = state.program.desc || '';
     $('#ladder-note').textContent = state.program.note || '';
-    engine.load(state.program);
+    rt.load(clean(state.program));
     var sel1 = $('#prog-select'), sel2 = $('#prog-select-2');
     var o = state.program.name + (errs.length ? ' ⚠' : '');
     [sel1, sel2].forEach(function (s) {
@@ -641,6 +713,11 @@
           nodes.splice(i, 1);
           changed(); renderEditor();
         }));
+      } else if (node.kind === 'compare') {
+        slot.appendChild(compareRow(node, function () {
+          nodes.splice(i, 1);
+          changed(); renderEditor();
+        }));
       } else {
         var gbox = h('div', { class: 'group-ed' });
         gbox.appendChild(h('div', { class: 'group-ed-label', text: 'تفريع متوازي (OR)' }));
@@ -683,6 +760,10 @@
         h('button', {
           class: 'mini-btn', text: '+ تفريع بعده',
           onclick: function () { nodes.splice(i + 1, 0, makeGroup()); changed(); renderEditor(); }
+        }),
+        h('button', {
+          class: 'mini-btn', text: '+ مقارنة',
+          onclick: function () { nodes.splice(i + 1, 0, makeCompare()); changed(); renderEditor(); }
         })
       ]);
       slot.appendChild(acts);
@@ -699,7 +780,8 @@
 
   function buildOutRow(rung) {
     var row = h('div', { class: 'out-row' });
-    var kinds = [['coil', 'ملف ( )'], ['set', 'SET'], ['reset', 'RESET'], ['TON', 'مؤقت TON'], ['TOF', 'مؤقت TOF'], ['CTU', 'عداد CTU'], ['RES', 'تصفير RES']];
+    var kinds = [['coil', 'ملف ( )'], ['set', 'SET'], ['reset', 'RESET'], ['TON', 'مؤقت TON'], ['TOF', 'مؤقت TOF'], ['CTU', 'عداد CTU'], ['RES', 'تصفير RES'],
+      ['MOV', 'إسناد MOV'], ['ADD', 'جمع ADD'], ['SUB', 'طرح SUB'], ['MUL', 'ضرب MUL'], ['DIV', 'قسمة DIV']];
     var ksel = h('select', {
       onchange: function () {
         var k = ksel.value;
@@ -713,7 +795,8 @@
 
     var list = rung.out.kind === 'TON' || rung.out.kind === 'TOF' ? TIMER_ADDRS
       : rung.out.kind === 'CTU' ? COUNTER_ADDRS
-      : rung.out.kind === 'RES' ? RES_ADDRS : BIT_ADDRS;
+      : rung.out.kind === 'RES' ? RES_ADDRS
+      : Plc.MATH_KINDS.indexOf(rung.out.kind) !== -1 ? WORD_ADDRS : BIT_ADDRS;
 
     var asel = sel(list, rung.out.addr, function () {
       rung.out.addr = asel.value;
@@ -738,10 +821,56 @@
       row.appendChild(h('span', { class: 'lbl', text: isTimer ? 'الزمن (ث)' : 'العدد' }));
       row.appendChild(pv);
     }
+
+    if (Plc.MATH_KINDS.indexOf(rung.out.kind) !== -1) {
+      row.appendChild(h('span', { class: 'lbl', text: rung.out.kind === 'MOV' ? 'من' : 'أ' }));
+      row.appendChild(operandInput(rung.out, 'a'));
+      if (rung.out.kind !== 'MOV') {
+        row.appendChild(h('span', { class: 'lbl', text: 'ب' }));
+        row.appendChild(operandInput(rung.out, 'b'));
+      }
+    }
+    return row;
+  }
+
+  function operandInput(node, key) {
+    var inp = h('input', {
+      class: 'input op-in',
+      value: node[key] == null ? '' : String(node[key]),
+      list: 'operand-list',
+      placeholder: 'MW0',
+      dir: 'ltr',
+      onchange: function () {
+        var v = inp.value.trim();
+        node[key] = /^-?\d+$/.test(v) ? parseInt(v, 10) : v.toUpperCase();
+        changed();
+      }
+    });
+    return inp;
+  }
+
+  function makeCompare() {
+    return { id: Plc.newId('k'), kind: 'compare', a: 'MW0', op: '>=', b: 0 };
+  }
+
+  function compareRow(node, onDelete) {
+    var row = h('div', { class: 'contact-row cmp-row' });
+    var aIn = operandInput(node, 'a');
+    var opSel = h('select', { class: 'op-sel', onchange: function () { node.op = opSel.value; changed(); } });
+    opSel.innerHTML = ['==', '<>', '>', '>=', '<', '<='].map(function (o) {
+      return '<option value="' + o + '"' + (o === node.op ? ' selected' : '') + '>' + o + '</option>';
+    }).join('');
+    var bIn = operandInput(node, 'b');
+    row.appendChild(h('span', { class: 'lbl', text: 'لو' }));
+    row.appendChild(aIn);
+    row.appendChild(opSel);
+    row.appendChild(bIn);
+    row.appendChild(h('button', { class: 'icon-btn danger', text: '✕', title: 'حذف', onclick: onDelete }));
     return row;
   }
 
   function defaultAddr(kind) {
+    if (Plc.MATH_KINDS.indexOf(kind) !== -1) return 'MW10';
     if (kind === 'TON' || kind === 'TOF') return 'T1';
     if (kind === 'CTU') return 'C1';
     if (kind === 'RES') return 'C1';
@@ -874,10 +1003,48 @@
     });
   }
 
+  /* ============================== الشاشة ============================ */
+
+  function renderHMI() {
+    var host = $('#hmi-host');
+    if (!host || !state.program) return;
+    var screen = state.program.hmi || PlcHMI.defaultScreen(state.program);
+    hmiView = PlcHMI.render(host, screen, rt);
+    var nameEl = $('#hmi-name');
+    if (nameEl) nameEl.textContent = screen.name || 'شاشة المشغّل';
+    var bindEl = $('#hmi-bind');
+    if (bindEl) bindEl.textContent = screen.id === 'auto' ? 'مولّدة من البرنامج' : 'محفوظة مع البرنامج';
+  }
+
+  /* ============================== الساعة ============================ */
+
+  function wireClock() {
+    var pauseBtn = $('#btn-pause');
+    if (pauseBtn) pauseBtn.addEventListener('click', function () {
+      rt.setRunning(!rt.snap.running);
+      toast(rt.snap.running ? 'الساعة شغالة' : 'الساعة واقفة');
+    });
+
+    var speedSel = $('#speed-select');
+    if (speedSel) {
+      speedSel.innerHTML = [['0.25', '×¼'], ['0.5', '×½'], ['1', '×1'], ['2', '×2'], ['5', '×5']]
+        .map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('');
+      speedSel.value = '1';
+      speedSel.addEventListener('change', function () { rt.setSpeed(parseFloat(speedSel.value)); });
+    }
+
+    var stepBtn = $('#btn-step');
+    if (stepBtn) stepBtn.addEventListener('click', function () {
+      if (rt.snap.running) rt.setRunning(false);
+      rt.step();
+      toast('دورة مسح واحدة');
+    });
+  }
+
   /* ============================== الإقلاع =========================== */
 
   function buildProgSelects() {
-    ['#prog-select', '#prog-select-2'].forEach(function (q) {
+    ['#prog-select', '#prog-select-2', '#prog-select-3'].forEach(function (q) {
       var s = $(q);
       if (!s) return;
       s.innerHTML = '';
@@ -935,8 +1102,16 @@
     });
 
     selectProgram(state.activeId);
-    engine.start();
-    setInterval(tickUI, 100);
+    wireClock();
+
+    // كل صورة حالة بترسم، بس مش أكتر من ~٢٠ مرة في الثانية
+    rt.onSnap(function () {
+      var t = Date.now();
+      if (t - lastUI < 45) return;
+      lastUI = t;
+      tickUI();
+    });
+    setInterval(tickUI, 300);
     requestAnimationFrame(rafLoop);
     tickUI();
 
@@ -948,7 +1123,11 @@
   }
 
   // مقبض للتشخيص والاختبار الآلي
-  window.__sallam = { engine: engine, plant: plant, state: state, setTab: setTab, selectProgram: selectProgram };
+  window.__sallam = {
+    rt: rt, state: state, setTab: setTab, selectProgram: selectProgram,
+    hmi: function () { return hmiView; },
+    load: function (id) { selectProgram(id); }
+  };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();

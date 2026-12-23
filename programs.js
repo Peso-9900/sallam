@@ -24,6 +24,10 @@
   function tof(addr, preset) { return { id: 'o' + (++seq), kind: 'TOF', addr: addr, preset: preset }; }
   function ctu(addr, preset) { return { id: 'o' + (++seq), kind: 'CTU', addr: addr, preset: preset }; }
   function res(addr) { return { id: 'o' + (++seq), kind: 'RES', addr: addr }; }
+  function mov(dest, a) { return { id: 'o' + (++seq), kind: 'MOV', addr: dest, a: a }; }
+  function math(kind, dest, a, b) { return { id: 'o' + (++seq), kind: kind, addr: dest, a: a, b: b }; }
+  function cmp(a, op, b) { return { id: 'k' + (++seq), kind: 'compare', a: a, op: op, b: b }; }
+  function screen(id, name, els) { return { id: id, name: name, w: 920, h: 540, elements: els }; }
 
   // قفل ذاتي: زرار التشغيل بيفضل شادّ الكونتاكتور بعد ما تسيبه
   function startStopRungs() {
@@ -112,6 +116,90 @@
         rung('أمر إيقاف',
           [n('I0.1')],
           rst('Q0.0'))
+      ]
+    },
+    {
+      id: 'arith-weight',
+      name: 'وزن الكرتونة — MOV و MUL و CMP',
+      short: 'حساب',
+      desc: 'العداد بيعدّ القطع، والبرنامج بيحسب الوزن من عدد القطع، ويقارن الوزن بحد أقصى. كل الحساب بيحصل جوه دورة المسح على كلمات MW — مش في الواجهة.',
+      note: 'الرنق ٣ بينقل قيمة العدّاد C1 لكلمة MW10. الرنق ٤ بيضرب MW10 × ٢٥٠٠ جرام ويحط الناتج في MW12. الرنق ٥ مش تلامس عادي — ده مقارنة: لو MW12 ≥ ١٠٠٠٠ بيوصل الكهربا للمبة. الترتيب مهم: الرنق ٤ بيقرا MW10 اللي الرنق ٣ كتبه في نفس الدورة، لأن الحل من فوق لتحت.',
+      uses: ['Q0.1', 'Q0.2', 'C1', 'MW10', 'MW12'],
+      hmi: screen('arith', 'خط التعبئة — لوحة الوزن', [
+        { id: 'a_t', type: 'text', x: 22, y: 26, w: 620, h: 44, text: 'خط التعبئة', size: 26, weight: 700 },
+        { id: 'a_s', type: 'text', x: 22, y: 68, w: 620, h: 26, text: 'وزن الكرتونة محسوب جوه البرنامج', size: 15, color: '#7d8b9c' },
+        { id: 'a_p1', type: 'panel', x: 22, y: 104, w: 420, h: 214, label: 'المعدة' },
+        { id: 'a_l1', type: 'lamp', x: 42, y: 146, w: 180, h: 80, label: 'السير', bind: 'Q0.2', color: 'green' },
+        { id: 'a_l2', type: 'lamp', x: 242, y: 146, w: 180, h: 80, label: 'وزن زيادة', bind: 'Q0.1', color: 'red' },
+        { id: 'a_l3', type: 'lamp', x: 42, y: 232, w: 180, h: 80, label: 'العدّ خلص', bind: 'C1', color: 'amber' },
+        { id: 'a_p2', type: 'panel', x: 466, y: 104, w: 432, h: 214, label: 'القياسات' },
+        { id: 'a_n1', type: 'numeric', x: 486, y: 140, w: 392, h: 50, label: 'عدد القطع MW10', bind: 'MW10', digits: 2 },
+        { id: 'a_n2', type: 'numeric', x: 486, y: 190, w: 392, h: 50, label: 'الوزن MW12', bind: 'MW12', unit: 'جم' },
+        { id: 'a_b1', type: 'bar', x: 486, y: 244, w: 392, h: 56, label: 'الوزن / الحد ١٢٥٠٠', bind: 'MW12', min: 0, max: 12500 },
+        { id: 'a_p3', type: 'panel', x: 22, y: 338, w: 876, h: 180, label: 'أزرار المشغّل' },
+        { id: 'a_btn1', type: 'button', x: 44, y: 386, w: 194, h: 110, label: 'تشغيل', bind: 'I0.0', color: 'green' },
+        { id: 'a_btn2', type: 'button', x: 258, y: 386, w: 194, h: 110, label: 'إيقاف', bind: 'I0.1', color: 'red' },
+        { id: 'a_btn3', type: 'button', x: 472, y: 386, w: 194, h: 110, label: 'إعادة ضبط', bind: 'I0.4', color: 'amber' },
+        { id: 'a_btn4', type: 'button', x: 686, y: 386, w: 194, h: 110, label: 'أوفرلود', bind: 'I0.2', color: 'white' }
+      ]),
+      rungs: [
+        rung('السير بيمشي، وبيقف لما العدّ يخلص',
+          [grp([[n('I0.0')], [n('Q0.2')]]), n('I0.1', 'NC'), n('C1', 'NC'), n('I0.2', 'NC')],
+          coil('Q0.2')),
+        rung('كل قطعة بتعدّي على الحساس = عدّة واحدة',
+          [n('I0.3')],
+          ctu('C1', 5)),
+        rung('عدد القطع اللي اتعدّت ← MW10',
+          [n('C1')],
+          mov('MW10', 'C1')),
+        rung('الوزن = العدد × ٢٥٠٠ جرام ← MW12',
+          [n('C1')],
+          math('MUL', 'MW12', 'MW10', 2500)),
+        rung('تحذير: الوزن عدّى ١٠ كيلو',
+          [cmp('MW12', '>=', 10000)],
+          coil('Q0.1')),
+        rung('إعادة ضبط العدّاد',
+          [n('I0.4')],
+          res('C1')),
+        rung('تصفير العدد',
+          [n('I0.4')],
+          mov('MW10', 0)),
+        rung('تصفير الوزن',
+          [n('I0.4')],
+          mov('MW12', 0))
+      ]
+    },
+    {
+      id: 'hmi-panel',
+      name: 'تحكّم من الشاشة — M20 و M21',
+      short: 'HMI',
+      desc: 'زرار التشغيل والإيقاف على شاشة المشغّل بيكتبوا في بتات ذاكرة (M20 و M21)، والبرنامج هو اللي بيقراها. الزراير الفيزيائية على اللوحة شغالة كمان على نفس الدايرة.',
+      note: 'الشاشة مابتوصّلش كهربا. لما تدوس «تشغيل» على الشاشة، بيتكتب ١ في M20 لحظة الضغط، والرنق الأول بيقرا M20 ويعمل القفل الذاتي على Q0.0. زرار الإيقاف على الشاشة بيكتب في M21، والتلامس NC بتاعه بيفتح الدايرة. جرّب تدوس تشغيل من الشاشة وتوقف من زرار اللوحة — نفس الدايرة.',
+      uses: ['Q0.0', 'Q0.1', 'T1', 'M20', 'M21'],
+      hmi: screen('hmi-motor', 'لوحة المشغّل — تحكّم من الشاشة', [
+        { id: 'h_t', type: 'text', x: 22, y: 26, w: 620, h: 44, text: 'لوحة المشغّل', size: 26, weight: 700 },
+        { id: 'h_s', type: 'text', x: 22, y: 68, w: 700, h: 26, text: 'الأزرار بتكتب في M20 و M21 — البرنامج بيقراهم', size: 15, color: '#7d8b9c' },
+        { id: 'h_p1', type: 'panel', x: 22, y: 104, w: 420, h: 214, label: 'المعدة' },
+        { id: 'h_l1', type: 'lamp', x: 42, y: 146, w: 180, h: 80, label: 'الموتور', bind: 'Q0.0', color: 'green' },
+        { id: 'h_l2', type: 'lamp', x: 242, y: 146, w: 180, h: 80, label: 'جاهز', bind: 'Q0.1', color: 'amber' },
+        { id: 'h_p2', type: 'panel', x: 466, y: 104, w: 432, h: 214, label: 'القياسات' },
+        { id: 'h_n1', type: 'numeric', x: 486, y: 150, w: 392, h: 56, label: 'زمن التسخين T1', bind: 'T1', format: 'ms', unit: 'ث' },
+        { id: 'h_n2', type: 'numeric', x: 486, y: 210, w: 392, h: 56, label: 'أمر التشغيل M20', bind: 'M20', digits: 1 },
+        { id: 'h_p3', type: 'panel', x: 22, y: 338, w: 876, h: 180, label: 'أزرار الشاشة' },
+        { id: 'h_btn1', type: 'button', x: 44, y: 386, w: 240, h: 110, label: 'تشغيل (M20)', bind: 'M20', color: 'green' },
+        { id: 'h_btn2', type: 'button', x: 300, y: 386, w: 240, h: 110, label: 'إيقاف (M21)', bind: 'M21', color: 'red' },
+        { id: 'h_btn3', type: 'button', x: 556, y: 386, w: 240, h: 110, label: 'أوفرفلو', bind: 'I0.2', color: 'white' }
+      ]),
+      rungs: [
+        rung('تشغيل من الشاشة أو من اللوحة، مع قفل ذاتي',
+          [grp([[n('M20')], [n('I0.0')], [n('Q0.0')]]), n('M21', 'NC'), n('I0.1', 'NC'), n('I0.2', 'NC')],
+          coil('Q0.0')),
+        rung('تسخين ثانيتين قبل ما المعدة تبقى جاهزة',
+          [n('Q0.0')],
+          ton('T1', 2000)),
+        rung('لمبة جاهز',
+          [n('T1')],
+          coil('Q0.1'))
       ]
     }
   ];

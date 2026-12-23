@@ -16,7 +16,8 @@
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   'use strict';
 
-  var AREA_SIZE = { I: 64, Q: 64, M: 256 };
+  var AREA_SIZE = { I: 64, Q: 64, M: 256, MW: 256 };
+  var WORD_MIN = -2147483648, WORD_MAX = 2147483647;
 
   /* ------------------------------------------------------------------ */
   /* العناوين                                                            */
@@ -53,6 +54,57 @@
     return !!p && (p.area === 'I' || p.area === 'Q' || p.area === 'M');
   }
 
+  // MW12 — كلمة ذاكرة (عدد صحيح ٣٢ بت)
+  function parseWord(addr) {
+    if (typeof addr !== 'string') return null;
+    var a = addr.trim().toUpperCase().replace(/\s+/g, '');
+    var m = /^MW(\d+)$/.exec(a);
+    if (!m) return null;
+    var i = parseInt(m[1], 10);
+    if (i >= AREA_SIZE.MW) return null;
+    return { area: 'MW', index: i };
+  }
+
+  /* المعاملات: رقم ثابت، أو MW، أو بت (I/Q/M)، أو عدّاد C، أو مؤقت T */
+  function parseOperand(op) {
+    if (typeof op === 'number' && isFinite(op)) return { type: 'lit', value: Math.round(op) };
+    if (typeof op !== 'string') return null;
+    var s = op.trim().toUpperCase().replace(/\s+/g, '');
+    if (!s) return null;
+    if (/^-?\d+$/.test(s)) return { type: 'lit', value: parseInt(s, 10) };
+    var w = parseWord(s);
+    if (w) return { type: 'word', index: w.index };
+    var p = parseAddr(s);
+    if (p) {
+      if (p.area === 'T') return { type: 'timer', index: p.index };
+      if (p.area === 'C') return { type: 'counter', index: p.index };
+      return { type: 'bit', addr: s };
+    }
+    return null;
+  }
+
+  var CMP_OPS = ['==', '<>', '>', '>=', '<', '<='];
+
+  function compare(a, op, b) {
+    switch (op) {
+      case '==': return a === b;
+      case '<>': return a !== b;
+      case '>': return a > b;
+      case '>=': return a >= b;
+      case '<': return a < b;
+      case '<=': return a <= b;
+      default: return false;
+    }
+  }
+
+  function clampWord(v) {
+    if (!isFinite(v)) return 0;
+    v = Math.round(v);
+    if (v > WORD_MAX) return WORD_MAX;
+    if (v < WORD_MIN) return WORD_MIN;
+    return v;
+  }
+
   /* ------------------------------------------------------------------ */
   /* المحرك                                                              */
   /* ------------------------------------------------------------------ */
@@ -65,6 +117,7 @@
       Q: new Uint8Array(AREA_SIZE.Q),
       M: new Uint8Array(AREA_SIZE.M)
     };
+    this.words = new Int32Array(AREA_SIZE.MW);
     this.timers = Object.create(null);
     this.counters = Object.create(null);
     this.program = null;
@@ -73,6 +126,7 @@
     this.cycleMs = 0;
     this.clockMs = 0;
     this.overruns = 0;
+    this.divZero = 0;
     this.running = false;
     this._handle = null;
     this._last = 0;
@@ -126,6 +180,7 @@
     this.bits.I.fill(0);
     this.bits.Q.fill(0);
     this.bits.M.fill(0);
+    this.words.fill(0);
     var k;
     for (k in this.timers) { this.timers[k].acc = 0; this.timers[k].dn = false; this.timers[k].en = false; }
     for (k in this.counters) { this.counters[k].acc = 0; this.counters[k].dn = false; this.counters[k].prevCu = false; }
@@ -149,6 +204,31 @@
     if (p.area === 'T') { var t = this.timers['T' + p.index]; if (t) t.dn = !!v; return; }
     if (p.area === 'C') { var c = this.counters['C' + p.index]; if (c) c.dn = !!v; return; }
     this.bits[p.area][p.index] = v ? 1 : 0;
+  };
+
+  /* ------------------------- كلمات الذاكرة -------------------------- */
+
+  Engine.prototype.getWord = function (addr) {
+    var p = parseWord(addr);
+    return p ? this.words[p.index] : 0;
+  };
+
+  Engine.prototype.setWord = function (addr, v) {
+    var p = parseWord(addr);
+    if (!p) return;
+    this.words[p.index] = clampWord(v);
+  };
+
+  // قيمة أي معامل لحظة التنفيذ (بتتقرا من الحالة الحالية للمحرك)
+  Engine.prototype.operandValue = function (op) {
+    var p = parseOperand(op);
+    if (!p) return 0;
+    if (p.type === 'lit') return p.value;
+    if (p.type === 'word') return this.words[p.index];
+    if (p.type === 'bit') return this.getBit(p.addr) ? 1 : 0;
+    if (p.type === 'counter') { var c = this.counters['C' + p.index]; return c ? c.acc : 0; }
+    if (p.type === 'timer') { var t = this.timers['T' + p.index]; return t ? t.acc : 0; }
+    return 0;
   };
 
   // المخرجات: للقراءة بس من برّه — بنكتب في I من الماكينة الافتراضية فقط
@@ -211,6 +291,17 @@
       node._closed = closed;
       node._flow = flow;
       return flow;
+    }
+    if (node.kind === 'compare') {
+      var va = this.operandValue(node.a);
+      var vb = this.operandValue(node.b);
+      var hit = compare(va, node.op, vb);
+      node._closed = hit;
+      node._value = va + ' ' + node.op + ' ' + vb;
+      var f = power && hit;
+      live[node.id] = f;
+      node._flow = f;
+      return f;
     }
     if (node.kind === 'group') {
       var any = false;
@@ -278,6 +369,26 @@
         c.prevCu = power;
         break;
       }
+      case 'MOV':
+        if (power) this.setWord(out.addr, this.operandValue(out.a));
+        break;
+      case 'ADD':
+        if (power) this.setWord(out.addr, this.operandValue(out.a) + this.operandValue(out.b));
+        break;
+      case 'SUB':
+        if (power) this.setWord(out.addr, this.operandValue(out.a) - this.operandValue(out.b));
+        break;
+      case 'MUL':
+        if (power) this.setWord(out.addr, this.operandValue(out.a) * this.operandValue(out.b));
+        break;
+      case 'DIV': {
+        if (!power) break;
+        var den = this.operandValue(out.b);
+        // القسمة على صفر: الناتج صفر بدل ما المحرك يرمي — PLC حقيقي بيحط خطأ، إحنا بنحطه في عدّاد
+        if (den === 0) { this.setWord(out.addr, 0); this.divZero++; }
+        else this.setWord(out.addr, Math.trunc(this.operandValue(out.a) / den));
+        break;
+      }
       case 'RES': {
         if (!power) break;
         var p = parseAddr(out.addr);
@@ -326,7 +437,8 @@
 
   /* --------------------------- تحقق -------------------------------- */
 
-  var OUTPUT_KINDS = ['coil', 'set', 'reset', 'TON', 'TOF', 'CTU', 'RES'];
+  var OUTPUT_KINDS = ['coil', 'set', 'reset', 'TON', 'TOF', 'CTU', 'RES', 'MOV', 'ADD', 'SUB', 'MUL', 'DIV'];
+  var MATH_KINDS = ['MOV', 'ADD', 'SUB', 'MUL', 'DIV'];
 
   function validate(program) {
     var errors = [];
@@ -341,7 +453,8 @@
         errors.push(label + ': المخرج مش معروف');
         return;
       }
-      var p = parseAddr(out.addr);
+      var isMath = MATH_KINDS.indexOf(out.kind) !== -1;
+      var p = isMath ? parseWord(out.addr) : parseAddr(out.addr);
       if (!p) { errors.push(label + ': عنوان المخرج غلط (' + out.addr + ')'); return; }
       if (out.kind === 'TON' || out.kind === 'TOF') {
         if (p.area !== 'T') errors.push(label + ': المؤقت لازم يكون على T (مثال T1)');
@@ -353,6 +466,10 @@
         if (p.area !== 'C' && p.area !== 'T' && p.area !== 'M' && p.area !== 'Q') {
           errors.push(label + ': RES بيتصفّر C أو T أو M أو Q');
         }
+      } else if (MATH_KINDS.indexOf(out.kind) !== -1) {
+        if (p.area !== 'MW') { errors.push(label + ': ناتج العملية لازم يتحط في MW (مثال MW10)'); return; }
+        if (!parseOperand(out.a)) errors.push(label + ': المعامل الأول غلط (' + out.a + ')');
+        if (out.kind !== 'MOV' && !parseOperand(out.b)) errors.push(label + ': المعامل الثاني غلط (' + out.b + ')');
       } else {
         if (p.area === 'I') errors.push(label + ': مينفعش تكتب على مدخل I — المدخلات بتيجي من الماكينة');
         if (p.area === 'T' || p.area === 'C') errors.push(label + ': الملف (coil) مينفعش على T أو C');
@@ -366,6 +483,10 @@
           var p = parseAddr(n.addr);
           if (!p) errors.push(label + ': عنوان غلط (' + n.addr + ')');
           if (n.type !== 'NO' && n.type !== 'NC') errors.push(label + ': نوع التلامس لازم NO أو NC');
+        } else if (n.kind === 'compare') {
+          if (!parseOperand(n.a)) errors.push(label + ': معامل المقارنة غلط (' + n.a + ')');
+          if (!parseOperand(n.b)) errors.push(label + ': معامل المقارنة غلط (' + n.b + ')');
+          if (CMP_OPS.indexOf(n.op) === -1) errors.push(label + ': عملية مقارنة مش معروفة (' + n.op + ')');
         } else if (n.kind === 'group') {
           if (!n.branches || !n.branches.length) errors.push(label + ': فرع متوازي فاضي');
           (n.branches || []).forEach(function (b) { walk(b, label); });
@@ -406,8 +527,13 @@
     Engine: Engine,
     validate: validate,
     parseAddr: parseAddr,
+    parseWord: parseWord,
+    parseOperand: parseOperand,
     isBitArea: isBitArea,
     indexNodes: indexNodes,
-    newId: newId
+    newId: newId,
+    CMP_OPS: CMP_OPS,
+    OUTPUT_KINDS: OUTPUT_KINDS,
+    MATH_KINDS: MATH_KINDS
   };
 });

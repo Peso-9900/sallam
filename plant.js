@@ -29,6 +29,7 @@
     // عشان الدورة تشوفه — زي فلتر المدخلات في أي PLC حقيقي.
     var MIN_PULSE = 70;
     var holds = Object.create(null);
+    var partSeq = 0;
 
     plant.press = function (name) {
       if (!(name in plant.ins)) return;
@@ -94,7 +95,7 @@
         s.spawnAcc += dt;
         if (s.spawnAcc >= PART_EVERY) {
           s.spawnAcc -= PART_EVERY;
-          s.parts.push({ x: -0.06, seen: false });
+          s.parts.push({ id: ++partSeq, x: -0.06, seen: false });
         }
       } else {
         s.spawnAcc = 0;
@@ -124,6 +125,7 @@
       plant.ins.overload = 0;
       var s = plant.state;
       s.rpm = 0; s.angle = 0; s.fanAngle = 0; s.parts = []; s.spawnAcc = 0;
+      partSeq = 0;
       s.sensorUntil = -1; s.motor = s.conveyor = s.fan = s.lamp = false;
       plant.timeMs = 0;
     };

@@ -1,0 +1,258 @@
+/* سَلَّم — شاشة المشغّل (HMI)
+ *
+ * الشاشة بتوصف كعناصر في بيانات (JSON) — نفس الوصف ده هو اللي هيستخدمه
+ * محرر الشاشات بعدين. هنا فيه المشغّل بس: بيرسم الشاشة ويحدّثها من صورة
+ * الحالة، والأزرار بتكتب في ذاكرة الـ PLC.
+ *
+ * أنواع العناصر:
+ *   text     نص ثابت
+ *   panel    إطار بعنوان (تجميع بصري)
+ *   button   زرار — مربوط بمدخل I (زرار فيزيائي) أو ببت M/Q (كتابة في الذاكرة)
+ *   lamp     لمبة — بتقرا بت
+ *   numeric  عرض رقمي — بيقرا MW أو عدّاد أو مؤقت
+ *   bar      شريط نسبة — بيقرا MW بين حدين
+ */
+(function (root) {
+  'use strict';
+
+  var COLORS = { green: '#37d67a', red: '#ff5c5c', amber: '#f0a92b', white: '#e8eef6', blue: '#4aa3ff' };
+
+  function valueOf(rt, bind) {
+    if (!bind) return 0;
+    var a = String(bind).toUpperCase().trim();
+    if (a.indexOf('MW') === 0) return rt.word(a);
+    var p = root.Plc.parseAddr(a);
+    if (p && p.area === 'T') { var t = rt.timer(a); return t ? t.acc : 0; }
+    if (p && p.area === 'C') { var c = rt.counter(a); return c ? c.acc : 0; }
+    return rt.bit(a) ? 1 : 0;
+  }
+
+  function fmt(v, el) {
+    if (el.format === 'ms') return (v / 1000).toFixed(1);
+    if (typeof el.digits === 'number') {
+      var s = String(Math.round(v));
+      while (s.length < el.digits) s = '0' + s;
+      return s;
+    }
+    return String(Math.round(v));
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* شاشة تلقائية لأي برنامج                                             */
+  /* ------------------------------------------------------------------ */
+
+  function defaultScreen(program) {
+    var els = [];
+    var qs = [], ts = [], cs = [], mws = [];
+    var seen = {};
+    function add(list, v) { if (v && !seen[v]) { seen[v] = 1; list.push(v); } }
+
+    (program && program.rungs ? program.rungs : []).forEach(function (r) {
+      var out = r.out || {};
+      if (out.addr && out.addr.indexOf('Q') === 0) add(qs, out.addr);
+      if (out.kind === 'TON' || out.kind === 'TOF') add(ts, out.addr);
+      if (out.kind === 'CTU') add(cs, out.addr);
+      if (out.addr && out.addr.indexOf('MW') === 0) add(mws, out.addr);
+    });
+    if (!qs.length) qs = ['Q0.0', 'Q0.1'];
+
+    var W = 920;
+    var x = 22, y = 96;
+    els.push({ id: 'h_title', type: 'text', x: 22, y: 26, w: 600, h: 46, text: (program && program.name) || 'لوحة المشغّل', size: 26, weight: 700, color: '#e8eef6' });
+    els.push({ id: 'h_sub', type: 'text', x: 22, y: 68, w: 600, h: 26, text: 'شاشة المشغّل — قراءة مباشرة من دورة المسح', size: 15, color: '#7d8b9c' });
+
+    els.push({ id: 'p_lamp', type: 'panel', x: 22, y: 104, w: 420, h: 214, label: 'حالة المعدة' });
+    qs.slice(0, 4).forEach(function (a, i) {
+      els.push({
+        id: 'l' + i, type: 'lamp', x: 42 + (i % 2) * 200, y: 146 + Math.floor(i / 2) * 96,
+        w: 180, h: 80, label: 'مخرج ' + a, bind: a, color: i === 0 ? 'green' : 'amber'
+      });
+    });
+
+    els.push({ id: 'p_num', type: 'panel', x: 466, y: 104, w: 432, h: 214, label: 'القياسات' });
+    var nums = [];
+    cs.forEach(function (a) { nums.push({ bind: a, label: 'العدّاد ' + a }); });
+    ts.forEach(function (a) { nums.push({ bind: a, label: 'المؤقت ' + a, format: 'ms' }); });
+    mws.slice(0, 2).forEach(function (a) { nums.push({ bind: a, label: a }); });
+    if (!nums.length) nums.push({ bind: 'Q0.0', label: 'الموتور' });
+    nums.slice(0, 3).forEach(function (n, i) {
+      els.push({
+        id: 'n' + i, type: 'numeric', x: 486, y: 146 + i * 58, w: 392, h: 50,
+        label: n.label, bind: n.bind, format: n.format, digits: 3, unit: n.format === 'ms' ? 'ث' : ''
+      });
+    });
+
+    els.push({ id: 'p_btn', type: 'panel', x: 22, y: 338, w: 876, h: 180, label: 'أزرار المشغّل' });
+    [
+      { label: 'تشغيل', bind: 'I0.0', color: 'green' },
+      { label: 'إيقاف', bind: 'I0.1', color: 'red' },
+      { label: 'إعادة ضبط', bind: 'I0.4', color: 'amber' },
+      { label: 'أوفرلود', bind: 'I0.2', color: 'white' }
+    ].forEach(function (b, i) {
+      els.push({
+        id: 'b' + i, type: 'button', x: 44 + i * 214, y: 386, w: 194, h: 110,
+        label: b.label, bind: b.bind, mode: 'momentary', color: b.color
+      });
+    });
+
+    return { id: 'auto', name: 'لوحة المشغّل', w: W, h: 540, elements: els };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* الرسم والتحديث                                                      */
+  /* ------------------------------------------------------------------ */
+
+  function el(tag, cls, parent) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  function place(node, e, s) {
+    e.style.left = (node.x / s.w * 100) + '%';
+    e.style.top = (node.y / s.h * 100) + '%';
+    e.style.width = (node.w / s.w * 100) + '%';
+    e.style.height = (node.h / s.h * 100) + '%';
+  }
+
+  function render(host, screen, rt) {
+    host.innerHTML = '';
+    var frame = el('div', 'hmi-frame', host);
+    var scr = el('div', 'hmi-screen', frame);
+    scr.style.setProperty('--hs', '1');
+    var refs = [];
+
+    function fit() {
+      var scale = host.clientWidth / screen.w;
+      if (!isFinite(scale) || scale <= 0) scale = 1;
+      scr.style.setProperty('--hs', String(Math.min(scale, 1.35)));
+      frame.style.height = (host.clientWidth * screen.h / screen.w) + 'px';
+    }
+
+    screen.elements.forEach(function (node) {
+      var e;
+      switch (node.type) {
+        case 'panel': {
+          e = el('div', 'hmi-panel', scr);
+          place(node, e, screen);
+          if (node.label) el('span', 'hmi-panel-label', e).textContent = node.label;
+          break;
+        }
+        case 'text': {
+          e = el('div', 'hmi-text', scr);
+          place(node, e, screen);
+          e.textContent = node.text || '';
+          e.style.fontSize = 'calc(' + (node.size || 16) + 'px * var(--hs))';
+          if (node.weight) e.style.fontWeight = node.weight;
+          e.style.color = node.color || '#e8eef6';
+          break;
+        }
+        case 'lamp': {
+          e = el('div', 'hmi-lamp', scr);
+          place(node, e, screen);
+          var bulb = el('span', 'hmi-lamp-bulb', e);
+          bulb.style.setProperty('--c', COLORS[node.color] || COLORS.green);
+          if (node.label) el('span', 'hmi-lamp-label', e).textContent = node.label;
+          refs.push({ el: e, node: node, kind: 'lamp' });
+          break;
+        }
+        case 'numeric': {
+          e = el('div', 'hmi-num', scr);
+          place(node, e, screen);
+          if (node.label) el('span', 'hmi-num-label', e).textContent = node.label;
+          var val = el('span', 'hmi-num-val', e);
+          val.textContent = '0';
+          if (node.unit) el('span', 'hmi-num-unit', e).textContent = node.unit;
+          refs.push({ el: e, node: node, kind: 'numeric', valEl: val });
+          break;
+        }
+        case 'bar': {
+          e = el('div', 'hmi-bar', scr);
+          place(node, e, screen);
+          if (node.label) el('span', 'hmi-bar-label', e).textContent = node.label;
+          var track = el('span', 'hmi-bar-track', e);
+          var fill = el('span', 'hmi-bar-fill', track);
+          var read = el('span', 'hmi-bar-val', e);
+          refs.push({ el: e, node: node, kind: 'bar', fillEl: fill, valEl: read });
+          break;
+        }
+        case 'button': {
+          e = el('button', 'hmi-btn', scr);
+          e.type = 'button';
+          place(node, e, screen);
+          e.style.setProperty('--c', COLORS[node.color] || COLORS.amber);
+          e.textContent = node.label || node.bind;
+          e.setAttribute('data-bind', node.bind || '');
+          refs.push({ el: e, node: node, kind: 'button' });
+          wireButton(e, node, rt);
+          break;
+        }
+        default:
+          return;
+      }
+      e.setAttribute('data-hmi', node.type);
+    });
+
+    function wireButton(e, node, rt2) {
+      var down = function (ev) {
+        ev.preventDefault();
+        e.classList.add('down');
+        if (node.mode === 'toggle') {
+          var cur = valueOf(rt2, node.bind);
+          rt2.writeBit(node.bind, !cur);
+          if (String(node.bind).toUpperCase().indexOf('I') === 0) {
+            // المدخلات بتتقرا من الماكينة، فالضغطة لازم تبقى نبضة
+            rt2.writeBit(node.bind, true);
+            setTimeout(function () { rt2.writeBit(node.bind, false); }, 90);
+          }
+        } else {
+          rt2.writeBit(node.bind, true);
+        }
+      };
+      var up = function () {
+        e.classList.remove('down');
+        if (node.mode !== 'toggle') rt2.writeBit(node.bind, false);
+      };
+      e.addEventListener('pointerdown', down);
+      e.addEventListener('pointerup', up);
+      e.addEventListener('pointercancel', up);
+      e.addEventListener('pointerleave', up);
+      e.addEventListener('blur', up);
+      e.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+    }
+
+    function update() {
+      for (var i = 0; i < refs.length; i++) {
+        var r = refs[i];
+        var v = valueOf(rt, r.node.bind);
+        if (r.kind === 'lamp') {
+          r.el.classList.toggle('on', !!v);
+        } else if (r.kind === 'numeric') {
+          r.valEl.textContent = fmt(v, r.node);
+        } else if (r.kind === 'bar') {
+          var min = typeof r.node.min === 'number' ? r.node.min : 0;
+          var max = typeof r.node.max === 'number' ? r.node.max : 100;
+          var pct = max > min ? (v - min) / (max - min) : 0;
+          pct = Math.max(0, Math.min(1, pct));
+          r.fillEl.style.width = (pct * 100).toFixed(1) + '%';
+          r.valEl.textContent = fmt(v, r.node);
+        }
+      }
+    }
+
+    fit();
+    update();
+    var onResize = function () { fit(); };
+    if (typeof ResizeObserver !== 'undefined') {
+      var ro = new ResizeObserver(onResize);
+      ro.observe(host);
+    } else {
+      root.addEventListener('resize', onResize);
+    }
+
+    return { update: update, fit: fit, screen: screen };
+  }
+
+  root.PlcHMI = { render: render, defaultScreen: defaultScreen, COLORS: COLORS };
+})(typeof self !== 'undefined' ? self : globalThis);

@@ -30,9 +30,15 @@
       <span class="brand-sub">محاكي PLC في المتصفح</span>
     </div>
   </div>
-  <div class="scan-pill" id="scan-pill">
-    <span class="scan-led" id="scan-led"></span>
-    <span id="scan-text">—</span>
+  <div class="clock-cluster">
+    <button class="clock-btn" id="btn-pause" type="button" title="إيقاف وتشغيل ساعة المحاكاة">إيقاف مؤقت</button>
+    <button class="clock-btn" id="btn-step" type="button" title="دورة مسح واحدة">خطوة</button>
+    <select class="speed-select" id="speed-select" aria-label="سرعة المحاكاة"></select>
+    <span class="clock-read" id="clock-text">0.0ث</span>
+    <span class="scan-pill" id="scan-pill">
+      <span class="scan-led" id="scan-led"></span>
+      <span id="scan-text">—</span>
+    </span>
   </div>
 </header>
 
@@ -181,6 +187,29 @@
     </div>
   </section>
 
+  <!-- ================= شاشة المشغّل ================= -->
+  <section class="tab-panel" id="panel-hmi" hidden>
+    <div class="prog-strip">
+      <label class="prog-label" for="prog-select-3">البرنامج</label>
+      <select id="prog-select-3" class="prog-select"></select>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title" id="hmi-name">شاشة المشغّل</span>
+        <span class="card-note" id="hmi-bind"></span>
+      </div>
+      <div class="hmi-host" id="hmi-host"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">إزاي الشاشة بتكلّم البرنامج</span></div>
+      <p class="prog-note">
+        أزرار الشاشة مابتوصّلش كهربا مباشرة. كل زرار بيكتب في عنوان: لو مربوط بمدخل (زي I0.0)
+        بيتعامل زي زرار على اللوحة، ولو مربوط ببت ذاكرة (زي M20) بيكتب فيه والبرنامج هو اللي
+        بيقراه في الدورة الجاية. اللمبات والأرقام بتقرا من آخر دورة مسح — مفيش قيمة بتتحسب هنا.
+      </p>
+    </div>
+  </section>
+
   <!-- ================= المحرر ================= -->
   <section class="tab-panel" id="panel-editor" hidden>
     <div class="card">
@@ -234,6 +263,10 @@
         <li>ملف عادي، SET، RESET.</li>
         <li>مؤقت TON ومؤقت TOF بزمن قابل للتعديل، وعداد CTU بحد وتصفير.</li>
         <li>مناطق I و Q و M، ومؤقتات T وعدادات C.</li>
+        <li>تعليمات حسابية: MOV و ADD و SUB و MUL و DIV على كلمات MW، ومقارنة (CMP) جوه السلم.</li>
+        <li>ساعة افتراضية: المحرك بيعدّ بخطوات ٢٠ مللي افتراضي، فتقدر توقف وتعمل دورة واحدة أو تسرّع ×٥.</li>
+        <li>المحرك شغال في خيط منفصل (Worker)، فالرسم مابيأثرش على توقيت الدورة.</li>
+        <li>شاشة مشغّل (HMI) بعناصر مربوطة بالعناوين، بتقرا وتكتب في البرنامج.</li>
         <li>حفظ في المتصفح، وتصدير/تحميل البرنامج كملف JSON.</li>
       </ul>
     </div>
@@ -242,8 +275,8 @@
       <ul class="feat-list feat-off">
         <li>مفيش اتصال بـ Modbus أو أي جهاز حقيقي — الماكينة افتراضية بالكامل.</li>
         <li>مفيش حسابات ولا مشاركة برامج بين الناس (البرنامج على جهازك بس).</li>
-        <li>مفيش لغات IEC التانية (Function Block / Structured Text) ولا تعليمات حسابية.</li>
-        <li>مفيش محرر بالسحب — التعديل بأزرار وقوائم.</li>
+        <li>مفيش لغات IEC التانية (Function Block / Structured Text) ولا تعليمات عائمة (حساب الكسور).</li>
+        <li>مفيش محرر شاشات بالسحب — الشاشة بتتولد من البرنامج، وبناء الشاشات باليد في الطريق.</li>
       </ul>
     </div>
   </section>
@@ -259,6 +292,10 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14M21 5v14M3 12h6M15 12h6M9 8v8M15 8v8"/></svg>
     السلم
   </button>
+  <button class="tab" data-tab="hmi" role="tab">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M7 20h10M12 17v3M7 9h5M7 12.5h3"/></svg>
+    الشاشة
+  </button>
   <button class="tab" data-tab="editor" role="tab">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L20 8l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>
     المحرر
@@ -271,9 +308,25 @@
 
 <div class="toast" id="toast" hidden></div>
 
+<datalist id="operand-list">
+  <option value="MW0"></option><option value="MW1"></option><option value="MW2"></option>
+  <option value="MW3"></option><option value="MW4"></option><option value="MW5"></option>
+  <option value="MW6"></option><option value="MW7"></option><option value="MW8"></option>
+  <option value="MW9"></option><option value="MW10"></option><option value="MW11"></option>
+  <option value="MW12"></option><option value="MW13"></option><option value="MW14"></option>
+  <option value="MW15"></option>
+  <option value="C1"></option><option value="C2"></option><option value="C3"></option>
+  <option value="T1"></option><option value="T2"></option><option value="T3"></option>
+  <option value="I0.0"></option><option value="I0.1"></option><option value="I0.3"></option>
+  <option value="Q0.0"></option><option value="Q0.1"></option><option value="M0"></option><option value="M1"></option>
+</datalist>
+
 <script src="engine.js"></script>
-<script src="programs.js"></script>
 <script src="plant.js"></script>
+<script src="sim.js"></script>
+<script src="programs.js"></script>
+<script src="hmi.js"></script>
+<script src="rt.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
