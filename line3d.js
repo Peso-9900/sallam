@@ -1160,13 +1160,180 @@
       st.alarms = L.alarms || {};
     }
 
+
+    /* ---------------- كثافة الصالة: تفاصيل بتخلي المكان مصنع حقيقي ---------------- */
+    (function dressHall() {
+      var mSteel = new THREE.MeshStandardMaterial({ color: 0x3d444c, roughness: 0.55, metalness: 0.7 });
+      var mDark = new THREE.MeshStandardMaterial({ color: 0x22282e, roughness: 0.82, metalness: 0.3 });
+      var mWood = new THREE.MeshStandardMaterial({ color: 0x7b5b37, roughness: 0.92, metalness: 0.03 });
+      var mCard = new THREE.MeshStandardMaterial({ color: 0xb28a56, roughness: 0.94, metalness: 0.02 });
+      var mPaint = new THREE.MeshStandardMaterial({ color: 0x6b5c30, roughness: 0.88, metalness: 0.05 });
+      var mRub = new THREE.MeshStandardMaterial({ color: 0x14181c, roughness: 0.96, metalness: 0.04 });
+      var mRed = new THREE.MeshStandardMaterial({ color: 0x8c2a1e, roughness: 0.68, metalness: 0.2 });
+      var mBlue = new THREE.MeshStandardMaterial({ color: 0x2c4a63, roughness: 0.7, metalness: 0.25 });
+      var mGreen = new THREE.MeshStandardMaterial({ color: 0x2f5a3c, roughness: 0.72, metalness: 0.2 });
+
+      function box(w, h, d, mat) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); }
+      function cyl(r, h, mat, seg) { return new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg || 14), mat); }
+      function put(g, x, y, z, ry) {
+        g.position.set(x, y, z);
+        if (ry) g.rotation.y = ry;
+        g.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        scene.add(g);
+        return g;
+      }
+      function paint(w, d, x, z, mat, ry) {
+        var m = box(w, 0.012, d, mat);
+        m.position.set(x, 0.006, z);
+        if (ry) m.rotation.y = ry;
+        m.receiveShadow = true;
+        scene.add(m);
+        return m;
+      }
+
+      // خطوط المشي والتحذير على الأرض
+      paint(17.5, 0.09, 3.0, 2.55, mPaint);
+      paint(17.5, 0.09, 3.0, 2.95, mPaint);
+      paint(0.09, 1.4, -3.9, -0.4, mPaint);
+      paint(0.09, 1.4, 10.2, -0.4, mPaint);
+      paint(0.09, 3.6, 6.4, 1.6, mPaint);
+
+      // منصات نقالة + كراتين
+      function pallet(x, z, ry, tiers) {
+        var g = new THREE.Group();
+        for (var i = 0; i < 5; i++) {
+          var pl = box(1.18, 0.045, 0.16, mWood);
+          pl.position.set(0, 0.09, -0.44 + i * 0.22);
+          g.add(pl);
+        }
+        var deck = box(1.24, 0.05, 1.0, mWood);
+        deck.position.y = 0.135;
+        g.add(deck);
+        for (var t = 0; t < (tiers || 2); t++) {
+          var n = 0;
+          for (var a = 0; a < 2; a++) for (var b = 0; b < 2; b++) {
+            var c = box(0.56, 0.42, 0.44, mCard);
+            c.position.set(-0.3 + a * 0.6, 0.36 + t * 0.45, -0.22 + b * 0.46);
+            c.rotation.y = (n++ % 2 ? 0.03 : -0.02);
+            g.add(c);
+          }
+        }
+        return put(g, x, 0, z, ry);
+      }
+      pallet(11.9, 1.35, 0.16, 2);
+      pallet(13.4, 1.55, -0.22, 3);
+      pallet(12.6, 3.05, 0.5, 1);
+      pallet(-6.4, -6.3, 0.1, 2);
+
+      // براميل
+      function drums(x, z, n, mat) {
+        var g = new THREE.Group();
+        for (var i = 0; i < n; i++) {
+          var d = cyl(0.29, 0.88, mat || mBlue, 16);
+          d.position.set((i % 3) * 0.63, 0.44, -Math.floor(i / 3) * 0.63);
+          var ring = cyl(0.305, 0.045, mSteel, 16);
+          ring.position.set(d.position.x, 0.62, d.position.z);
+          g.add(d); g.add(ring);
+        }
+        return put(g, x, 0, z, 0);
+      }
+      drums(-7.4, 2.1, 4, mBlue);
+      drums(-7.2, 0.5, 3, mGreen);
+      drums(15.2, -3.4, 5, mBlue);
+
+      // عربة صيانة + علبة عِدَد
+      (function trolley() {
+        var g = new THREE.Group();
+        var top = box(1.0, 0.06, 0.62, mRed); top.position.y = 0.86; g.add(top);
+        var mid = box(0.94, 0.05, 0.56, mRed); mid.position.y = 0.45; g.add(mid);
+        for (var i = 0; i < 4; i++) {
+          var leg = box(0.05, 0.86, 0.05, mSteel);
+          leg.position.set(i < 2 ? -0.44 : 0.44, 0.43, i % 2 ? -0.26 : 0.26);
+          g.add(leg);
+        }
+        var tray = box(0.46, 0.12, 0.3, mDark); tray.position.set(-0.2, 0.95, 0); g.add(tray);
+        var can = cyl(0.09, 0.22, mPaint, 10); can.position.set(0.3, 0.99, 0.06); g.add(can);
+        for (var w = 0; w < 4; w++) {
+          var wh = cyl(0.075, 0.05, mRub, 10);
+          wh.rotation.z = Math.PI / 2;
+          wh.position.set(w < 2 ? -0.38 : 0.38, 0.075, w % 2 ? -0.26 : 0.26);
+          g.add(wh);
+        }
+        put(g, 11.9, 0, 4.3, -0.9);
+      })();
+
+      // كابلات ملقاة على الأرض + بكرة
+      (function cables() {
+        var g = new THREE.Group();
+        for (var i = 0; i < 3; i++) {
+          var c = new THREE.Mesh(new THREE.TorusGeometry(0.42 - i * 0.09, 0.035, 6, 20, Math.PI * 1.7), mRub);
+          c.rotation.x = -Math.PI / 2;
+          c.position.set(0, 0.04 + i * 0.02, 0);
+          g.add(c);
+        }
+        var reel = cyl(0.42, 0.34, mDark, 14); reel.rotation.x = Math.PI / 2; reel.position.set(1.5, 0.42, 0.2);
+        g.add(reel);
+        put(g, 9.4, 0, 4.1, 0.3);
+      })();
+
+      // مخارج كهربا على الحيطة + كابينة تحكم جانبية
+      (function cabinets() {
+        var g = new THREE.Group();
+        var body = box(2.2, 2.0, 0.5, mDark); body.position.set(0, 1.0, 0); g.add(body);
+        var door = box(1.0, 1.85, 0.05, mSteel); door.position.set(-0.52, 1.0, 0.27); g.add(door);
+        var door2 = box(1.0, 1.85, 0.05, mSteel); door2.position.set(0.52, 1.0, 0.27); g.add(door2);
+        var led = box(0.06, 0.06, 0.02, mPaint); led.position.set(-0.15, 1.55, 0.31); g.add(led);
+        put(g, -4.6, 0, -13.4, 0.05);
+      })();
+
+      // لوحة إعلانات صغيرة + طفاية حريق
+      (function wallBits() {
+        var sign = box(1.3, 0.5, 0.04, mPaint); sign.position.set(5.6, 2.5, -15.75);
+        scene.add(sign);
+        var ext = cyl(0.11, 0.52, mRed, 12); ext.position.set(8.6, 1.15, -15.7);
+        ext.castShadow = true; scene.add(ext);
+        var brk = box(0.06, 0.3, 0.2, mDark); brk.position.set(8.6, 1.15, -15.85); scene.add(brk);
+      })();
+
+      // صينية كابلات معلّقة فوق الخط
+      (function overhead() {
+        var g = new THREE.Group();
+        var tray = box(19, 0.06, 0.4, mSteel); tray.position.set(3.2, 4.35, -2.6); g.add(tray);
+        for (var i = 0; i < 3; i++) {
+          var cb = cyl(0.05, 18.6, mRub, 8);
+          cb.rotation.z = Math.PI / 2;
+          cb.position.set(3.2, 4.4, -2.72 + i * 0.13);
+          g.add(cb);
+        }
+        for (var x = -5.5; x < 12; x += 3.2) {
+          var rod = box(0.05, 1.3, 0.05, mSteel); rod.position.set(x, 5.0, -2.6); g.add(rod);
+        }
+        put(g, 0, 0, 0, 0);
+      })();
+
+      // مساحة عمل: طربيزة ورشة صغيرة على الشمال
+      (function bench() {
+        var g = new THREE.Group();
+        var top = box(2.4, 0.08, 0.8, mWood); top.position.y = 0.9; g.add(top);
+        for (var i = 0; i < 4; i++) {
+          var leg = box(0.08, 0.9, 0.08, mSteel);
+          leg.position.set(i < 2 ? -1.1 : 1.1, 0.45, i % 2 ? -0.32 : 0.32);
+          g.add(leg);
+        }
+        var vise = box(0.22, 0.2, 0.18, mSteel); vise.position.set(-0.9, 1.04, 0.1); g.add(vise);
+        put(g, -7.6, 0, -9.6, 0.18);
+      })();
+    })();
+
     /* ---------------- عدسة: tilt-shift + تدريج لوني (photographic pass) ---------------- */
     var POST = {
-      on: true, focus: 0.455, band: 0.075, falloff: 0.19, amount: 7,
-      sat: 1.34, contrast: 1.20, warm: 0.03, vig: 0.36, grain: 0.014
+      on: true, focus: 0.455, band: 0.075, falloff: 0.19, falloffB: 0.40, amount: 7,
+      sat: 1.34, contrast: 1.20, warm: 0.03, vig: 0.36, grain: 0.014,
+      ao: true, aoStr: 1.0, aoRadius: 0.55, aoBias: 0.035, aoDebug: false
     };
     var rtScene = null, rtHalf = null, postScene = null, postCam = null,
-        matH = null, matV = null, postQuad = null;
+        matH = null, matV = null, postQuad = null,
+        rtAO = null, rtAOc = null, matND = null, matAO = null, aoQuad = null, aoScene = null;
 
     var POST_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
@@ -1174,12 +1341,17 @@
       'uniform sampler2D tDiffuse;',
       'uniform vec2 uTexel;',
       'uniform vec2 uDir;',
-      'uniform float uFocus, uBand, uFalloff, uAmount;',
+      'uniform float uFocus, uBand, uFalloff, uFalloffB, uAmount;',
       'uniform float uGrade, uSat, uContrast, uWarm, uVig, uGrain, uTime;',
+      'uniform sampler2D tAO;',
+      'uniform float uAOStr;',
+      'uniform vec2 uAOTexel;',
       'varying vec2 vUv;',
       'void main(){',
+      '  float below = step(vUv.y, uFocus);',
       '  float d = abs(vUv.y - uFocus);',
-      '  float coc = smoothstep(uBand, uBand + uFalloff, d);',
+      '  float fall = mix(uFalloff, uFalloffB, below);',
+      '  float coc = smoothstep(uBand, uBand + fall, d);',
       '  float r = coc * uAmount;',
       '  vec4 sum = vec4(0.0); float wsum = 0.0;',
       '  for (int i = -4; i <= 4; i++) {',
@@ -1197,6 +1369,15 @@
       '    col = (col - 0.5) * uContrast + 0.5;',
       '    col *= vec3(1.0 + uWarm, 1.0, 1.0 - uWarm * 0.75);',
       '    vec2 q = vUv - vec2(0.5, 0.5);',
+      '    if (uAOStr > 0.001) {',
+      '      float a = texture2D(tAO, vUv + uAOTexel * vec2(-0.5, -0.5)).r',
+      '              + texture2D(tAO, vUv + uAOTexel * vec2( 0.5, -0.5)).r',
+      '              + texture2D(tAO, vUv + uAOTexel * vec2(-0.5,  0.5)).r',
+      '              + texture2D(tAO, vUv + uAOTexel * vec2( 0.5,  0.5)).r;',
+      '      a *= 0.25;',
+      '      if (uAOStr > 1.5) { gl_FragColor = vec4(vec3(a), 1.0); return; }',
+      '      col *= mix(1.0, a, uAOStr);',
+      '    }',
       '    col *= 1.0 - uVig * dot(q, q) * 1.7;',
       '    float g = fract(sin(dot(vUv * vec2(12.9898, 78.233) + uTime, vec2(1.0))) * 43758.5453);',
       '    col += (g - 0.5) * uGrain;',
@@ -1207,15 +1388,84 @@
       '}'
     ].join('\n');
 
+    /* ---------------- إضاءة محيطة بالفضاء الشاشي (SSAO) ---------------- */
+    var ND_VS = [
+      'varying vec3 vNv;',
+      'varying float vZ;',
+      'void main(){',
+      '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+      '  vNv = normalize(normalMatrix * normal);',
+      '  vZ = -mv.z;',
+      '  gl_Position = projectionMatrix * mv;',
+      '}'
+    ].join('\n');
+
+    var ND_FS = [
+      'varying vec3 vNv;',
+      'varying float vZ;',
+      'void main(){',
+      '  float d = clamp(vZ / 64.0, 0.0, 1.0);',
+      '  float q = d * 255.0;',
+      '  float hi = floor(q) / 255.0;',
+      '  float lo = q - floor(q);',
+      '  gl_FragColor = vec4(hi, lo, vNv.xy * 0.5 + 0.5);',
+      '}'
+    ].join('\n');
+
+    var AO_FS = [
+      'uniform sampler2D tND;',
+      'uniform vec2 uTexel;',
+      'uniform float uTanHalf, uAspect, uRadius, uBias, uStr;',
+      'varying vec2 vUv;',
+      'void main(){',
+      '  vec4 s = texture2D(tND, vUv);',
+      '  float d = s.r + s.g / 255.0;',
+      '  if (d <= 0.0005 || d >= 0.9995) { gl_FragColor = vec4(1.0); return; }',
+      '  float z = d * 64.0;',
+      '  vec3 n = vec3(s.b * 2.0 - 1.0, s.a * 2.0 - 1.0, 0.0);',
+      '  n.z = sqrt(max(0.0, 1.0 - dot(n.xy, n.xy)));',
+      '  vec3 pos = vec3((vUv.x * 2.0 - 1.0) * uTanHalf * uAspect * z,',
+      '                  (vUv.y * 2.0 - 1.0) * uTanHalf * z, -z);',
+      '  float ang = fract(sin(dot(vUv, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831853;',
+      '  vec3 rnd = vec3(cos(ang), sin(ang), 0.0);',
+      '  vec3 t = normalize(rnd - n * dot(rnd, n) + vec3(0.0001));',
+      '  vec3 b = cross(n, t);',
+      '  float occ = 0.0;',
+      '  for (int i = 0; i < 12; i++) {',
+      '    float fi = float(i);',
+      '    float a = fi * 2.3999632 + ang;',
+      '    float rr = uRadius * sqrt((fi + 0.6) / 12.0);',
+      '    vec3 dir = normalize(t * cos(a) + b * sin(a) + n * 0.62);',
+      '    vec3 sp = pos + dir * rr;',
+      '    float sz = -sp.z;',
+      '    if (sz < 0.05) continue;',
+      '    vec2 suv = vec2(sp.x / (sz * uTanHalf * uAspect), sp.y / (sz * uTanHalf)) * 0.5 + 0.5;',
+      '    if (suv.x < 0.0 || suv.x > 1.0 || suv.y < 0.0 || suv.y > 1.0) continue;',
+      '    vec4 t2 = texture2D(tND, suv);',
+      '    float sd = t2.r + t2.g / 255.0;',
+      '    float ssz = sd * 64.0;',
+      '    if (sd >= 0.9995) continue;',
+      '    float diff = z - ssz;',
+      '    if (diff > uBias && diff < uRadius * 3.0) {',
+      '      occ += clamp(1.0 - diff / (uRadius * 3.0), 0.0, 1.0);',
+      '    }',
+      '  }',
+      '  float ao = 1.0 - uStr * (occ / 12.0);',
+      '  gl_FragColor = vec4(clamp(ao, 0.0, 1.0));',
+      '}'
+    ].join('\n');
+
     function postUniforms(isGrade) {
       return {
         tDiffuse: { value: null }, uTexel: { value: new THREE.Vector2(1, 1) },
         uDir: { value: new THREE.Vector2(1, 0) },
         uFocus: { value: POST.focus }, uBand: { value: POST.band },
-        uFalloff: { value: POST.falloff }, uAmount: { value: POST.amount },
+        uFalloff: { value: POST.falloff }, uFalloffB: { value: POST.falloffB }, uAmount: { value: POST.amount },
         uGrade: { value: isGrade ? 1 : 0 }, uSat: { value: POST.sat },
         uContrast: { value: POST.contrast }, uWarm: { value: POST.warm },
-        uVig: { value: POST.vig }, uGrain: { value: POST.grain }, uTime: { value: 0 }
+        uVig: { value: POST.vig }, uGrain: { value: POST.grain }, uTime: { value: 0 },
+        tAO: { value: null }, uAOStr: { value: 0 },
+        uAOTexel: { value: new THREE.Vector2(1 / 550, 1 / 450) }
       };
     }
 
@@ -1231,6 +1481,13 @@
         rtHalf = new THREE.WebGLRenderTarget(Math.max(4, w >> 1), Math.max(4, hh >> 1), o);
         rtScene.texture.encoding = THREE.LinearEncoding;
         rtHalf.texture.encoding = THREE.LinearEncoding;
+        if (rtAO) { rtAO.dispose(); rtAOc.dispose(); }
+        var aoo = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+                    format: THREE.RGBAFormat, stencilBuffer: false, depthBuffer: true };
+        rtAO = new THREE.WebGLRenderTarget(Math.max(4, w >> 1), Math.max(4, hh >> 1), aoo);
+        rtAOc = new THREE.WebGLRenderTarget(Math.max(4, w >> 1), Math.max(4, hh >> 1), aoo);
+        rtAO.texture.encoding = THREE.LinearEncoding;
+        rtAOc.texture.encoding = THREE.LinearEncoding;
         if (!postScene) {
           postScene = new THREE.Scene();
           postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -1238,11 +1495,23 @@
             fragmentShader: POST_FS, depthTest: false, depthWrite: false });
           matV = new THREE.ShaderMaterial({ uniforms: postUniforms(true), vertexShader: POST_VS,
             fragmentShader: POST_FS, depthTest: false, depthWrite: false });
+          matND = new THREE.ShaderMaterial({ vertexShader: ND_VS, fragmentShader: ND_FS,
+            uniforms: {}, side: THREE.DoubleSide });
+          matAO = new THREE.ShaderMaterial({ vertexShader: POST_VS, fragmentShader: AO_FS,
+            depthTest: false, depthWrite: false,
+            uniforms: { tND: { value: null }, uTexel: { value: new THREE.Vector2(1 / 550, 1 / 450) },
+              uTanHalf: { value: 0.5 }, uAspect: { value: 1.0 }, uRadius: { value: POST.aoRadius },
+              uBias: { value: POST.aoBias }, uStr: { value: POST.aoStr } } });
+          aoQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), matAO);
+          aoQuad.frustumCulled = false;
+          aoScene = new THREE.Scene();
+          aoScene.add(aoQuad);
           postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), matH);
           postQuad.frustumCulled = false;
           postScene.add(postQuad);
         }
         POST.on = true;
+        try { root.__aoDbg = { mat: matAO, nd: matND, rt: rtAOc, rtND: rtAO, scene: aoScene, quad: aoQuad, r: renderer, cam: postCam }; } catch (e) {}
         return true;
       } catch (e) {
         POST.on = false;
@@ -1256,6 +1525,7 @@
         m.uniforms.uFocus.value = POST.focus;
         m.uniforms.uBand.value = POST.band;
         m.uniforms.uFalloff.value = POST.falloff;
+        m.uniforms.uFalloffB.value = POST.falloffB;
         m.uniforms.uAmount.value = sc;
         m.uniforms.uSat.value = POST.sat;
         m.uniforms.uContrast.value = POST.contrast;
@@ -1266,10 +1536,36 @@
       });
     }
 
+    var _clearCol = new THREE.Color(0x000000);
+
+    function renderAO() {
+      root.__aoCalls = (root.__aoCalls || 0) + 1;
+      renderer.getClearColor(_clearCol);
+      var _clearA = renderer.getClearAlpha();
+      scene.overrideMaterial = matND;
+      renderer.setRenderTarget(rtAO);
+      renderer.setClearColor(0xffffff, 1);
+      renderer.clear(true, true, false);
+      renderer.render(scene, camera);
+      scene.overrideMaterial = null;
+      renderer.setClearColor(_clearCol, _clearA);
+      matAO.uniforms.tND.value = rtAO.texture;
+      matAO.uniforms.uTexel.value.set(1 / rtAO.width, 1 / rtAO.height);
+      matAO.uniforms.uTanHalf.value = Math.tan(camera.fov * Math.PI / 360);
+      matAO.uniforms.uAspect.value = camera.aspect;
+      matAO.uniforms.uRadius.value = POST.aoRadius;
+      matAO.uniforms.uBias.value = POST.aoBias;
+      matAO.uniforms.uStr.value = POST.aoStr;
+      renderer.setRenderTarget(rtAOc);
+      renderer.render(aoScene, postCam);
+      renderer.setRenderTarget(null);
+    }
+
     function renderPost() {
       postSync();
       renderer.setRenderTarget(rtScene);
       renderer.render(scene, camera);
+      if (POST.ao) renderAO();
       renderer.setRenderTarget(rtHalf);
       postQuad.material = matH;
       matH.uniforms.tDiffuse.value = rtScene.texture;
@@ -1280,6 +1576,9 @@
       postQuad.material = matV;
       matV.uniforms.tDiffuse.value = rtHalf.texture;
       matV.uniforms.uTexel.value.set(1 / rtHalf.width, 1 / rtHalf.height);
+      matV.uniforms.tAO.value = POST.ao ? rtAOc.texture : null;
+      matV.uniforms.uAOStr.value = POST.ao ? (POST.aoDebug ? 2.0 : 1.0) : 0.0;
+      matV.uniforms.uAOTexel.value.set(1 / rtAOc.width, 1 / rtAOc.height);
       matV.uniforms.uDir.value.set(0, 1);
       renderer.render(postScene, postCam);
     }
@@ -1411,7 +1710,7 @@
         viewName = (name === 'close' || name === 'medium') ? name : 'wide';
         // One band height for every shot: raising it on the close shot (tried at 0.575)
         // pushed the bottles out of focus, and the bottles are the hero of that shot.
-        POST.focus = 0.455;
+        POST.focus = viewName === 'close' ? 0.425 : 0.455;
         applyView(); return viewName;
       },
       setPost: function (o) {
