@@ -276,6 +276,29 @@
     </div>
   </section>
 
+  <!-- ================= التحقق ================= -->
+  <section class="tab-panel" id="panel-verify" hidden>
+    <div class="prog-strip">
+      <label class="prog-label" for="proj-select">المشروع</label>
+      <select id="proj-select" class="prog-select"></select>
+      <button class="btn btn-amber btn-sm" id="btn-verify" type="button">اختبر برنامجي</button>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title" id="proj-name">—</span>
+        <span class="card-note" id="verify-summary"></span>
+      </div>
+      <p class="prog-desc" id="proj-brief"></p>
+      <ol class="proj-steps" id="proj-steps"></ol>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">نتيجة الفحص</span></div>
+      <div class="verify-results" id="verify-results">
+        <p class="hint">دوس «اختبر برنامجي» — المحقق بيشغّل برنامجك على سيناريو حقيقي ويحكم على اللي المخرجات عملته، مش على شكل الكود.</p>
+      </div>
+    </div>
+  </section>
+
   <!-- ================= عن المحاكي ================= -->
   <section class="tab-panel" id="panel-about" hidden>
     <div class="card">
@@ -339,6 +362,10 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L20 8l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>
     المحرر
   </button>
+  <button class="tab" data-tab="verify" role="tab">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>
+    التحقق
+  </button>
   <button class="tab" data-tab="about" role="tab">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
     عن
@@ -367,6 +394,8 @@
 <script src="plant.js"></script>
 <script src="sim.js"></script>
 <script src="programs.js"></script>
+<script src="verify.js"></script>
+<script src="projects.js"></script>
 <script src="hmi.js"></script>
 <script src="rt.js"></script>
 <script src="app.js"></script>

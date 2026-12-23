@@ -642,13 +642,14 @@
   function setTab(tab) {
     state.tab = tab;
     $$('.tab').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === tab); });
-    ['plant', 'plant3d', 'ladder', 'hmi', 'editor', 'about'].forEach(function (t) {
+    ['plant', 'plant3d', 'ladder', 'hmi', 'verify', 'editor', 'about'].forEach(function (t) {
       var p = $('#panel-' + t);
       if (p) p.hidden = t !== tab;
     });
     if (tab === 'editor') renderEditor();
     if (tab === 'hmi') renderHMI();
     if (tab === 'plant3d') renderPlant3D();
+    if (tab === 'verify') renderVerify();
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
@@ -1094,6 +1095,94 @@
     if (p) { p.textContent = 'القطع ' + (ps.parts ? ps.parts.length : 0); p.classList.toggle('on', !!(ps.parts && ps.parts.length)); }
   }
 
+  /* ============================== التحقق ============================ */
+
+  function currentProject() {
+    var sel = $('#proj-select');
+    var list = window.PlcProjects || [];
+    var id = sel ? sel.value : (list[0] && list[0].id);
+    return list.filter(function (p) { return p.id === id; })[0] || list[0];
+  }
+
+  function renderVerify() {
+    var sel = $('#proj-select');
+    var list = window.PlcProjects || [];
+    if (sel && !sel.options.length) {
+      list.forEach(function (p) {
+        var o = document.createElement('option');
+        o.value = p.id;
+        o.textContent = p.name;
+        sel.appendChild(o);
+      });
+      sel.addEventListener('change', function () { showProject(); clearResults(); });
+      var btn = $('#btn-verify');
+      if (btn) btn.addEventListener('click', runVerify);
+    }
+    showProject();
+  }
+
+  function showProject() {
+    var p = currentProject();
+    if (!p) return;
+    $('#proj-name').textContent = p.name;
+    $('#proj-brief').textContent = p.brief || '';
+    var steps = $('#proj-steps');
+    steps.innerHTML = '';
+    (p.steps || []).forEach(function (t) {
+      steps.appendChild(h('li', { text: t }));
+    });
+  }
+
+  function clearResults() {
+    $('#verify-summary').textContent = '';
+    $('#verify-results').innerHTML =
+      '<p class="hint">دوس «اختبر برنامجي» — المحقق بيشغّل برنامجك على سيناريو حقيقي ويحكم على اللي المخرجات عملته، مش على شكل الكود.</p>';
+  }
+
+  function runVerify() {
+    var p = currentProject();
+    if (!p || typeof PlcVerify === 'undefined') return;
+    var btn = $('#btn-verify');
+    if (btn) btn.disabled = true;
+    var res;
+    try {
+      res = PlcVerify.run(clean(state.program), p);
+    } catch (e) {
+      toast('المحقق وقع: ' + e.message, true);
+      if (btn) btn.disabled = false;
+      return;
+    }
+    if (btn) btn.disabled = false;
+
+    var sum = $('#verify-summary');
+    sum.textContent = res.passed + ' من ' + res.total + (res.ok ? ' — كله تمام' : ' — فيه ' + res.failed + ' فشل');
+    sum.className = 'card-note ' + (res.ok ? 'vsum-ok' : 'vsum-bad');
+
+    var host = $('#verify-results');
+    host.innerHTML = '';
+    var lastScen = null;
+    res.checks.forEach(function (c) {
+      if (c.scenario && c.scenario !== lastScen) {
+        lastScen = c.scenario;
+        host.appendChild(h('div', { class: 'prog-note', style: 'margin:8px 0 2px;font-size:11.5px;color:#7d8b9c', text: c.scenario }));
+      }
+      var meta = '';
+      if (!c.ok && c.expected !== undefined) {
+        meta = 'المتوقع: ' + c.expected + ' — اللي حصل: ' + c.actual + (c.at ? ' عند ' + (c.at / 1000).toFixed(1) + 'ث' : '');
+      } else if (!c.ok && c.detail) {
+        meta = c.detail;
+      }
+      host.appendChild(h('div', { class: 'vcheck ' + (c.ok ? 'ok' : 'bad') }, [
+        h('span', { class: 'mark', text: c.ok ? '✓' : '✗' }),
+        h('span', { class: 'vtxt' }, [
+          h('span', { text: c.title }),
+          meta ? h('span', { class: 'vmeta', text: meta }) : null
+        ])
+      ]));
+    });
+    toast(res.ok ? 'نجح: ' + res.passed + '/' + res.total : 'فشل ' + res.failed + ' من ' + res.total, !res.ok);
+  }
+
   /* ============================== الشاشة ============================ */
 
   function renderHMI() {
@@ -1217,6 +1306,7 @@
   window.__sallam = {
     rt: rt, state: state, setTab: setTab, selectProgram: selectProgram,
     hmi: function () { return hmiView; },
+    verify: function () { return PlcVerify.run(clean(state.program), currentProject()); },
     load: function (id) { selectProgram(id); }
   };
 
