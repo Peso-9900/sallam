@@ -1275,8 +1275,12 @@ main { max-width: 760px; margin: 0 auto; padding: 12px; }
 .ls-vals span { font-size: 11.5px; color: var(--muted-2); }
 
 /* ---------- operator screen for the production line ---------- */
-.machine.line-mode { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.machine.line-mode { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
 .machine.line-mode > .card { margin-bottom: 0; }
 .machine.line-mode .controls-card, .machine.line-mode .ladder-card { grid-column: 1; }
+.machine.line-mode .ladder-card { height: fit-content; }
+.machine.line-mode .ladder-card .ladder-scroll { max-height: 430px; }
+.machine.line-mode .ladder-card .rung-comment { font-size: 12.5px; color: #b9c4d1; font-weight: 500; }
+.machine.line-mode .ladder-card .rung-no { font-size: 11px; color: #8d99a8; }
 .machine.line-mode .controls-card .btn-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .line-summary .line-stat b { font-variant-numeric: tabular-nums; }
