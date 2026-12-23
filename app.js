@@ -26,6 +26,7 @@
   // المحرك والماكينة عايشين في الـ Worker — الواجهة بتقرا صور الحالة بس
   var rt = PlcRT.create({ stepMs: SCAN_MS });
   var hmiView = null;
+  var valveClosed = false;
   var plant3d = null;
   var lastUI = 0;
 
@@ -615,6 +616,12 @@
     wirePress($('#btn-reset'), 'reset');
 
     $('#btn-overload').addEventListener('click', function () {
+      if (state.program && state.program.plant === 'process') {
+        valveClosed = !valveClosed;
+        rt.setValveClosed(valveClosed);
+        toast(valveClosed ? 'صمام الطرد مقفول بإيد المشغّل — المضخة هتسخن وتفصل' : 'صمام الطرد رجع مفتوح');
+        return;
+      }
       var on = rt.toggleOverload();
       toast(on ? 'الأوفرلود فصل — المنطق هو اللي بيوقف الموتور' : 'الأوفرلود رجع سليم');
     });
@@ -1080,6 +1087,14 @@
     });
     var machine = $('.machine');
     if (machine) machine.classList.toggle('process-mode', isProcess);
+    var ovBtn = $('#btn-overload');
+    if (ovBtn) {
+      ovBtn.style.display = '';
+      var lbl = ovBtn.firstChild;
+      if (lbl && lbl.nodeType === 3) lbl.textContent = isProcess ? 'اقفل صمام الطرد ' : 'أوفرلود ';
+      var mini = $('#overload-state');
+      if (mini) mini.textContent = isProcess ? (valveClosed ? 'مقفول' : 'مفتوح') : (ps.ins.overload ? 'فاصل' : 'سليم');
+    }
     if (!isProcess) return;
 
     var pct = Math.max(0, Math.min(100, pr.levelPct || 0));
@@ -1130,16 +1145,18 @@
   function renderPlant3D() {
     var host = $('#plant3d-host');
     if (!host) return;
-    if (state.program && state.program.plant === 'process') {
-      host.innerHTML = '<p class="hint" style="padding:22px;line-height:1.9">' +
-        'المشهد ثلاثي الأبعاد لمحطة الضخ لسه مش مبني — دي الخطوة الجاية. ' +
-        'العملية نفسها شغالة بالفعل: شوف قراءات المنسوب والضغط والحرارة في تبويب «المشغّل»، ' +
-        'والحمايات بتفصل المضخة فعلاً.</p>';
-      plant3d = null;
-      return;
+
+    // المشهد بتاع المحطة بس — لو البرنامج الحالي مش برنامج محطة، بنحمّل برنامج المحطة
+    if (!state.program || state.program.plant !== 'process') {
+      var station = state.programs.filter(function (p) { return p.id === 'process-pump'; })[0];
+      if (station) {
+        selectProgram('process-pump', { quiet: true });
+        toast('فتحت مشروع محطة الضخ — المشهد بيشتغل عليه');
+      }
     }
+
     if (!plant3d) {
-      plant3d = (typeof Plc3D !== 'undefined') ? Plc3D.create(host, rt) : null;
+      plant3d = (typeof PlcStation3D !== 'undefined') ? PlcStation3D.create(host, rt) : null;
       if (!plant3d) {
         host.innerHTML = '<p class="hint" style="padding:18px">المتصفح مش بيدعم WebGL، فالمشهد ثلاثي الأبعاد مش هيشتغل. تبويب «المشغّل» شغال عادي.</p>';
         return;
@@ -1148,22 +1165,48 @@
       var resetBtn = $('#plant3d-reset-view');
       if (resetBtn) resetBtn.addEventListener('click', function () {
         if (plant3d.camera) {
-          plant3d.camera.position.set(5.4, 3.5, 6.4);
-          if (plant3d.camera.lookAt) plant3d.camera.lookAt(0.1, 0.95, 0);
+          plant3d.camera.position.set(4.9, 3.3, 7.1);
+          if (plant3d.camera.lookAt) plant3d.camera.lookAt(-0.4, 1.7, 0);
         }
       });
     }
     plant3d.resize();
     plant3d.update(rt.snap);
+    window.__sallam.station = plant3d;
+    wire3DControls();
+  }
+
+  function wire3DControls() {
+    var st = $('#p3d-start'), sp = $('#p3d-stop'), rs = $('#p3d-reset'), vv = $('#p3d-valve');
+    if (!st || st._w) return;
+    st._w = 1;
+    var press = function (el, name) {
+      el.addEventListener('pointerdown', function (e) { e.preventDefault(); rt.press(name); el.classList.add('pressed'); });
+      ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(function (ev) {
+        el.addEventListener(ev, function () { rt.release(name); el.classList.remove('pressed'); });
+      });
+      el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    };
+    press(st, 'start');
+    press(sp, 'stop');
+    rs.addEventListener('click', function () { rt.press('reset'); setTimeout(function () { rt.release('reset'); }, 120); toast('ريست'); });
+    vv.addEventListener('click', function () {
+      valveClosed = !valveClosed;
+      rt.setValveClosed(valveClosed);
+      vv.textContent = valveClosed ? 'افتح صمام الطرد' : 'اقفل صمام الطرد';
+      vv.classList.toggle('btn-amber', valveClosed);
+      toast(valveClosed ? 'الصمام مقفول — المضخة هتسخن وتفصل' : 'الصمام اتفتح');
+    });
   }
 
   function updatePlant3DOverlay(snap) {
-    var ps = snap.plant;
+    var pr = snap.process;
+    if (!pr) return;
     var m = $('#p3d-motor'), c = $('#p3d-conv'), l = $('#p3d-lamp'), p = $('#p3d-parts');
-    if (m) { m.textContent = 'الموتور ' + Math.round(ps.rpm) + ' لفة/د'; m.classList.toggle('on', !!ps.motor); }
-    if (c) { c.textContent = ps.conveyor ? 'السير شغال' : 'السير واقف'; c.classList.toggle('on', !!ps.conveyor); }
-    if (l) { l.textContent = ps.lamp ? 'اللمبة نوّارة' : 'اللمبة مطفتة'; l.classList.toggle('on', !!ps.lamp); }
-    if (p) { p.textContent = 'القطع ' + (ps.parts ? ps.parts.length : 0); p.classList.toggle('on', !!(ps.parts && ps.parts.length)); }
+    if (m) { m.textContent = pr.pumpOn ? 'المضخة شغالة' : 'المضخة واقفة'; m.classList.toggle('on', !!pr.pumpOn); }
+    if (c) { c.textContent = pr.outletOpen ? 'صمام الطرد مفتوح' : 'صمام الطرد مقفول'; c.classList.toggle('on', !!pr.outletOpen); }
+    if (l) { l.textContent = 'المنسوب ' + Math.round(pr.levelPct) + '%'; l.classList.toggle('on', pr.levelPct > 15); }
+    if (p) { p.textContent = pr.pressure.toFixed(1) + ' بار'; p.classList.toggle('on', pr.pressure > 1); }
   }
 
   /* ============================== التحقق ============================ */

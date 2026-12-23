@@ -1052,8 +1052,8 @@ main { max-width: 760px; margin: 0 auto; padding: 12px; }
 .plant3d-host {
   position: relative;
   width: 100%;
-  height: min(64vh, 560px);
-  min-height: 320px;
+  height: min(78vh, 760px);
+  min-height: 420px;
   border-radius: 12px;
   overflow: hidden;
   background: #0b0e12;
@@ -1094,7 +1094,7 @@ main { max-width: 760px; margin: 0 auto; padding: 12px; }
 }
 @media (max-width: 560px) {
   .p3d-hint { display: none; }
-  .plant3d-host { height: 46vh; min-height: 260px; }
+  .plant3d-host { height: 58vh; min-height: 320px; }
 }
 
 /* ================= التحقق ================= */
@@ -1191,3 +1191,11 @@ main { max-width: 760px; margin: 0 auto; padding: 12px; }
 /* محطة الضخ: كروت المعدة القديمة مخفية، فالتخطيط بيبقى عمود واحد */
 .machine.process-mode { display: block; }
 .machine.process-mode > .card { margin-bottom: 12px; }
+
+.p3d-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.p3d-controls .btn { flex: 1 1 140px; }

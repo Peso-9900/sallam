@@ -40,7 +40,7 @@ function run(r, ms, step = 20) {
 section('١) الحالة الابتدائية');
 {
   const r = rig({});
-  ok('منسوب ابتدائي ٠.٩ م', Math.abs(r.plant.state.level - 0.9) < 1e-6, r.plant.state.level);
+  ok('منسوب ابتدائي ٢.٢ م', Math.abs(r.plant.state.level - 2.2) < 1e-6, r.plant.state.level);
   ok('الضغط صفر', r.plant.state.pressure === 0);
   ok('حرارة الموتور ٢٨', r.plant.state.temp === 28);
   ok('مفيش حمايات فاصلة', !r.plant.state.tripDry && !r.plant.state.tripOverload);
@@ -53,7 +53,7 @@ section('٢) المضخة بترفع الضغط والمنسوب بينزل');
   run(r, 4000);
   ok('المضخة سحبت', r.plant.state.qOut > 10, r.plant.state.qOut);
   ok('الضغط طلع فوق ٤ بار', r.plant.state.pressure > 4, r.plant.state.pressure);
-  ok('المنسوب نزل', r.plant.state.level < 0.89, r.plant.state.level);
+  ok('المنسوب نزل', r.plant.state.level < 2.19, r.plant.state.level);
   ok('حرارة الموتور طلعت', r.plant.state.temp > 28.5, r.plant.state.temp);
 }
 
@@ -160,7 +160,7 @@ section('٩) التكامل: البرنامج بيشغّل المحطة والح
 
   // نكمل لحد ما العوامة الواطية تقطع المضخة
   let guard = 0;
-  while (sim.plant.state.level >= CONST.LEVEL_LOW && guard < 6000) { sim.stepOnce(); guard++; }
+  while (sim.plant.state.level >= CONST.LEVEL_LOW && guard < 16000) { sim.stepOnce(); guard++; }
   ok('المنسوب نزل تحت العوامة الواطية', sim.plant.state.level < CONST.LEVEL_LOW, sim.plant.state.level);
 
   sim.stepOnce();

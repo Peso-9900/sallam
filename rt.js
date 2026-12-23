@@ -118,6 +118,7 @@
     rt.writeBit = function (addr, v) { send({ t: 'bit', addr: addr, v: !!v }); };
     rt.writeWord = function (addr, v) { send({ t: 'word', addr: addr, v: v }); };
     rt.step = function () { send({ t: 'step' }); };
+    rt.setValveClosed = function (closed) { send({ t: 'valve', closed: !!closed }); };
     rt.ping = function () { send({ t: 'ping' }); };
 
     /* --------------------------- القراءة ------------------------------ */

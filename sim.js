@@ -137,6 +137,9 @@
         case 'bit': sim.writeBit(m.addr, !!m.v); return true;
         case 'word': sim.writeWord(m.addr, m.v); return true;
         case 'step': sim.stepOnce(); return true;
+        case 'valve':
+          if (sim.plant.override) sim.plant.override.outletClosed = !!m.closed;
+          return true;
         default: return false;
       }
     };

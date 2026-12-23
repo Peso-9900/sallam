@@ -46,7 +46,7 @@
       kind: 'process',
       ins: { start: 0, stop: 0, reset: 0 },
       state: {
-        level: 0.9,          // م — بنبدأ بنص الخزان تقريبًا
+        level: 2.2,          // م — بنبدأ والخزان نصه
         volume: 0,
         qIn: 0,
         qOut: 0,
@@ -65,7 +65,8 @@
         litresPumped: 0,
         alarms: { highLevel: false, lowLevel: false, highPressure: false }
       },
-      timeMs: 0
+      timeMs: 0,
+      override: { outletClosed: false }
     };
 
     var holds = Object.create(null);
@@ -133,7 +134,7 @@
       // صمام عوامة ميكانيكي: بيقفل التغذية عند الامتلاء
       var inletAllowed = s.level < TANK_H - 0.05;
       s.inletOpen = !!inletCmd && inletAllowed;
-      s.outletOpen = !!outletCmd;
+      s.outletOpen = !!outletCmd && !plant.override.outletClosed;
 
       // المضخة بتشتغل لو الأمر واصل ومفيش فصل
       var tripped = s.tripDry || s.tripOverload;
@@ -190,13 +191,14 @@
       var s = plant.state;
       plant.ins.start = plant.ins.stop = plant.ins.reset = 0;
       for (var k in holds) delete holds[k];
-      s.level = 0.9;
+      s.level = 2.2;
       s.volume = s.level * TANK_AREA * 1000;
       s.qIn = s.qOut = 0;
       s.pressure = 0;
       s.temp = 28;
       s.pumpOn = s.inletOpen = s.outletOpen = s.beacon = false;
       s.tripDry = s.tripOverload = s.reliefOpen = false;
+      plant.override.outletClosed = false;
       s.dryTimer = s.deadTimer = 0;
       s.trips = 0;
       s.litresPumped = 0;
