@@ -374,6 +374,34 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok('شريط الحالة بيقرا من المحرك', /الموتور/.test(overlay), overlay);
   await page.screenshot({ path: path.join(SHOTS, '17-plant3d.png') });
 
+  console.log('\n١٤) المحقق (التحقق من برنامج الطالب)');
+  await page.evaluate(() => { window.__sallam.load('motor-start-stop'); window.__sallam.setTab('verify'); });
+  await sleep(700);
+  await page.click('#btn-verify');
+  await sleep(1200);
+  const vsum = await page.evaluate(() => document.querySelector('#verify-summary').textContent);
+  ok('البرنامج الصح عدّى كل الفحوصات', /كله تمام/.test(vsum), vsum);
+  const vchecks = await page.evaluate(() => document.querySelectorAll('.vcheck').length);
+  ok('الفحوصات ظاهرة كلها', vchecks >= 8, vchecks);
+
+  await page.evaluate(() => {
+    const prog = window.__sallam.state.program;
+    prog.rungs[0].nodes = prog.rungs[0].nodes.filter(n => n.kind !== 'group');
+    window.__sallam.load(prog.id);
+  });
+  await sleep(500);
+  await page.evaluate(() => window.__sallam.setTab('verify'));
+  await sleep(400);
+  await page.click('#btn-verify');
+  await sleep(1200);
+  const vbad = await page.evaluate(() => ({
+    sum: document.querySelector('#verify-summary').textContent,
+    bad: document.querySelectorAll('.vcheck.bad').length
+  }));
+  ok('من غير قفل ذاتي المحقق رفض', vbad.bad > 0 && /فشل/.test(vbad.sum), vbad);
+  await page.evaluate(() => document.querySelector('#btn-restore').click());
+  await sleep(500);
+
   console.log('\n٩) أخطاء الكونسول');
   eq('مفيش أخطاء طول الاختبار', errors.length, 0);
   if (errors.length) console.log(errors.slice(0, 10).join('\n'));
