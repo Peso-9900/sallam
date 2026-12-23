@@ -1247,6 +1247,11 @@
       state: st,
       resetView: function () { applyView(); },
       setView: function (name) { viewName = (name === 'close') ? 'close' : 'wide'; applyView(); return viewName; },
+      setQuality: function (r) {
+        renderer.setPixelRatio(Math.max(0.35, Math.min(1, Number(r) || 1)));
+        renderer.setSize(w, hh, false);
+        return renderer.getPixelRatio();
+      },
       setCam: function (px, py, pz, tx, ty, tz, fov) {
         var v = VIEWS[viewName];
         v.pos.set(px, py, pz); v.target.set(tx, ty, tz); if (fov) v.fov = fov;
