@@ -11,11 +11,11 @@
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory(require('./engine.js'), require('./plant.js'), require('./process.js'));
+    module.exports = factory(require('./engine.js'), require('./plant.js'), require('./process.js'), require('./line.js'));
   } else {
-    root.PlcSim = factory(root.Plc, root.PlcPlant, root.PlcProcess);
+    root.PlcSim = factory(root.Plc, root.PlcPlant, root.PlcProcess, root.PlcLine);
   }
-})(typeof self !== 'undefined' ? self : globalThis, function (Plc, PlcPlant, PlcProcess) {
+})(typeof self !== 'undefined' ? self : globalThis, function (Plc, PlcPlant, PlcProcess, PlcLine) {
   'use strict';
 
   var SPEEDS = [0.25, 0.5, 1, 2, 5];
@@ -36,6 +36,7 @@
     var stepMs = opts.stepMs || 20;
 
     function makePlant(kind) {
+      if (kind === 'line' && PlcLine) return PlcLine.createLinePlant();
       if (kind === 'process' && PlcProcess) return PlcProcess.createProcessPlant();
       return PlcPlant.createPlant();
     }
@@ -246,6 +247,7 @@
         live: live,
         rungLive: rungLive,
         plantKind: sim.plantKind,
+        line: (sim.plantKind === 'line' && sim.plant.lineSnapshot) ? sim.plant.lineSnapshot() : null,
         process: sim.plantKind === 'process' ? {
           level: s.level, levelPct: s.levelPct, volume: s.volume,
           qIn: s.qIn, qOut: s.qOut, pressure: s.pressure, temp: s.temp,

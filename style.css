@@ -1200,3 +1200,18 @@ main { max-width: 760px; margin: 0 auto; padding: 12px; }
 }
 .p3d-controls .btn { flex: 1 1 140px; }
 .p3d-controls { position: relative; z-index: 3; }
+
+.p3d-note {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  background: rgba(8, 11, 14, .92);
+  color: var(--muted);
+  font-size: 14px;
+  z-index: 4;
+}
+.p3d-note[hidden] { display: none; }

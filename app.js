@@ -1093,7 +1093,10 @@
       var lbl = ovBtn.firstChild;
       if (lbl && lbl.nodeType === 3) lbl.textContent = isProcess ? 'اقفل صمام الطرد ' : 'أوفرلود ';
       var mini = $('#overload-state');
-      if (mini) mini.textContent = isProcess ? (valveClosed ? 'مقفول' : 'مفتوح') : (ps.ins.overload ? 'فاصل' : 'سليم');
+      if (mini) {
+        var pl = rt.snap.plant || { ins: {} };
+        mini.textContent = isProcess ? (valveClosed ? 'مقفول' : 'مفتوح') : ((pl.ins && pl.ins.overload) ? 'فاصل' : 'سليم');
+      }
     }
     if (!isProcess) return;
 
@@ -1160,8 +1163,22 @@
     if (!host) return;
     fitStage();
 
-    // المشهد بتاع المحطة بس — لو البرنامج الحالي مش برنامج محطة، بنحمّل برنامج المحطة
-    if (!state.program || state.program.plant !== 'process') {
+    var lineProg = !!(state.program && state.program.plant === 'line');
+
+    // خط الإنتاج لسه من غير مشهد ثلاثي الأبعاد — بنقولها بصراحة بدل مشهد ميت
+    var note = $('#p3d-note');
+    if (!note) {
+      note = document.createElement('div');
+      note.id = 'p3d-note';
+      note.className = 'p3d-note';
+      note.innerHTML = 'مشهد خط الإنتاج بيتجهز. المحاكاة الكاملة للخط شغالة في تبويب «المشغّل».';
+      host.appendChild(note);
+    }
+    var isLine = lineProg;
+    note.hidden = !isLine;
+
+    // المشهد بتاع المحطة بس — لو البرنامج الحالي مش برنامج محطة (ولا خط)، بنحمّل برنامج المحطة
+    if (!lineProg && (!state.program || state.program.plant !== 'process')) {
       var station = state.programs.filter(function (p) { return p.id === 'process-pump'; })[0];
       if (station) {
         selectProgram('process-pump', { quiet: true });
@@ -1183,7 +1200,7 @@
     }
     fitStage();
     plant3d.resize();
-    plant3d.update(rt.snap);
+    if (!isLine) plant3d.update(rt.snap);
     window.__sallam.station = plant3d;
     wire3DControls();
   }
