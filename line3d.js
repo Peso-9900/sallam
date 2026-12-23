@@ -1918,7 +1918,7 @@
           var x = w / 2 + (r1() - 0.5) * w * 0.55, y = h / 2 + (r1() - 0.5) * h * 0.55;
           var r = 8 + r1() * 46;
           var gr = g.createRadialGradient(x, y, 0, x, y, r);
-          gr.addColorStop(0, 'rgba(22,18,14,' + (0.12 + r1() * 0.22).toFixed(3) + ')');
+          gr.addColorStop(0, 'rgba(18,15,12,' + (0.26 + r1() * 0.34).toFixed(3) + ')');
           gr.addColorStop(1, 'rgba(22,18,14,0)');
           g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.284); g.fill();
         }
@@ -1930,13 +1930,13 @@
           for (var i = 0; i < 60; i++) {
             var x = (i / 60) * w;
             var wob = Math.sin(i * 0.35) * 3;
-            g.fillStyle = 'rgba(18,16,14,' + (0.05 + r2() * 0.10).toFixed(3) + ')';
+            g.fillStyle = 'rgba(16,14,12,' + (0.11 + r2() * 0.17).toFixed(3) + ')';
             g.fillRect(x, cy + wob - 11, w / 60 + 1, 22);
           }
           // نقشة الكفر
           for (var k = 0; k < 90; k++) {
             var kx = r2() * w;
-            g.fillStyle = 'rgba(10,9,8,' + (0.06 + r2() * 0.14).toFixed(3) + ')';
+            g.fillStyle = 'rgba(9,8,7,' + (0.13 + r2() * 0.20).toFixed(3) + ')';
             g.fillRect(kx, cy - 9 + r2() * 18, 3 + r2() * 9, 2 + r2() * 3);
           }
         });
@@ -1946,8 +1946,8 @@
         g.clearRect(0, 0, w, h);
         var gr = g.createLinearGradient(0, 0, 0, h);
         gr.addColorStop(0, 'rgba(20,18,16,0)');
-        gr.addColorStop(0.55, 'rgba(20,18,16,0.18)');
-        gr.addColorStop(1, 'rgba(20,18,16,0.42)');
+        gr.addColorStop(0.55, 'rgba(18,16,14,0.30)');
+        gr.addColorStop(1, 'rgba(16,14,12,0.62)');
         g.fillStyle = gr; g.fillRect(0, 0, w, h);
         for (var i = 0; i < 90; i++) {
           var x = r3() * w, y = h - r3() * h * 0.55, r = 3 + r3() * 16;
