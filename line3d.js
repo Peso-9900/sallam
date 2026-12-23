@@ -93,13 +93,33 @@
     renderer.shadowMap.type = THREE.PCFShadowMap;
     if ('outputEncoding' in renderer) renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.78;
+    renderer.toneMappingExposure = 0.62;
     renderer.domElement.className = 'plant3d-canvas';
     host.appendChild(renderer.domElement);
 
     var scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x070a0d);
-    scene.fog = new THREE.Fog(0x070a0d, 15, 38);
+    scene.background = new THREE.Color(0x0a0f14);
+    // مفيش ضباب ولا هيمنة جوية — صورة نضيفة وحادة من الطرف للطرف
+    scene.fog = null;
+
+    // خريطة بيئة حقيقية (HDRI من Poly Haven، CC0) — المعدن لازم يلاقي حاجة يعكسها
+    var ENV = { ready: false, tex: null };
+    if (THREE.RGBELoader) {
+      try {
+        new THREE.RGBELoader().load('assets/env/empty_warehouse_01_1k.hdr', function (t) {
+          t.mapping = THREE.EquirectangularReflectionMapping;
+          var pm = new THREE.PMREMGenerator(renderer);
+          pm.compileEquirectangularShader();
+          ENV.tex = pm.fromEquirectangular(t).texture;
+          scene.environment = ENV.tex;
+          scene.traverse(function (o) {
+            if (o.isMesh && o.material && o.material.isMeshStandardMaterial) o.material.envMapIntensity = 0.7;
+          });
+          ENV.ready = true;
+          t.dispose(); pm.dispose();
+        }, undefined, function () { ENV.ready = false; });
+      } catch (e) { ENV.ready = false; }
+    }
 
     // كادرين: زاوية تأسيسية منخفضة على طول الخط، وزاوية قريبة على الخزانات والتعبئة
     var VIEWS = {
@@ -133,8 +153,8 @@
     }
 
     /* ------------------------------- إضاءة ------------------------------- */
-    scene.add(new THREE.HemisphereLight(0x33465a, 0x0a0e13, 0.48));
-    var key = new THREE.DirectionalLight(0xffd3a2, 1.88);
+    scene.add(new THREE.HemisphereLight(0x33465a, 0x0a0e13, 0.22));
+    var key = new THREE.DirectionalLight(0xffd9b0, 2.35);
     key.position.set(6.5, 9.5, 5.5);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
@@ -354,13 +374,31 @@
       scene.add(m);
     }
 
+    /* ---- خرائط PBR حقيقية (ambientCG، CC0): ستانلس مشغول + صاج مضلّع للحيطان ---- */
+    var TEX = {};
+    function loadTex(url, srgb) {
+      var t = new THREE.TextureLoader().load(url);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      if (srgb) t.encoding = THREE.sRGBEncoding;
+      return t;
+    }
+    TEX.metalN = loadTex('assets/tex/web/metal_NormalGL.jpg', false);
+    TEX.metalR = loadTex('assets/tex/web/metal_Roughness.jpg', false);
+    TEX.metalM = loadTex('assets/tex/web/metal_Metalness.jpg', false);
+    TEX.wallC = loadTex('assets/tex/web/corr_Color.jpg', true);
+    TEX.wallN = loadTex('assets/tex/web/corr_NormalGL.jpg', false);
+    TEX.wallR = loadTex('assets/tex/web/corr_Roughness.jpg', false);
+    [TEX.metalN, TEX.metalR, TEX.metalM].forEach(function (t) { t.repeat.set(2, 2); });
+    [TEX.wallC, TEX.wallN, TEX.wallR].forEach(function (t) { t.repeat.set(16, 5); });
+
     var floor = new THREE.Mesh(new THREE.PlaneGeometry(44, 24, 88, 48),
       new THREE.MeshStandardMaterial({ map: concreteTex(), roughness: 0.95, metalness: 0, color: 0x4a5057 }));
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
 
-    var wallMat = new THREE.MeshStandardMaterial({ color: 0x12161b, roughness: 0.92, metalness: 0.08 });
+    var wallMat = new THREE.MeshStandardMaterial({ color: 0x8f98a1, roughness: 0.78, metalness: 0.55,
+      map: TEX.wallC, normalMap: TEX.wallN, roughnessMap: TEX.wallR });
     var backWall = new THREE.Mesh(new THREE.BoxGeometry(46, 13, 0.4), wallMat);
     backWall.position.set(2, 6.5, -16);
     backWall.receiveShadow = true;
@@ -1805,6 +1843,27 @@
       })();
     })();
 
+    (function textureMetals() {
+      var seen = [];
+      scene.traverse(function (o) {
+        if (!o.isMesh || !o.material) return;
+        var list = Array.isArray(o.material) ? o.material : [o.material];
+        list.forEach(function (m) {
+          if (!m || !m.isMeshStandardMaterial) return;
+          if (seen.indexOf(m) >= 0) return;
+          seen.push(m);
+          if (m.metalness < 0.55 || m.map || m.transparent) return;
+          m.normalMap = TEX.metalN;
+          m.normalScale.set(0.45, 0.45);
+          m.roughnessMap = TEX.metalR;
+          m.roughness = 0.62;
+          m.metalness = 1.0;
+          m.envMapIntensity = 1.15;
+          m.needsUpdate = true;
+        });
+      });
+    })();
+
     /* دمج كل الهندسة الساكنة في المشهد + خبز الإضاءة المحيطة في ألوان الرؤوس */
     collectAOBoxes(scene);
     bakeStatic(scene, DYN);
@@ -1827,8 +1886,8 @@
 
     /* ---------------- عدسة: tilt-shift + تدريج لوني (photographic pass) ---------------- */
     var POST = {
-      on: true, focus: 0.455, band: 0.075, falloff: 0.19, falloffB: 0.40, amount: 7,
-      sat: 1.34, contrast: 1.20, warm: 0.03, vig: 0.36, grain: 0.008,
+      on: true, focus: 0.455, band: 0.075, falloff: 0.19, falloffB: 0.40, amount: 0, exposure: 1,
+      sat: 1.16, contrast: 1.10, warm: 0.0, vig: 0.0, grain: 0.0,
       ao: true, aoStr: 1.0, aoRadius: 0.55, aoBias: 0.035, aoDebug: false, aoDiv: 2
     };
     var rtScene = null, rtHalf = null, postScene = null, postCam = null,
@@ -1842,7 +1901,7 @@
       'uniform vec2 uTexel;',
       'uniform vec2 uDir;',
       'uniform float uFocus, uBand, uFalloff, uFalloffB, uAmount;',
-      'uniform float uGrade, uSat, uContrast, uWarm, uVig, uGrain, uTime;',
+      'uniform float uGrade, uSat, uContrast, uWarm, uVig, uGrain, uTime, uExposure;',
       'uniform sampler2D tAO;',
       'uniform float uAOStr;',
       'uniform vec2 uAOTexel;',
@@ -1862,6 +1921,7 @@
       '  }',
       '  vec4 c = sum / wsum;',
       '  if (uGrade > 0.5) {',
+      '    c.rgb *= uExposure;',
       '    vec3 lin = max(c.rgb, 0.0);',
       '    vec3 col = mix(lin * 12.92, 1.055 * pow(lin, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), lin));',
       '    float l = dot(col, vec3(0.2126, 0.7152, 0.0722));',
@@ -1969,6 +2029,7 @@
         uGrade: { value: isGrade ? 1 : 0 }, uSat: { value: POST.sat },
         uContrast: { value: POST.contrast }, uWarm: { value: POST.warm },
         uVig: { value: POST.vig }, uGrain: { value: POST.grain }, uTime: { value: 0 },
+        uExposure: { value: POST.exposure == null ? 1 : POST.exposure },
         tAO: { value: null }, uAOStr: { value: 0 },
         uAOTexel: { value: new THREE.Vector2(1 / 550, 1 / 450) }
       };
@@ -2038,6 +2099,7 @@
         m.uniforms.uWarm.value = POST.warm;
         m.uniforms.uVig.value = POST.vig;
         m.uniforms.uGrain.value = POST.grain;
+        m.uniforms.uExposure.value = POST.exposure == null ? 1 : POST.exposure;
         m.uniforms.uTime.value = (frames % 1000) * 0.37;
       });
     }
@@ -2097,10 +2159,10 @@
       level: 0,
       auto: true,
       levels: [
-        { name: 'full',  dpr: 2,    ao: true,  aoDiv: 2, shadow: 1024, grain: 0.008, postAmount: 7 },
-        { name: 'high',  dpr: 1.5,  ao: true,  aoDiv: 2, shadow: 1024, grain: 0.006, postAmount: 7 },
-        { name: 'mid',   dpr: 1.25, ao: false, aoDiv: 3, shadow: 768,  grain: 0,     postAmount: 6 },
-        { name: 'low',   dpr: 1,    ao: false, aoDiv: 3, shadow: 512,  grain: 0,     postAmount: 5 }
+        { name: 'full',  dpr: 2,    ao: true,  aoDiv: 2, shadow: 1024, grain: 0, postAmount: 0 },
+        { name: 'high',  dpr: 1.5,  ao: true,  aoDiv: 2, shadow: 1024, grain: 0, postAmount: 0 },
+        { name: 'mid',   dpr: 1.25, ao: false, aoDiv: 3, shadow: 768,  grain: 0,     postAmount: 0 },
+        { name: 'low',   dpr: 1,    ao: false, aoDiv: 3, shadow: 512,  grain: 0,     postAmount: 0 }
       ],
       applied: -1,
       samples: 0,
