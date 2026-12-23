@@ -1249,7 +1249,7 @@
       setView: function (name) { viewName = (name === 'close') ? 'close' : 'wide'; applyView(); return viewName; },
       setQuality: function (r) {
         renderer.setPixelRatio(Math.max(0.35, Math.min(1, Number(r) || 1)));
-        renderer.setSize(w, hh, false);
+        renderer.setSize(host.clientWidth || 900, host.clientHeight || 520, false);
         return renderer.getPixelRatio();
       },
       setCam: function (px, py, pz, tx, ty, tz, fov) {
