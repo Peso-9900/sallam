@@ -137,7 +137,7 @@
           ENV.tex = pm.fromEquirectangular(t).texture;
           scene.environment = ENV.tex;
           scene.traverse(function (o) {
-            if (o.isMesh && o.material && o.material.isMeshStandardMaterial) o.material.envMapIntensity = 0.7;
+            if (o.isMesh && o.material && o.material.isMeshStandardMaterial) o.material.envMapIntensity = 1.10;
           });
           ENV.ready = true;
           t.dispose(); pm.dispose();
@@ -177,8 +177,8 @@
     }
 
     /* ------------------------------- إضاءة ------------------------------- */
-    scene.add(new THREE.HemisphereLight(0x33465a, 0x0a0e13, 0.22));
-    var key = new THREE.DirectionalLight(0xffd9b0, 2.35);
+    scene.add(new THREE.HemisphereLight(0x2a3a4c, 0x080b0f, 0.10));
+    var key = new THREE.DirectionalLight(0xffd9b0, 1.30);
     key.position.set(6.5, 9.5, 5.5);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
@@ -191,10 +191,10 @@
     key.shadow.bias = -0.0008;
     key.shadow.normalBias = 0.035;
     scene.add(key);
-    var rim = new THREE.DirectionalLight(0xff8a3d, 0.62);
+    var rim = new THREE.DirectionalLight(0xff8a3d, 0.40);
     rim.position.set(-7, 4.5, -6);
     scene.add(rim);
-    var fillL = new THREE.DirectionalLight(0x5d86b6, 0.5);
+    var fillL = new THREE.DirectionalLight(0x5d86b6, 0.26);
     fillL.position.set(-6, 2.5, 6);
     scene.add(fillL);
     var work = new THREE.PointLight(0xffc07a, 1.25, 22, 2);
@@ -264,8 +264,8 @@
     })();
 
     [-6.2, -1.4, 3.4, 8.2, 13.0].forEach(function (x, i) {
-      highBay(x, 1.7, 5.9, 1.15, 22);
-      if (i % 2 === 0) highBay(x, -4.6, 5.9, 0.95, 20);
+      highBay(x, 1.7, 5.9, 1.85, 24);
+      if (i % 2 === 0) highBay(x, -4.6, 5.9, 1.55, 22);
     });
 
     /* ------------------------------- المكان ------------------------------ */
@@ -1918,7 +1918,7 @@
       var plan = [
         // عامل التعبئة — واقف/ماشي جانب خط التعبئة
         { h: 1.84, skin: 0x8f5f3d, shirt: 0x3f4a5c, trouser: 0x232a33, vest: 0xe8621c, hat: 0xe0cb3c,
-          pts: [[5.9, -1.4], [5.9, -5.6]], sp: 0.72, pose: 'clipboard', prop: 'clipboard' },
+          pts: [[5.0, 0.9], [5.3, -1.6]], sp: 0.55, pose: 'clipboard', prop: 'clipboard' },
         // عامل بيعدي قدام T-102
         { h: 1.72, skin: 0xa06a42, shirt: 0x4a5560, trouser: 0x2a3038, vest: 0xc8d43a, hat: 0xf0efe6,
           pts: [[0.4, -3.6], [4.2, -3.9]], sp: 1.22 },

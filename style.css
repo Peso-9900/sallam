@@ -1284,3 +1284,25 @@ main { max-width: 760px; margin: 0 auto; padding: 12px; }
 .machine.line-mode .ladder-card .rung-no { font-size: 11px; color: #8d99a8; }
 .machine.line-mode .controls-card .btn-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .line-summary .line-stat b { font-variant-numeric: tabular-nums; }
+
+
+/* ---------------- وضع التصوير: الكانفس بس، ملء الشاشة ---------------- */
+body.capture { background: #000 !important; overflow: hidden !important; }
+body.capture .topbar,
+body.capture .tabbar,
+body.capture .card-head,
+body.capture .card-note,
+body.capture .p3d-chip,
+body.capture .hint,
+body.capture .line-stat,
+body.capture .btn,
+body.capture .prog-strip { display: none !important; }
+body.capture .card,
+body.capture .tab-panel,
+body.capture main,
+body.capture .wrap,
+body.capture .container { border: 0 !important; box-shadow: none !important; background: transparent !important;
+  padding: 0 !important; margin: 0 !important; max-width: none !important; width: 100% !important; height: 100% !important; }
+body.capture .line-stage { position: fixed !important; inset: 0 !important; width: 100vw !important;
+  height: 100vh !important; border-radius: 0 !important; border: 0 !important; }
+body.capture .plant3d-canvas { border-radius: 0 !important; }
