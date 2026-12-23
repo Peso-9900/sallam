@@ -147,7 +147,7 @@
 
     // كادرين: زاوية تأسيسية منخفضة على طول الخط، وزاوية قريبة على الخزانات والتعبئة
     var VIEWS = {
-      wide: { pos: new THREE.Vector3(-2.9, 2.78, 9.2), target: new THREE.Vector3(0.05, 1.52, -1.0), fov: 52 },
+      wide: { pos: new THREE.Vector3(-4.35, 2.05, 6.35), target: new THREE.Vector3(1.35, 1.32, -1.55), fov: 47 },
       close: { pos: new THREE.Vector3(8.6, 2.25, 4.3), target: new THREE.Vector3(3.0, 1.1, -0.2), fov: 44 },
       // كادر متوسط على مستوى عين إنسان (١.٧٢ م) — العامل عند شباك غرفة التحكم
       medium: { pos: new THREE.Vector3(2.7, 1.66, -5.6), target: new THREE.Vector3(4.6, 1.22, -9.15), fov: 52 }
@@ -207,25 +207,62 @@
     var bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xffd9a0, emissiveIntensity: 2.6, roughness: 0.4 });
     function highBay(x, z, y, inten, dist) {
       var g = new THREE.Group();
-      var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 8), lampBodyMat);
-      stem.position.y = 0.62;
-      g.add(stem);
-      var body = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.30, 0.30, 16), lampBodyMat);
-      body.position.y = 0.14;
-      g.add(body);
-      var refl = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.52, 0.30, 18, 1, true), lampReflMat);
-      refl.position.y = -0.06;
+      // عمود تعليق من الشيرب حتى اللمبة
+      var rod = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 5.9, 8), lampBodyMat);
+      rod.position.y = 3.05;
+      g.add(rod);
+      var hook = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.014, 6, 12), lampBodyMat);
+      hook.position.y = 0.30;
+      hook.rotation.x = Math.PI * 0.5;
+      g.add(hook);
+      // عاكس ألومنيوم مسحوب: واسع وضحل
+      var refl = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.50, 0.20, 26, 1, true), lampReflMat);
+      refl.position.y = 0.06;
       g.add(refl);
-      var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), bulbMat);
-      bulb.position.y = -0.10;
+      var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.10, 20), lampBodyMat);
+      cap.position.y = 0.20;
+      g.add(cap);
+      var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), bulbMat);
+      bulb.position.y = 0.02;
       g.add(bulb);
       var pt = new THREE.PointLight(0xffdca8, inten, dist || 20, 2);
-      pt.position.y = -0.22;
+      pt.position.y = -0.14;
       g.add(pt);
       g.position.set(x, y, z);
       scene.add(g);
       return g;
     }
+    // سقف حقيقي: شيربات وكمرات وصاج — مش فراغ أسود
+    (function roof() {
+      var steel = new THREE.MeshStandardMaterial({ color: 0x6b757f, roughness: 0.6, metalness: 0.8 });
+      var deckM = new THREE.MeshStandardMaterial({ color: 0x2a3037, roughness: 0.92, metalness: 0.25 });
+      var deck = new THREE.Mesh(new THREE.BoxGeometry(46, 0.25, 30), deckM);
+      deck.position.set(2, 13.35, -3);
+      deck.receiveShadow = true;
+      scene.add(deck);
+      // كمرات عرضية (purlins)
+      for (var pz = -16; pz <= 10; pz += 2.6) {
+        var pur = new THREE.Mesh(new THREE.BoxGeometry(44, 0.16, 0.12), steel);
+        pur.position.set(2, 12.95, pz);
+        scene.add(pur);
+      }
+      // شيربات (trusses) كل 5.4 م
+      for (var tx = -14; tx <= 20; tx += 5.4) {
+        var bot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 28), steel);
+        bot.position.set(tx, 11.7, -3);
+        scene.add(bot);
+        var top = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 28), steel);
+        top.position.set(tx, 13.0, -3);
+        scene.add(top);
+        for (var dz = -16; dz < 10; dz += 2.0) {
+          var diag = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 2.34), steel);
+          diag.position.set(tx, 12.35, dz + 1.0);
+          diag.rotation.x = (Math.floor((dz + 16) / 2) % 2 === 0) ? 0.56 : -0.56;
+          scene.add(diag);
+        }
+      }
+    })();
+
     [-6.2, -1.4, 3.4, 8.2, 13.0].forEach(function (x, i) {
       highBay(x, 1.7, 5.9, 1.15, 22);
       if (i % 2 === 0) highBay(x, -4.6, 5.9, 0.95, 20);
@@ -437,8 +474,9 @@
     floor.receiveShadow = true;
     scene.add(floor);
 
-    var wallMat = new THREE.MeshStandardMaterial({ color: 0x8f98a1, roughness: 0.78, metalness: 0.55,
-      map: TEX.wallC, normalMap: TEX.wallN, roughnessMap: TEX.wallR });
+    var wallMat = new THREE.MeshStandardMaterial({ color: 0x59636d, roughness: 0.92, metalness: 0.25,
+      normalMap: TEX.wallN, roughnessMap: TEX.wallR });
+    wallMat.normalScale.set(0.34, 0.34);
     var backWall = new THREE.Mesh(new THREE.BoxGeometry(46, 13, 0.4), wallMat);
     backWall.position.set(2, 6.5, -16);
     backWall.receiveShadow = true;
@@ -469,7 +507,8 @@
     })();
 
     // حيطة عند آخر الخط وسقف — عشان مفيش فراغ أسود في الكادر
-    var endWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 13, 26), wallMat);
+    var endWallMat = new THREE.MeshStandardMaterial({ color: 0x3a424a, roughness: 0.9, metalness: 0.2 });
+    var endWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 13, 26), endWallMat);
     endWall.position.set(20, 6.5, 0);
     scene.add(endWall);
     var ceiling = new THREE.Mesh(new THREE.PlaneGeometry(46, 26),
@@ -831,24 +870,54 @@
 
       // منوَل (manway) بمسامير + فوهة علوية + مخرج سفلي — كيت خزان حقيقي
       var mwMat = new THREE.MeshStandardMaterial({ color: 0x9aa5b0, roughness: 0.35, metalness: 0.88 });
-      var mwRim = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.022, 8, 26), mwMat);
-      mwRim.position.set(-0.30, 1.35, T_R + 0.01);
-      g.add(mwRim);
-      var manway = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.245, 0.09, 24), mwMat);
+      // عنق المنوَل: أسطوانة بارزة من جسم الخزان
+      var mwNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.255, 0.11, 26), mwMat);
+      mwNeck.rotation.x = Math.PI / 2;
+      mwNeck.position.set(-0.30, 1.35, T_R + 0.055);
+      mwNeck.castShadow = true;
+      g.add(mwNeck);
+      // حشوة (gasket) بين العنق والغطا
+      var mwGasket = new THREE.Mesh(new THREE.CylinderGeometry(0.235, 0.235, 0.022, 26),
+        new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.95, metalness: 0.05 }));
+      mwGasket.rotation.x = Math.PI / 2;
+      mwGasket.position.set(-0.30, 1.35, T_R + 0.118);
+      g.add(mwGasket);
+      // الغطا نفسه: بارز ٦ سم عن العنق
+      var manway = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.228, 0.062, 26), mwMat);
       manway.rotation.x = Math.PI / 2;
-      manway.position.set(-0.30, 1.35, T_R + 0.035);
+      manway.position.set(-0.30, 1.35, T_R + 0.158);
       manway.castShadow = true;
       g.add(manway);
+      var mwCap = new THREE.Mesh(new THREE.SphereGeometry(0.225, 20, 8, 0, Math.PI * 2, 0, Math.PI * 0.30), mwMat);
+      mwCap.rotation.x = -Math.PI / 2;
+      mwCap.position.set(-0.30, 1.35, T_R + 0.19);
+      g.add(mwCap);
       var mwBolt = new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.35, metalness: 0.9 });
-      for (var mb = 0; mb < 10; mb++) {
-        var ma = (mb / 10) * Math.PI * 2;
-        var bm = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.075, 6), mwBolt);
+      for (var mb = 0; mb < 12; mb++) {
+        var ma = (mb / 12) * Math.PI * 2;
+        var bm = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.085, 6), mwBolt);
         bm.rotation.x = Math.PI / 2;
-        bm.position.set(-0.30 + Math.cos(ma) * 0.205, 1.35 + Math.sin(ma) * 0.205, T_R + 0.085);
+        bm.position.set(-0.30 + Math.cos(ma) * 0.255, 1.35 + Math.sin(ma) * 0.255, T_R + 0.135);
         g.add(bm);
       }
-      var mwHandle = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.014, 6, 16), mwBolt);
-      mwHandle.position.set(-0.30, 1.35, T_R + 0.10);
+      // لسان المفصلة
+      var mwHinge = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.10, 0.13), mwBolt);
+      mwHinge.position.set(-0.30, 1.35 + 0.275, T_R + 0.14);
+      g.add(mwHinge);
+      var mwPin = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.15, 8), mwBolt);
+      mwPin.rotation.z = Math.PI / 2;
+      mwPin.position.set(-0.30, 1.35 + 0.285, T_R + 0.19);
+      g.add(mwPin);
+      // مقبض: قضيب مزدوج على وش الغطا
+      [-0.075, 0.075].forEach(function (dx) {
+        var post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.09, 8), mwBolt);
+        post.rotation.x = Math.PI / 2;
+        post.position.set(-0.30 + dx, 1.35 - 0.09, T_R + 0.21);
+        g.add(post);
+      });
+      var mwHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.17, 10), mwBolt);
+      mwHandle.rotation.z = Math.PI / 2;
+      mwHandle.position.set(-0.30, 1.35 - 0.09, T_R + 0.245);
       g.add(mwHandle);
 
       var topNoz = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.26, 14), mwMat);
@@ -1971,11 +2040,10 @@
           seen.push(m);
           if (m.metalness < 0.55 || m.map || m.transparent) return;
           m.normalMap = TEX.metalN;
-          m.normalScale.set(0.05, 0.05);
-          m.roughnessMap = TEX.metalR;
-          m.roughness = 0.42;
+          m.normalScale.set(0.018, 0.018);
+          m.roughness = 0.19;
           m.metalness = 1.0;
-          m.envMapIntensity = 1.15;
+          m.envMapIntensity = 1.35;
           m.needsUpdate = true;
         });
       });
