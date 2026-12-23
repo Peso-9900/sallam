@@ -665,6 +665,80 @@
       guard.position.copy(fan.position);
       g.add(guard);
 
+      /* ---- تفاصيل المكنة الحقيقية: فوهات وفلانشات ومسامير وغطا كوبلن ولوحة بيانات ---- */
+      var flangeMat = new THREE.MeshStandardMaterial({ color: 0x8b959e, roughness: 0.35, metalness: 0.9 });
+      var boltMat = new THREE.MeshStandardMaterial({ color: 0x6a747d, roughness: 0.4, metalness: 0.92 });
+      var bodyMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.45, metalness: 0.65 });
+      var darkMat = new THREE.MeshStandardMaterial({ color: 0x2b3238, roughness: 0.7, metalness: 0.4 });
+
+      function boltedFlange(r, y, xz, vertical) {
+        var fl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.055, 20), flangeMat);
+        fl.position.set(xz[0], y, xz[1]);
+        if (!vertical) fl.rotation.x = Math.PI / 2;
+        fl.castShadow = true;
+        g.add(fl);
+        for (var k = 0; k < 6; k++) {
+          var a = (k / 6) * Math.PI * 2;
+          var bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.07, 6), boltMat);
+          bolt.position.set(xz[0] + Math.cos(a) * r * 0.78, y, xz[1] + Math.sin(a) * r * 0.78);
+          if (!vertical) { bolt.rotation.x = Math.PI / 2; bolt.position.set(xz[0] + Math.cos(a) * r * 0.78, y + Math.sin(a) * r * 0.78, xz[1]); }
+          g.add(bolt);
+        }
+      }
+
+      // فوهة الطرد لفوق
+      var dis = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.115, 0.34, 16), bodyMat);
+      dis.position.set(0.5, 1.02, 0);
+      dis.castShadow = true;
+      g.add(dis);
+      boltedFlange(0.165, 1.2, [0.5, 0], true);
+
+      // فوهة السحب على المحور
+      var suc = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.22, 16), bodyMat);
+      suc.rotation.x = Math.PI / 2;
+      suc.position.set(0.5, 0.56, -0.28);
+      suc.castShadow = true;
+      g.add(suc);
+      boltedFlange(0.16, 0.56, [0.5, -0.40], false);
+
+      // غطا الكوبلن بين الموتور والطلمبة
+      var cguard = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.30, 0.26), darkMat);
+      cguard.position.set(-0.16, 0.60, 0);
+      cguard.castShadow = true;
+      g.add(cguard);
+      for (var cgx = -0.34; cgx <= 0.02; cgx += 0.06) {
+        var slot = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.2, 0.27), new THREE.MeshStandardMaterial({ color: 0x161b20, roughness: 0.9 }));
+        slot.position.set(cgx, 0.60, 0);
+        g.add(slot);
+      }
+
+      // علبة أطراف الموتور + زعانف تبريد
+      var tbox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.15, 0.20), darkMat);
+      tbox.position.set(-0.72, 0.94, 0);
+      tbox.castShadow = true;
+      g.add(tbox);
+      var cable = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.30, 8), darkMat);
+      cable.position.set(-0.72, 1.14, 0.02);
+      cable.rotation.z = 0.22;
+      g.add(cable);
+      for (var fx = -1.12; fx <= -0.34; fx += 0.078) {
+        var fin = new THREE.Mesh(new THREE.TorusGeometry(0.315, 0.012, 6, 22), boltMat);
+        fin.rotation.y = Math.PI / 2;
+        fin.position.set(fx, 0.56, 0);
+        g.add(fin);
+      }
+
+      // لوحة بيانات على وش الطلمبة
+      var plate = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.10, 0.014),
+        new THREE.MeshStandardMaterial({ color: 0xc9d2d9, roughness: 0.55, metalness: 0.3 }));
+      plate.position.set(0.5, 0.30, 0.20);
+      g.add(plate);
+
+      // حوض تجميع صغير تحت الختم
+      var tray2 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.42), darkMat);
+      tray2.position.set(0.28, 0.17, 0);
+      g.add(tray2);
+
       contact(x - 0.2, 0, 2.6, 1.5, 0.9);
       return { group: g, impeller: impeller, fanBlades: fanBlades, motorMat: motorMat };
     }
