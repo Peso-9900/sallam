@@ -307,6 +307,7 @@
     var B = new B3();
     var Bm = new B3();
     var screens = [];
+    var W = HALL.X1, D = HALL.Z1;
 
     // لوحات تحكم على الحيطة الورانية (متجمّعة عند اليمين = كثافة مش متساوية)
     var s1 = cabinet(B, Bm, 17.4, 0.62, 0.8, 2.1, 0.62, true); if (s1) screens.push(s1);
@@ -421,6 +422,50 @@
       cyl(Bm, bx, 1.0, HALL.Z1 - 1.4, 0.095, 0.06, COL.black, 'y', 12);
     });
 
+
+    // ---------- جولة كثافة: الحيطة القدامى والركن اليمين ----------
+    // هيدر تاني على الحيطة القدامى + تنزيلات
+    pipeRun(Bm, [[1.6, 3.35, D - 0.5], [W - 1.4, 3.35, D - 0.5]], 0.07, COL.pipe, 1.9, false);
+    pipeRun(Bm, [[2.2, 3.75, D - 0.5], [W - 2.0, 3.75, D - 0.5]], 0.03, COL.pipeDark, 2.4, false);
+    for (var fxp = 3.0; fxp < W - 2.0; fxp += 2.4) {
+      clamp(Bm, fxp, 3.35, D - 0.5, 0.07, D - 0.34);
+      pipeRun(Bm, [[fxp, 3.35, D - 0.5], [fxp, 1.3, D - 0.5]], 0.042, COL.pipe, 0, false);
+      valveAssembly(Bm, B, fxp, 1.35, D - 0.5, 0.042, fxp % 4.8 < 2.4 ? 'hand' : 'lever');
+    }
+    // كمرات مواسير عابرة من الحيطة للحيطة
+    for (var crx = 4.0; crx < W - 2; crx += 6.0) {
+      pipeRun(Bm, [[crx, 4.75, 0.6], [crx, 4.75, D - 0.6]], 0.045, COL.pipeDark, 0, false);
+      for (var crz = 1.6; crz < D - 1; crz += 3.0) {
+        cyl(Bm, crx, 5.7, crz, 0.01, 1.9, COL.steelDark, 'y', 6);
+      }
+      clamp(Bm, crx, 4.75, 0.6, 0.045, 0.2);
+    }
+
+    // ضاغط هواء + مستقبل هواء في الركن
+    box(B, 12.6, 0.55, 13.9, 1.5, 1.0, 0.9, COL.paintBlue, 0, -0.02);
+    box(Bm, 12.6, 0.05, 13.9, 1.6, 0.1, 1.0, COL.steelDark);
+    cyl(Bm, 12.6, 1.25, 13.9, 0.26, 0.4, COL.steel, 'y', 14);
+    cyl(B, 14.6, 0.85, 13.9, 0.35, 1.7, COL.pipe, 'y', 16);
+    cyl(Bm, 14.6, 1.72, 13.9, 0.36, 0.06, COL.steelDark, 'y', 16);
+    pipeSeg(Bm, [13.4, 1.1, 13.9], [14.25, 1.1, 13.9], 0.03, COL.steel, 0);
+    // طاولة شغل بمنجلة + دولاب أدوات
+    box(B, 9.9, 0.85, 13.6, 2.0, 0.07, 0.7, COL.steelDark);
+    box(Bm, 9.0, 0.42, 13.6, 0.07, 0.85, 0.7, COL.steelDark);
+    box(Bm, 10.8, 0.42, 13.6, 0.07, 0.85, 0.7, COL.steelDark);
+    box(Bm, 10.2, 0.95, 13.6, 0.22, 0.12, 0.16, COL.paintGreen);
+    cabinet(B, Bm, 7.4, 13.8, 0.7, 1.6, 0.5, false);
+    // بكرات خرطوم + طفاية
+    cyl(Bm, 16.2, 1.1, 14.3, 0.2, 0.12, COL.red, 'x', 14);
+    cyl(Bm, 6.6, 0.35, 14.35, 0.09, 0.7, COL.red, 'y', 12);
+    // كراتين فاضية + ميزان أرضي + برميلين عند آخر الخط
+    box(B, 15.4, 0.25, 12.9, 1.1, 0.5, 0.9, COL.cardboard, 0.2);
+    box(B, 15.5, 0.72, 12.95, 1.0, 0.44, 0.8, COL.cardboard, 0.1, 0.03);
+    box(Bm, 15.2, 0.06, 11.4, 0.9, 0.1, 0.8, COL.steelDark);
+    box(B, 15.2, 0.13, 11.4, 0.7, 0.04, 0.6, COL.steel, 0, 0.05);
+    cyl(Bm, 16.4, 0.44, 11.2, 0.29, 0.88, COL.paintGreen, 'y', 14, 0.02);
+    cyl(Bm, 17.0, 0.44, 11.2, 0.29, 0.88, COL.drumBlue, 'y', 14, 0.02);
+    cyl(Bm, 16.4, 0.885, 11.2, 0.30, 0.02, COL.steelDark, 'y', 14);
+    cyl(Bm, 17.0, 0.885, 11.2, 0.30, 0.02, COL.steelDark, 'y', 14);
     g.add(B.mesh({ roughness: 0.85, metalness: 0.08 }));
     g.add(Bm.mesh({ roughness: 0.5, metalness: 0.55 }));
     screens.forEach(function (s) { g.add(s); });
