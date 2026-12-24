@@ -26,7 +26,8 @@
     // أرضية خرسانة (خامة عليها تفاوت لوني)
     var floorGeo = new T.PlaneGeometry(W, D, 1, 1);
     var floorMat = new T.MeshStandardMaterial({
-      map: P.floorTex(), roughness: 0.96, metalness: 0.02, color: 0xcfd2cb
+      map: P.floorTex(), roughness: 0.9, metalness: 0.04, color: 0xb9bdb5,
+      bumpMap: P.bumpTex(11, 3), bumpScale: 0.045, envMapIntensity: 0.35
     });
     var floor = new T.Mesh(floorGeo, floorMat);
     floor.rotation.x = -Math.PI / 2;
@@ -35,7 +36,10 @@
     g.add(floor);
 
     // حيطة ورا (Z=0) وحيطة قدام (Z=D) بكساندة معدنية
-    var clad = new T.MeshStandardMaterial({ map: P.claddingTex(), roughness: 0.62, metalness: 0.35 });
+    var clad = new T.MeshStandardMaterial({
+      map: P.claddingTex(), roughness: 0.58, metalness: 0.42, color: 0x8d949a,
+      bumpMap: P.bumpTex(5, 6), bumpScale: 0.02, envMapIntensity: 0.5
+    });
     var wallBack = new T.Mesh(new T.PlaneGeometry(W, HALL.EAVE), clad);
     wallBack.position.set(W / 2, HALL.EAVE / 2, 0.02);
     g.add(wallBack);
@@ -152,8 +156,8 @@
       g.add(plate);
     });
 
-    g.add(B.mesh({ roughness: 0.85, metalness: 0.05 }));
-    g.add(Bm.mesh({ roughness: 0.5, metalness: 0.55 }));
+    g.add(B.mesh({ roughness: 0.72, metalness: 0.2, envMapIntensity: 0.55 }));
+    g.add(Bm.mesh({ roughness: 0.3, metalness: 0.9, envMapIntensity: 1.25 }));
     return g;
   }
 
@@ -272,8 +276,8 @@
     // خط الهواء للسدادة والرأس الهوائي
     pipeRun(Bm, [[22.6, 4.34, 0.62], [11.4, 4.34, 0.62], [11.4, 4.34, 5.2], [11.4, 2.6, 5.2]], 0.022, COL.steel, 0, false);
 
-    g.add(B.mesh({ roughness: 0.8, metalness: 0.1 }));
-    g.add(Bm.mesh({ roughness: 0.42, metalness: 0.62 }));
+    g.add(B.mesh({ roughness: 0.68, metalness: 0.22, envMapIntensity: 0.6 }));
+    g.add(Bm.mesh({ roughness: 0.27, metalness: 0.92, envMapIntensity: 1.35 }));
     g.userData.gauges = gauges;
     return g;
   }
@@ -466,8 +470,53 @@
     cyl(Bm, 17.0, 0.44, 11.2, 0.29, 0.88, COL.drumBlue, 'y', 14, 0.02);
     cyl(Bm, 16.4, 0.885, 11.2, 0.30, 0.02, COL.steelDark, 'y', 14);
     cyl(Bm, 17.0, 0.885, 11.2, 0.30, 0.02, COL.steelDark, 'y', 14);
-    g.add(B.mesh({ roughness: 0.85, metalness: 0.08 }));
-    g.add(Bm.mesh({ roughness: 0.5, metalness: 0.55 }));
+
+    // خط بخار بجاكيت ألومنيوم وأشرطة تثبيت
+    pipeRun(Bm, [[1.0, 4.95, 0.95], [24.4, 4.95, 0.95]], 0.115, 0xc6ccd0, 2.6, false);
+    for (var sx2 = 1.4; sx2 < 24.4; sx2 += 1.05) {
+      cyl(Bm, sx2, 4.95, 0.95, 0.128, 0.05, COL.steel, 'x', 12);
+      if (sx2 % 4.2 < 1.05) cyl(Bm, sx2, 5.55, 0.95, 0.012, 1.05, COL.steelDark, 'y', 6);
+    }
+    elbow(Bm, 24.4, 4.95, 0.95, 0.22, 0.115, COL.pipe, 'yz');
+    // مواسير على منسوب السقف
+    pipeRun(Bm, [[0.9, 5.95, 3.2], [24.8, 5.95, 3.2]], 0.05, COL.pipeDark, 3.2, false);
+    pipeRun(Bm, [[0.9, 5.88, 10.4], [24.8, 5.88, 10.4]], 0.038, COL.pipe, 3.2, false);
+    for (var rx2 = 1.6; rx2 < 24.8; rx2 += 3.1) {
+      cyl(Bm, rx2, 6.15, 3.2, 0.01, 0.42, COL.steelDark, 'y', 6);
+      cyl(Bm, rx2, 6.08, 10.4, 0.01, 0.35, COL.steelDark, 'y', 6);
+    }
+    // رف تخزين على الحيطة القدامى (شمال)
+    [[2.2, 13.4], [4.8, 13.4]].forEach(function (u) {
+      box(Bm, u[0], 1.1, u[1] - 0.5, 0.08, 2.2, 0.08, COL.paintBlue);
+      box(Bm, u[0], 1.1, u[1] + 0.5, 0.08, 2.2, 0.08, COL.paintBlue);
+    });
+    box(Bm, 3.5, 0.65, 13.4, 2.7, 0.06, 1.05, COL.paintBlue);
+    box(Bm, 3.5, 1.55, 13.4, 2.7, 0.06, 1.05, COL.paintBlue);
+    box(B, 2.9, 0.9, 13.4, 0.7, 0.45, 0.7, COL.cardboard, 0.1);
+    box(B, 3.9, 0.92, 13.35, 0.65, 0.5, 0.75, COL.cardboard, -0.05, 0.02);
+    box(B, 4.5, 1.8, 13.4, 0.6, 0.42, 0.6, COL.cardboard, 0.15);
+    // سكيد مضخة تانية في المنتصف (بيسدّ الفراغ قدام الخط)
+    box(Bm, 19.2, 0.09, 5.6, 1.7, 0.18, 0.9, COL.steelDark);
+    cyl(B, 18.7, 0.42, 5.6, 0.24, 0.48, COL.paintBlue, 'y', 14);
+    cyl(Bm, 18.7, 0.72, 5.6, 0.22, 0.12, COL.steel, 'y', 14);
+    cyl(B, 19.7, 0.45, 5.6, 0.2, 0.54, COL.paintGreen, 'x', 14);
+    cyl(Bm, 19.35, 0.45, 5.6, 0.06, 0.2, COL.steel, 'x', 10);
+    pipeSeg(Bm, [18.7, 0.66, 5.6], [18.7, 1.5, 5.6], 0.07, COL.pipe, 0);
+    elbow(Bm, 18.7, 1.5, 5.6, 0.14, 0.07, COL.pipe, 'yz');
+    pipeSeg(Bm, [18.7, 1.5, 5.6], [18.7, 1.5, 4.4], 0.07, COL.pipe, 0);
+    // طاولة فك وتركيب في الممر
+    box(Bm, 20.6, 0.9, 9.2, 1.6, 0.07, 0.8, COL.steelDark);
+    [[19.9, 8.85], [21.3, 8.85], [19.9, 9.55], [21.3, 9.55]].forEach(function (l) {
+      box(Bm, l[0], 0.45, l[1], 0.06, 0.9, 0.06, COL.steelDark);
+    });
+    box(B, 20.4, 0.99, 9.2, 0.4, 0.11, 0.3, COL.paintGreen);
+    box(Bm, 21.0, 1.0, 9.2, 0.5, 0.13, 0.36, COL.red);
+    // كراتين قدام آخر الخط (العمق القريب)
+    box(B, 15.9, 0.22, 6.9, 0.9, 0.44, 0.7, COL.cardboard, 0.12);
+    box(B, 15.9, 0.66, 6.9, 0.85, 0.42, 0.65, COL.cardboard, -0.08, 0.02);
+    box(B, 17.1, 0.18, 7.3, 0.7, 0.36, 0.6, COL.cardboard, -0.2);
+    g.add(B.mesh({ roughness: 0.7, metalness: 0.2, envMapIntensity: 0.6 }));
+    g.add(Bm.mesh({ roughness: 0.32, metalness: 0.88, envMapIntensity: 1.25 }));
     screens.forEach(function (s) { g.add(s); });
     return g;
   }
@@ -566,8 +615,8 @@
     box(Bm, stx - 0.32, 2.35, z + 0.5, 0.05, 0.3, 0.05, COL.steelDark);
     cyl(Bm, stx - 0.32, 2.55, z + 0.5, 0.05, 0.08, COL.black, 'y', 10);
 
-    g.add(B.mesh({ roughness: 0.55, metalness: 0.45 }));
-    g.add(Bm.mesh({ roughness: 0.4, metalness: 0.7 }));
+    g.add(B.mesh({ roughness: 0.52, metalness: 0.32, envMapIntensity: 0.8 }));
+    g.add(Bm.mesh({ roughness: 0.26, metalness: 0.92, envMapIntensity: 1.4 }));
     return g;
   }
 
@@ -673,27 +722,42 @@
     scene.add(dial);
     dyn.needle = needlePivot;
 
-    // الأزاز: مجمّع ١٠
-    var bottleMat = new T.MeshStandardMaterial({ color: 0xdfeef4, transparent: true, opacity: 0.42, roughness: 0.12, metalness: 0.08 });
-    var capMat = new T.MeshStandardMaterial({ color: 0xc8a02a, roughness: 0.45, metalness: 0.4 });
-    for (var i = 0; i < 10; i++) {
-      var grp = new T.Group();
-      var bodyB = new T.Mesh(new T.CylinderGeometry(LINE.bottleR, LINE.bottleR, LINE.bottleH, 12), bottleMat);
-      grp.add(bodyB);
-      var neck = new T.Mesh(new T.CylinderGeometry(0.022, 0.03, 0.045, 10), bottleMat);
-      neck.position.y = LINE.bottleH / 2 + 0.02;
-      grp.add(neck);
-      var liqB = new T.Mesh(new T.CylinderGeometry(LINE.bottleR * 0.9, LINE.bottleR * 0.9, 1, 12), liqMat);
-      liqB.position.y = -LINE.bottleH / 2 + 0.005;
-      grp.add(liqB);
-      var capB = new T.Mesh(new T.CylinderGeometry(0.026, 0.026, 0.026, 10), capMat);
-      capB.position.y = LINE.bottleH / 2 + 0.045;
-      capB.visible = false;
-      grp.add(capB);
-      grp.visible = false;
-      scene.add(grp);
-      dyn.bottles.push({ grp: grp, liq: liqB, cap: capB });
-    }
+    // الأزاز: ٤ مجسمات instanced بتخدم العشرة كلهم (جسم، ليبل، سائل، كاب)
+    var bottleMat = new T.MeshStandardMaterial({
+      color: 0xe8f3f7, transparent: true, opacity: 0.52, roughness: 0.08,
+      metalness: 0.06, envMapIntensity: 1.6
+    });
+    var labelMat = new T.MeshStandardMaterial({
+      map: P.bottleLabelTex(), roughness: 0.5, metalness: 0.05, envMapIntensity: 0.5
+    });
+    var capMat = new T.MeshStandardMaterial({
+      color: 0xc8a02a, roughness: 0.32, metalness: 0.8, envMapIntensity: 1.2
+    });
+    var profile = [
+      new T.Vector2(0.000, -0.145),
+      new T.Vector2(0.050, -0.145),
+      new T.Vector2(0.062, -0.130),
+      new T.Vector2(0.062, 0.040),
+      new T.Vector2(0.056, 0.062),
+      new T.Vector2(0.034, 0.090),
+      new T.Vector2(0.026, 0.100),
+      new T.Vector2(0.026, 0.146),
+      new T.Vector2(0.000, 0.148)
+    ];
+    var bodyIM = new T.InstancedMesh(new T.LatheGeometry(profile, 14), bottleMat, 10);
+    var labelIM = new T.InstancedMesh(new T.CylinderGeometry(0.0625, 0.0625, 0.085, 14, 1, true), labelMat, 10);
+    var liqIM = new T.InstancedMesh(new T.CylinderGeometry(0.055, 0.055, 1, 12), liqMat, 10);
+    var capIM = new T.InstancedMesh(new T.CylinderGeometry(0.027, 0.027, 0.028, 10), capMat, 10);
+    [bodyIM, labelIM, liqIM, capIM].forEach(function (im) {
+      im.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      im.frustumCulled = false;
+      scene.add(im);
+    });
+    dyn.bottleMesh = { body: bodyIM, label: labelIM, liq: liqIM, cap: capIM };
+    dyn._m4 = new T.Matrix4();
+    dyn._qt = new T.Quaternion();
+    dyn._p3 = new T.Vector3();
+    dyn._s3 = new T.Vector3();
     return dyn;
   }
 
@@ -744,6 +808,50 @@
   /* المشهد                                                              */
   /* ------------------------------------------------------------------ */
 
+  /* ------------------------------------------------------------------ */
+  /* خريطة بيئة مولّدة بالكود: من غيرها المعدن بيبان بلاستيك رمادي         */
+  /* ------------------------------------------------------------------ */
+
+  function buildEnv(renderer, scene) {
+    if (!T.PMREMGenerator || !T.EquirectangularReflectionMapping) return;
+    var tex = P.canvasTex(512, 256, function (g, w, h) {
+      // سقف فاتح
+      var sky = g.createLinearGradient(0, 0, 0, h * 0.46);
+      sky.addColorStop(0, '#eef3f6');
+      sky.addColorStop(1, '#9aa3a9');
+      g.fillStyle = sky; g.fillRect(0, 0, w, h * 0.46);
+      // حيطة متوسطة
+      g.fillStyle = '#6f777d'; g.fillRect(0, h * 0.46, w, h * 0.3);
+      // أرضية غامقة
+      g.fillStyle = '#2b2e31'; g.fillRect(0, h * 0.76, w, h * 0.24);
+      // لمبات السقف: بقع دافية
+      for (var i = 0; i < 5; i++) {
+        var cx = (i + 0.5) * (w / 5);
+        var gr = g.createRadialGradient(cx, h * 0.1, 2, cx, h * 0.1, 54);
+        gr.addColorStop(0, 'rgba(255,241,214,1)');
+        gr.addColorStop(0.5, 'rgba(255,226,178,0.5)');
+        gr.addColorStop(1, 'rgba(255,226,178,0)');
+        g.fillStyle = gr; g.fillRect(cx - 60, 0, 120, h * 0.34);
+      }
+      // ضوء بارد من الشبابيك على جنب
+      var win = g.createLinearGradient(0, h * 0.42, 0, h * 0.76);
+      win.addColorStop(0, 'rgba(186,214,232,0.95)');
+      win.addColorStop(1, 'rgba(150,182,204,0.25)');
+      g.fillStyle = win; g.fillRect(w * 0.06, h * 0.44, w * 0.2, h * 0.3);
+    }, 1, 1);
+    tex.mapping = T.EquirectangularReflectionMapping;
+    if (T.sRGBEncoding) tex.encoding = T.sRGBEncoding;
+    else if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
+    try {
+      var pm = new T.PMREMGenerator(renderer);
+      if (pm.compileEquirectangularShader) pm.compileEquirectangularShader();
+      var rt = pm.fromEquirectangular(tex);
+      scene.environment = rt.texture;
+      pm.dispose();
+    } catch (e) { /* من غير بيئة برضه بيشتغل */ }
+    tex.dispose();
+  }
+
   function create(host, rt) {
     var renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, 2));
@@ -751,7 +859,7 @@
     else if ('outputEncoding' in renderer && T.sRGBEncoding) renderer.outputEncoding = T.sRGBEncoding;
     if (T.ACESFilmicToneMapping) {
       renderer.toneMapping = T.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 0.92;
+      renderer.toneMappingExposure = 0.98;
     }
     host.appendChild(renderer.domElement);
     renderer.domElement.style.display = 'block';
@@ -781,16 +889,34 @@
       controls.update();
     }
 
-    // إضاءة: سماوية + شمس صناعية من فوق + ملء
-    scene.add(new T.HemisphereLight(0xdbe6ee, 0x24282d, 0.34));
-    var key = new T.DirectionalLight(0xfff1d8, 0.95);
+    // بيئة + إضاءة: بقع نور فوق الخط وسواد بينها، مش غسيل عام
+    buildEnv(renderer, scene);
+    scene.add(new T.HemisphereLight(0xc8d6e0, 0x1c2024, 0.16));
+    var key = new T.DirectionalLight(0xffeed4, 0.34);
     key.position.set(9, 16, 7);
     scene.add(key);
-    var fill = new T.DirectionalLight(0xbcd4e4, 0.22);
-    fill.position.set(20, 9, 14);
+    var fill = new T.DirectionalLight(0xa9c6dc, 0.42);
+    fill.position.set(22, 7.5, 16);
     scene.add(fill);
-    var amb = new T.AmbientLight(0xffffff, 0.07);
-    scene.add(amb);
+    scene.add(new T.AmbientLight(0xffffff, 0.03));
+
+    // ٤ كشافات دافية فوق الخط: بقعة نور على الأرض وسواد بينها
+    var spots = [
+      [8.4, 6.3, 5.4, 8.4, 0.9, 5.2, 1.55],
+      [10.6, 6.3, 5.3, 10.6, 0.9, 5.2, 1.75],
+      [13.0, 6.3, 5.4, 13.0, 0.9, 5.2, 1.55],
+      [16.6, 6.2, 6.6, 16.6, 0.8, 6.6, 1.05]
+    ];
+    spots.forEach(function (p) {
+      var sp = new T.SpotLight(0xffe7c4, p[6], 16, 0.62, 0.68, 0);
+      sp.position.set(p[0], p[1], p[2]);
+      sp.target.position.set(p[3], p[4], p[5]);
+      scene.add(sp); scene.add(sp.target);
+    });
+    // لمبة حمرا/دافية عند لوحة التحكم
+    var ctrl = new T.PointLight(0xffd9a0, 0.45, 9, 0);
+    ctrl.position.set(6.2, 2.4, 4.2);
+    scene.add(ctrl);
 
     scene.add(buildShell(host));
     scene.add(buildShadows());
@@ -858,18 +984,34 @@
 
       // الأزاز
       var list = b.bottles || [];
-      for (var i = 0; i < dyn.bottles.length; i++) {
-        var slot = dyn.bottles[i];
+      var bm = dyn.bottleMesh, m4 = dyn._m4, qt = dyn._qt, p3 = dyn._p3, s3 = dyn._s3;
+      for (var i = 0; i < 10; i++) {
         var bb = list[i];
-        if (!bb) { slot.grp.visible = false; continue; }
-        slot.grp.visible = true;
-        slot.grp.position.set(LINE.x0 + bb.x, LINE.beltY + 0.012 + LINE.bottleH / 2, LINE.z);
+        if (!bb) {
+          m4.makeScale(0, 0, 0);
+          bm.body.setMatrixAt(i, m4); bm.label.setMatrixAt(i, m4);
+          bm.liq.setMatrixAt(i, m4); bm.cap.setMatrixAt(i, m4);
+          continue;
+        }
+        var bx = LINE.x0 + bb.x, by = LINE.beltY + 0.012 + 0.146, bz = LINE.z;
         var f = Math.max(0, Math.min(1, bb.fill || 0));
-        var hgt = Math.max(0.004, f * (LINE.bottleH - 0.02));
-        slot.liq.scale.y = hgt;
-        slot.liq.position.y = -LINE.bottleH / 2 + 0.006 + hgt / 2;
-        slot.cap.visible = !!bb.cap;
+        var hgt = Math.max(0.004, f * 0.26);
+        qt.set(0, 0, 0, 1);
+        s3.set(1, 1, 1);
+        p3.set(bx, by, bz); m4.compose(p3, qt, s3); bm.body.setMatrixAt(i, m4);
+        p3.set(bx, by - 0.015, bz); m4.compose(p3, qt, s3); bm.label.setMatrixAt(i, m4);
+        p3.set(bx, by - 0.145 + hgt / 2, bz); s3.set(1, hgt, 1);
+        m4.compose(p3, qt, s3); bm.liq.setMatrixAt(i, m4);
+        if (bb.cap) {
+          s3.set(1, 1, 1);
+          p3.set(bx, by + 0.162, bz); m4.compose(p3, qt, s3);
+        } else { m4.makeScale(0, 0, 0); }
+        bm.cap.setMatrixAt(i, m4);
       }
+      bm.body.instanceMatrix.needsUpdate = true;
+      bm.label.instanceMatrix.needsUpdate = true;
+      bm.liq.instanceMatrix.needsUpdate = true;
+      bm.cap.instanceMatrix.needsUpdate = true;
     }
 
     function frame() {

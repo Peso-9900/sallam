@@ -78,7 +78,10 @@
       this.pos.push(_v.x, _v.y, _v.z);
       _n.fromBufferAttribute(n, i).applyMatrix3(_nm).normalize();
       this.nor.push(_n.x, _n.y, _n.z);
-      this.col.push(_c.r, _c.g, _c.b);
+      // تفاوت بسيط في اللون حسب المكان: بيمنع الأسطح الكبيرة إنها تبان مسطحة
+      var g1 = Math.sin(_v.x * 7.13 + _v.y * 3.7 + _v.z * 5.31) * 43758.5453;
+      var gr = 0.94 + ((g1 - Math.floor(g1)) * 0.11);
+      this.col.push(_c.r * gr, _c.g * gr, _c.b * gr);
     }
     this.tris += p.count / 3;
     if (g !== geo) g.dispose();
@@ -321,11 +324,43 @@
     }, 1, 1);
   }
 
+  // خامة بروز (bump) رمادية من ضوضاء: بتخلي الأرضية والحيطة تلمع بشكل غير منتظم
+  function bumpTex(seed, cell) {
+    return canvasTex(256, 256, function (g, w, h) {
+      g.fillStyle = '#808080';
+      g.fillRect(0, 0, w, h);
+      var R = rnd(seed || 3);
+      var c = cell || 4;
+      for (var y = 0; y < h; y += c) {
+        for (var x = 0; x < w; x += c) {
+          var v = 96 + R() * 64;
+          g.fillStyle = 'rgb(' + (v | 0) + ',' + (v | 0) + ',' + (v | 0) + ')';
+          g.fillRect(x, y, c, c);
+        }
+      }
+    }, 4, 4);
+  }
+
+  // شريط الليبل على الأزازة
+  function bottleLabelTex() {
+    return canvasTex(256, 128, function (g, w, h) {
+      g.fillStyle = '#f2f4f2'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#1d5f8a'; g.fillRect(0, 0, w, 26);
+      g.fillStyle = '#c9352c'; g.fillRect(0, h - 22, w, 22);
+      g.fillStyle = '#1d5f8a';
+      g.font = 'bold 44px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('SALLAM', w / 2, h / 2 + 2);
+      g.fillStyle = 'rgba(0,0,0,.18)';
+      for (var i = 0; i < 6; i++) g.fillRect(i * 44 + 8, 34, 3, h - 60);
+    }, 1, 1);
+  }
+
   root.PlcHallParts = {
     HALL: HALL, LINE: LINE, COL: COL, Builder: Builder, M: M,
     box: box, cyl: cyl, sphere: sphere, elbow: elbow, flange: flange,
     pipeSeg: pipeSeg, pipeRun: pipeRun, clamp: clamp,
     canvasTex: canvasTex, rnd: rnd, floorTex: floorTex, claddingTex: claddingTex,
-    gratingTex: gratingTex, signTex: signTex, labelTex: labelTex
+    gratingTex: gratingTex, signTex: signTex, labelTex: labelTex,
+    bumpTex: bumpTex, bottleLabelTex: bottleLabelTex
   };
 })(typeof self !== 'undefined' ? self : globalThis);
