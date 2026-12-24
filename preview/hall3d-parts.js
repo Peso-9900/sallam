@@ -26,7 +26,7 @@
     x0: 7.0, z: 5.2,          // أصل الخط في الصالة
     beltY: 0.92, beltW: 0.34,
     start: -0.45, end: 6.45, station: 3.55,
-    bottleR: 0.045, bottleH: 0.235
+    bottleR: 0.062, bottleH: 0.29
   };
 
   var COL = {

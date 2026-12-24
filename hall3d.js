@@ -264,6 +264,11 @@
       pipeSeg(Bm, [dp2[0], 3.15, dp2[1]], [dp2[0], 2.55, dp2[1]], 0.03, COL.pipe, 0);
       pipeSeg(Bm, [dp2[0], 2.55, dp2[1]], [dp2[0], 2.55, dp2[1] - 0.42], 0.03, COL.pipe, 0);
     });
+    // نزلات تعليق من السقف للمواسير الطايرة
+    for (var hx2 = LINE.x0 - 0.6; hx2 < LINE.x0 + 8; hx2 += 2.4) {
+      cyl(Bm, hx2, 4.75, LINE.z + 0.9, 0.012, 3.2, COL.steelDark, 'y', 6);
+      cyl(Bm, hx2, 4.75, LINE.z + 0.62, 0.012, 2.6, COL.steelDark, 'y', 6);
+    }
     // خط الهواء للسدادة والرأس الهوائي
     pipeRun(Bm, [[22.6, 4.34, 0.62], [11.4, 4.34, 0.62], [11.4, 4.34, 5.2], [11.4, 2.6, 5.2]], 0.022, COL.steel, 0, false);
 
@@ -714,7 +719,7 @@
     if (T.Fog) scene.fog = new T.Fog(0x171c21, 30, 70);
 
     var camera = new T.PerspectiveCamera(46, 1, 0.1, 120);
-    var HOME = { pos: new T.Vector3(14.2, 3.15, 10.9), target: new T.Vector3(9.2, 1.15, 5.5) };
+    var HOME = { pos: new T.Vector3(12.1, 2.55, 9.35), target: new T.Vector3(9.3, 1.1, 5.35) };
     camera.position.copy(HOME.pos);
 
     var controls = null;
