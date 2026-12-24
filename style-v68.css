@@ -1348,6 +1348,7 @@ body.capture .plant3d-canvas { border-radius: 0 !important; }
 .code-wrap { position: relative; }
 .code-view {
   position: absolute; inset: 0; margin: 0; padding: 12px; overflow: hidden;
+  direction: ltr; text-align: left; unicode-bidi: isolate;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px; line-height: 1.7; white-space: pre; color: #dfe7ef;
   background: #0d1116; border: 1px solid #2a333d; border-radius: 10px;
