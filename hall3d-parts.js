@@ -237,10 +237,10 @@
       g.fillRect(0, 0, w, h);
       var R = rnd(7);
       // تفاوت لوني في الخرسانة
-      for (var i = 0; i < 2600; i++) {
+      for (var i = 0; i < 900; i++) {
         var v = 46 + R() * 26;
-        g.fillStyle = 'rgba(' + Math.round(v) + ',' + Math.round(v + 2) + ',' + Math.round(v - 2) + ',' + (0.05 + R() * 0.12) + ')';
-        var s = 6 + R() * 26;
+        g.fillStyle = 'rgba(' + Math.round(v) + ',' + Math.round(v + 2) + ',' + Math.round(v - 2) + ',' + (0.04 + R() * 0.07) + ')';
+        var s = 14 + R() * 40;
         g.fillRect(R() * w, R() * h, s, s);
       }
       // بقع زيت خفيفة
@@ -269,29 +269,29 @@
   function claddingTex() {
     // كسوة معدنية: بانلات عريضة بخط حاد بينها، مش حبيبات رأسية
     return canvasTex(512, 512, function (g, w, h) {
-      g.fillStyle = '#6b7278';
+      g.fillStyle = '#7c838a';
       g.fillRect(0, 0, w, h);
       var R = rnd(23);
       var pw = 64;                       // بانل ~٠.٩م بعد التكرار
       for (var px = 0; px < w; px += pw) {
-        var v = 100 + R() * 12;
+        var v = 128 + R() * 8;
         var grad = g.createLinearGradient(px, 0, px + pw, 0);
-        grad.addColorStop(0, 'rgb(' + (v - 8) + ',' + (v - 6) + ',' + (v - 4) + ')');
-        grad.addColorStop(0.5, 'rgb(' + (v + 6) + ',' + (v + 8) + ',' + (v + 10) + ')');
-        grad.addColorStop(1, 'rgb(' + (v - 6) + ',' + (v - 4) + ',' + (v - 2) + ')');
+        grad.addColorStop(0, 'rgb(' + (v - 4) + ',' + (v - 3) + ',' + (v - 2) + ')');
+        grad.addColorStop(0.5, 'rgb(' + (v + 3) + ',' + (v + 4) + ',' + (v + 5) + ')');
+        grad.addColorStop(1, 'rgb(' + (v - 3) + ',' + (v - 2) + ',' + (v - 1) + ')');
         g.fillStyle = grad;
         g.fillRect(px, 0, pw, h);
         // خط البانل: حاد ورقيق
-        g.fillStyle = 'rgba(28,32,36,.85)';
-        g.fillRect(px, 0, 2, h);
-        g.fillStyle = 'rgba(255,255,255,.10)';
-        g.fillRect(px + 2, 0, 1, h);
+        g.fillStyle = 'rgba(40,44,48,.42)';
+        g.fillRect(px, 0, 1, h);
+        g.fillStyle = 'rgba(255,255,255,.07)';
+        g.fillRect(px + 1, 0, 1, h);
       }
       // وصلة أفقية واحدة + بقع اتساخ خفيفة
-      g.fillStyle = 'rgba(30,34,38,.5)';
-      g.fillRect(0, h * 0.52, w, 2);
+      g.fillStyle = 'rgba(40,44,48,.28)';
+      g.fillRect(0, h * 0.52, w, 1);
       for (var k = 0; k < 26; k++) {
-        g.fillStyle = 'rgba(40,44,46,' + (0.03 + R() * 0.05) + ')';
+        g.fillStyle = 'rgba(48,52,54,' + (0.015 + R() * 0.02) + ')';
         var bw = 20 + R() * 60, bh = 40 + R() * 120;
         g.fillRect(R() * w, R() * h, bw, bh);
       }

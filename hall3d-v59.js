@@ -518,30 +518,30 @@
 
     // عناصر قريبة من الكاميرا: بتدي عمق للمشهد
     // باليتة كراتين
-    box(Bm, 14.8, 0.09, 8.9, 1.2, 0.14, 1.0, COL.wood, 0.12);
+    box(Bm, 12.1, 0.09, 7.5, 1.2, 0.14, 1.0, COL.wood, 0.12);
     for (var pi = 0; pi < 3; pi++) {
-      box(Bm, 14.8, 0.02, 8.55 + pi * 0.35, 1.2, 0.04, 0.08, COL.steelDark, 0.12);
+      box(Bm, 12.1, 0.02, 7.15 + pi * 0.35, 1.2, 0.04, 0.08, COL.steelDark, 0.12);
     }
-    box(B, 14.7, 0.36, 8.85, 0.62, 0.42, 0.56, COL.cardboard, 0.15, 0.02);
-    box(B, 15.35, 0.34, 8.95, 0.5, 0.38, 0.5, COL.cardboard, -0.1);
-    box(B, 14.9, 0.78, 8.9, 0.6, 0.4, 0.54, COL.cardboard, 0.05, 0.03);
+    box(B, 12.0, 0.36, 7.45, 0.62, 0.42, 0.56, COL.cardboard, 0.15, 0.02);
+    box(B, 12.65, 0.34, 7.55, 0.5, 0.38, 0.5, COL.cardboard, -0.1);
+    box(B, 12.2, 0.78, 7.5, 0.6, 0.4, 0.54, COL.cardboard, 0.05, 0.03);
     // ترولي عدّة
-    box(B, 13.35, 0.62, 9.2, 0.7, 0.05, 0.5, COL.red);
-    box(B, 13.35, 0.36, 9.2, 0.66, 0.44, 0.46, COL.red, 0, -0.02);
-    [[13.05, 8.99], [13.65, 8.99], [13.05, 9.41], [13.65, 9.41]].forEach(function (w) {
+    box(B, 11.1, 0.62, 8.35, 0.7, 0.05, 0.5, COL.red);
+    box(B, 11.1, 0.36, 8.35, 0.66, 0.44, 0.46, COL.red, 0, -0.02);
+    [[10.8, 8.14], [11.4, 8.14], [10.8, 8.56], [11.4, 8.56]].forEach(function (w) {
       cyl(Bm, w[0], 0.07, w[1], 0.06, 0.05, COL.black, 'y', 8);
     });
-    box(Bm, 13.35, 0.86, 9.2, 0.06, 0.42, 0.06, COL.steelDark);
-    box(Bm, 13.35, 1.07, 9.2, 0.34, 0.05, 0.05, COL.steelDark);
+    box(Bm, 11.1, 0.86, 8.35, 0.06, 0.42, 0.06, COL.steelDark);
+    box(Bm, 11.1, 1.07, 8.35, 0.34, 0.05, 0.05, COL.steelDark);
     // برميل
-    cyl(Bm, 16.25, 0.44, 8.2, 0.29, 0.88, COL.drumBlue, 'y', 14, 0.02);
-    cyl(Bm, 16.25, 0.885, 8.2, 0.30, 0.02, COL.steelDark, 'y', 14);
+    cyl(Bm, 13.1, 0.44, 6.9, 0.29, 0.88, COL.drumBlue, 'y', 14, 0.02);
+    cyl(Bm, 13.1, 0.885, 6.9, 0.30, 0.02, COL.steelDark, 'y', 14);
     // حاجز معدني
-    [[12.35, 9.55], [13.15, 9.7]].forEach(function (bp) {
+    [[10.2, 8.9], [11.0, 9.05]].forEach(function (bp) {
       cyl(Bm, bp[0], 0.5, bp[1], 0.035, 1.0, COL.safety, 'y', 10);
       cyl(Bm, bp[0], 0.02, bp[1], 0.14, 0.04, COL.steelDark, 'y', 10);
     });
-    box(Bm, 12.75, 0.92, 9.62, 0.9, 0.06, 0.05, COL.safety, -0.16);
+    box(Bm, 10.6, 0.92, 8.98, 0.9, 0.06, 0.05, COL.safety, -0.16);
     g.add(B.mesh({ roughness: 0.7, metalness: 0.2, envMapIntensity: 0.6 }));
     g.add(Bm.mesh({ roughness: 0.32, metalness: 0.88, envMapIntensity: 1.25 }));
     screens.forEach(function (s) { g.add(s); });
@@ -826,9 +826,9 @@
   function blobTexture() {
     return P.canvasTex(128, 128, function (g, w, h) {
       var grad = g.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2);
-      grad.addColorStop(0, 'rgba(0,0,0,0.92)');
-      grad.addColorStop(0.45, 'rgba(0,0,0,0.55)');
-      grad.addColorStop(0.75, 'rgba(0,0,0,0.18)');
+      grad.addColorStop(0, 'rgba(0,0,0,0.8)');
+      grad.addColorStop(0.4, 'rgba(0,0,0,0.45)');
+      grad.addColorStop(0.78, 'rgba(0,0,0,0.12)');
       grad.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = grad;
       g.fillRect(0, 0, w, h);
@@ -838,7 +838,7 @@
   function buildShadows() {
     var g = new T.Group();
     var tex = blobTexture();
-    var mat = new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 1.0, color: 0x000000 });
+    var mat = new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.72, color: 0x000000 });
     function blob(x, z, w, d, rot) {
       var m = new T.Mesh(new T.PlaneGeometry(w, d), mat);
       m.rotation.x = -Math.PI / 2;
@@ -846,9 +846,9 @@
       m.position.set(x, 0.02, z);
       g.add(m);
     }
-    blob(LINE.x0 + 3, LINE.z, 9.6, 1.7);          // خط التعبئة
-    blob(LINE.x0 + 3.55, LINE.z, 1.5, 1.5);        // قاعدة برج التعبئة
-    blob(LINE.x0 + 4.55, LINE.z, 1.5, 1.4);        // قاعدة برج التغطية
+    blob(LINE.x0 + 3, LINE.z, 9.6, 1.25);         // خط التعبئة
+    blob(LINE.x0 + 3.55, LINE.z, 1.15, 1.1);       // قاعدة برج التعبئة
+    blob(LINE.x0 + 4.55, LINE.z, 1.1, 1.0);        // قاعدة برج التغطية
     blob(4.6, 5.2, 1.9, 1.9);                     // الخزان
     blob(6.2, 6.5, 1.5, 1.0);                     // المضخة
     [17.4, 18.5, 19.6, 23.6].forEach(function (x) { blob(x, 0.75, 1.2, 1.0); });
@@ -860,10 +860,10 @@
     blob(24.6, 11.2, 1.6, 1.4);
     blob(23.4, 11.3, 1.6, 1.4);
     blob(20.6, 14.0, 1.6, 1.4);
-    blob(14.8, 8.9, 1.6, 1.3);
-    blob(13.35, 9.2, 1.0, 0.8);
-    blob(16.25, 8.2, 0.9, 0.9);
-    blob(12.75, 9.62, 1.2, 0.5);
+    blob(12.1, 7.5, 1.5, 1.2);
+    blob(11.1, 8.35, 0.95, 0.8);
+    blob(13.1, 6.9, 0.85, 0.85);
+    blob(10.6, 8.98, 1.1, 0.5);
     blob(19.8, 11.5, 4.2, 2.8);
     blob(25.2, 9.9, 1.5, 0.7);
     return g;
@@ -970,10 +970,10 @@
       [8.4, 6.3, 5.4, 8.4, 0.9, 5.2, 2.3],
       [10.6, 6.3, 5.3, 10.6, 0.9, 5.2, 2.6],
       [13.0, 6.3, 5.4, 13.0, 0.9, 5.2, 2.3],
-      [16.6, 6.2, 6.6, 16.6, 0.8, 6.6, 1.6]
+      [16.6, 6.2, 6.6, 16.6, 0.8, 6.6, 1.35]
     ];
     spots.forEach(function (p) {
-      var sp = new T.SpotLight(0xffe7c4, p[6], 12, 0.4, 0.9, 0);
+      var sp = new T.SpotLight(0xffe7c4, p[6], 11, 0.33, 0.85, 0);
       sp.position.set(p[0], p[1], p[2]);
       sp.target.position.set(p[3], p[4], p[5]);
       scene.add(sp); scene.add(sp.target);
