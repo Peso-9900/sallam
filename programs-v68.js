@@ -219,6 +219,47 @@ var ST_ANALOG = [
     'MW10 := INT(pct);'
   ].join("\n");
 
+  var ST_ARRAY = [
+    '(* Shift register of the last 8 bottles — array + string, same memory as the ladder *)',
+    'VAR',
+    '  hist : ARRAY[0..7] OF INT;',
+    '  i : INT;',
+    '  sum : INT;',
+    '  avg : INT;',
+    '  msg : STRING[24];',
+    'END_VAR',
+    '',
+    '(* Every finished bottle (rising edge on I0.5) pushes the level into the array *)',
+    'IF I0.5 AND NOT M1.0 THEN',
+    '  FOR i := 0 TO 6 DO',
+    '    hist[7 - i] := hist[6 - i];',
+    '  END_FOR;',
+    '  hist[0] := MW10;',
+    'END_IF;',
+    'M1.0 := I0.5;',
+    '',
+    '(* Average of the last 8 bottles *)',
+    'sum := 0;',
+    'FOR i := 0 TO 7 DO',
+    '  sum := sum + hist[i];',
+    'END_FOR;',
+    'avg := sum / 8;',
+    'MW21 := avg;',
+    '',
+    '(* The array itself, mirrored to MW30..MW37 so you can watch it live *)',
+    'MW30 := hist[0];',
+    'MW31 := hist[1];',
+    'MW32 := hist[2];',
+    'MW33 := hist[3];',
+    'MW34 := hist[4];',
+    'MW35 := hist[5];',
+    'MW36 := hist[6];',
+    'MW37 := hist[7];',
+    '',
+    'msg := \'LAST 8 BOTTLES\';',
+    'MW23 := LEN(msg);'
+  ].join('\n');
+
   function stProgram(o) {
     return {
       id: o.id, name: o.name, short: o.short, plant: o.plant || 'conveyor',
@@ -272,6 +313,20 @@ var ST_ANALOG = [
           'Q0.4': 'لمبة', 'MW10': 'المنسوب %', 'MW12': 'سرعة المضخة %', 'MW13': 'نقطة الضبط %'
         },
         src: ST_PID
+      }),
+      stProgram({
+        id: 'st-array', name: 'سجل آخر ٨ أزاز — مصفوفة ونصوص بـST', short: 'ST مصفوفة',
+        plant: 'bottling',
+        desc: 'مصفوفة ARRAY[0..7] OF INT بتخزن منسوب الخزان عند كل أزازة تخلص (حافة صاعدة على I0.5)، وكل أزازة جديدة بتزحزح القديم خطوة. المتوسط بيتحسب في MW21، وقيم المصفوفة بتتنسخ على MW30..MW37 عشان تشوفها في تبويب المشغل. وفيها STRING وLEN.',
+        note: 'شغّل الخط واستنى كل أزازة تتغطى: صف الأرقام MW30..MW37 بيتحرك خطوة، والقيمة الجديدة تدخل الأول. المتوسط في MW21. ده نفس فكرة سجل الإزاحة (shift register) اللي بتتقاس بيها آخر قياسات في أي خط حقيقي.',
+        uses: ['Q0.0', 'Q0.1', 'Q0.3', 'MW10', 'MW21', 'MW23', 'MW30', 'MW31', 'MW32', 'MW33', 'MW34', 'MW35', 'MW36', 'MW37'],
+        tags: {
+          'I0.0': 'تشغيل', 'I0.1': 'إيقاف', 'I0.2': 'أوفرلود', 'I0.3': 'أزازة تحت الفوهة',
+          'I0.4': 'الأزازة اتملت', 'I0.5': 'غطا اتقفل', 'Q0.0': 'سير', 'Q0.1': 'صمام',
+          'Q0.3': 'مضخة', 'MW10': 'المنسوب %', 'MW21': 'متوسط آخر ٨', 'MW23': 'طول النص',
+          'MW30': 'أحدث أزازة', 'MW37': 'أقدم أزازة'
+        },
+        src: ST_ARRAY
       }),
       stProgram({
         id: 'st-sequence', name: 'تسلسل بـ CASE ومؤقت', short: 'ST تسلسل',
@@ -693,5 +748,9 @@ var ST_ANALOG = [
           res('C1'))
       ]
     }
-  ].concat(stPrograms());
+  ].concat(stPrograms()).map(function (prog) {
+    // برنامج سجل الإزاحة بيستخدم خط التعبئة بالسلم + سجل المصفوفة بـST
+    if (prog.id === 'st-array') prog.rungs = bottlingRungs();
+    return prog;
+  });
 });

@@ -31,7 +31,7 @@
   var KW = {};
   ('PROGRAM VAR END_VAR BOOL INT DINT REAL IF THEN ELSIF ELSE END_IF CASE OF END_CASE ' +
    'FOR TO BY DO END_FOR WHILE END_WHILE REPEAT UNTIL END_REPEAT EXIT CONTINUE ' +
-   'AND OR XOR NOT MOD TRUE FALSE RETURN').split(' ').forEach(function (k) { KW[k] = true; });
+   'AND OR XOR NOT MOD TRUE FALSE RETURN ARRAY OF STRING').split(' ').forEach(function (k) { KW[k] = true; });
 
   var FB_TYPES = { TON: 1, TOF: 1, CTU: 1, CTD: 1, R_TRIG: 1, F_TRIG: 1, RS: 1, SR: 1, PID: 1 };
 
@@ -119,13 +119,27 @@
         else push('id', id, l0, c0);
         continue;
       }
+      // نص بين علامتي تنصيص مفردة: 'ABC'
+      if (ch === "'") {
+        var sv = '';
+        i++; col++;
+        while (i < n && src[i] !== "'") {
+          if (src[i] === '\n') throw { line: l0, col: c0, msg: 'نص مفتوح ومش مقفول بعلامة تنصيص' };
+          sv += src[i++]; col++;
+        }
+        if (i >= n) throw { line: l0, col: c0, msg: 'نص مفتوح ومش مقفول بعلامة تنصيص' };
+        i++; col++;
+        push('str', sv, l0, c0);
+        continue;
+      }
       // عمليات مركبة
       var two = src.substr(i, 2);
+      if (two === '..') { push('op', '..', l0, c0); i += 2; col += 2; continue; }
       if (two === ':=') { push('op', ':=', l0, c0); i += 2; col += 2; continue; }
       if (two === '<=' || two === '>=' || two === '<>' || two === '**') {
         push('op', two, l0, c0); i += 2; col += 2; continue;
       }
-      if ('+-*/()<>=;,:.'.indexOf(ch) >= 0) {
+      if ('+-*/()<>=;,:.[]'.indexOf(ch) >= 0) {
         push('op', ch, l0, c0); i++; col++; continue;
       }
       throw { line: l0, col: c0, msg: 'رمز مش مفهوم: ' + ch };
@@ -181,6 +195,44 @@
         var t = this.expectId();
         this.expectOp(':');
         var ty = this.peek();
+        if (ty.t === 'kw' && ty.v === 'ARRAY') {
+          this.next();
+          this.expectOp('[');
+          var loT = this.peek();
+          if (loT.t !== 'num') throw { line: loT.line, col: loT.col, msg: 'بداية المصفوفة لازم تكون رقم' };
+          this.next();
+          this.expectOp('..');
+          var hiT = this.peek();
+          if (hiT.t !== 'num') throw { line: hiT.line, col: hiT.col, msg: 'نهاية المصفوفة لازم تكون رقم' };
+          this.next();
+          this.expectOp(']');
+          if (!this.isKw('OF')) throw { line: this.peek().line, col: this.peek().col, msg: 'المصفوفة محتاجة OF ونوع العنصر' };
+          this.next();
+          var et = this.peek();
+          if (!(et.t === 'kw' && (et.v === 'INT' || et.v === 'DINT' || et.v === 'REAL'))) {
+            throw { line: et.line, col: et.col, msg: 'نوع عناصر المصفوفة لازم يكون INT أو DINT أو REAL' };
+          }
+          this.next();
+          if (hiT.v < loT.v) throw { line: hiT.line, col: hiT.col, msg: 'نهاية المصفوفة أصغر من بدايتها' };
+          this.expectOp(';');
+          vars.push({ name: t.v, type: 'ARRAY', lo: loT.v, hi: hiT.v, elem: et.v, line: t.line });
+          continue;
+        }
+        if (ty.t === 'kw' && ty.v === 'STRING') {
+          this.next();
+          var slen = 32;
+          if (this.isOp('[')) {
+            this.next();
+            var sn = this.peek();
+            if (sn.t !== 'num') throw { line: sn.line, col: sn.col, msg: 'طول النص لازم يكون رقم' };
+            this.next();
+            slen = sn.v;
+            this.expectOp(']');
+          }
+          this.expectOp(';');
+          vars.push({ name: t.v, type: 'STRING', len: slen, line: t.line });
+          continue;
+        }
         var isType = (ty.t === 'kw' && (ty.v === 'BOOL' || ty.v === 'INT' || ty.v === 'DINT' || ty.v === 'REAL')) ||
           (ty.t === 'id' && FB_TYPES[String(ty.v).toUpperCase()]);
         if (!isType) {
@@ -323,8 +375,10 @@
       for (;;) {
         var lo = this.parseExpr();
         var hi = null;
-        if (this.isOp('.')) { /* مجال a..b */ }
-        if (this.peek().t === 'op' && this.peek().v === '.') {
+        if (this.isOp('..')) {
+          this.next();
+          hi = this.parseExpr();
+        } else if (this.peek().t === 'op' && this.peek().v === '.') {
           this.next();
           if (this.isOp('.')) this.next();
           hi = this.parseExpr();
@@ -352,7 +406,7 @@
     if (!(t.t === 'num' || t.t === 'id' || t.t === 'addr')) return false;
     var n = this.peek(1);
     if (!n || n.t !== 'op') return false;
-    return n.v === ':' || n.v === ',' || n.v === '.';
+    return n.v === ':' || n.v === ',' || n.v === '.' || n.v === '..';
   };
 
   Parser.prototype.parseFor = function () {
@@ -513,8 +567,15 @@
         var f = this.expectId();
         return { k: 'field', base: { k: 'name', name: t.v, line: t.line }, field: f.v.toUpperCase(), line: t.line };
       }
+      if (this.isOp('[')) {
+        this.next();
+        var ix = this.parseExpr();
+        this.expectOp(']');
+        return { k: 'index', base: { k: 'name', name: t.v, line: t.line }, index: ix, line: t.line };
+      }
       return { k: 'name', name: t.v, line: t.line };
     }
+    if (t.t === 'str') { this.next(); return { k: 'str', v: t.v, line: t.line }; }
     throw { line: t.line, col: t.col, msg: 'تعبير مش مكتمل' };
   };
 
@@ -552,11 +613,29 @@
     this.lastError = null;
     this.exited = false;
     var self = this;
+    this.arr = Object.create(null);
+    this.arrInfo = Object.create(null);
+    this.str = Object.create(null);
     (this.ast.vars || []).forEach(function (v) {
-      self.varTypes[String(v.name).toUpperCase()] = v.type;
+      var upName = String(v.name).toUpperCase();
+      if (v.type === 'ARRAY') {
+        var len = v.hi - v.lo + 1;
+        var a = new Array(len);
+        for (var ai = 0; ai < len; ai++) a[ai] = 0;
+        self.arr[upName] = a;
+        self.arrInfo[upName] = { lo: v.lo, hi: v.hi, elem: v.elem };
+        self.varTypes[upName] = v.elem;
+        return;
+      }
+      if (v.type === 'STRING') {
+        self.str[upName] = '';
+        self.varTypes[upName] = 'STRING';
+        return;
+      }
+      self.varTypes[upName] = v.type;
       var init = v.init ? evalExpr(self, null, v.init) : 0;
       if (v.type === 'BOOL') init = init ? 1 : 0;
-      self.vars[v.name.toUpperCase()] = init;
+      self.vars[upName] = init;
     });
     (this.ast.fbs || []).forEach(function (f) {
       self.fb[f.name.toUpperCase()] = { type: f.type, en: 0, acc: 0, dn: 0, prev: 0, q1: 0, key: f.name.toUpperCase() };
@@ -572,6 +651,10 @@
     if (e.k === 'name') {
       var ty = rt.varTypes && rt.varTypes[String(e.name).toUpperCase()];
       return ty === 'REAL';
+    }
+    if (e.k === 'index') {
+      var ity = rt.varTypes && rt.varTypes[String(e.base.name).toUpperCase()];
+      return ity === 'REAL';
     }
     if (e.k === 'addr') return /^MD\d+$/i.test(String(e.v));
     if (e.k === 'fn') return e.name === 'REAL' || (e.args && e.args.some(function (a) { return isRealExpr(rt, a); }));
@@ -599,6 +682,7 @@
   function lookupName(rt, engine, name) {
     var up = String(name).toUpperCase();
     if (isAddrName(up)) return readAddr(engine, up);
+    if (rt.str && up in rt.str) return rt.str[up];
     if (up in rt.vars) return rt.vars[up];
     if (up in rt.fb) return rt.fb[up].dn ? 1 : 0;
     return undefined;
@@ -607,6 +691,18 @@
   function evalExpr(rt, engine, e) {
     switch (e.k) {
       case 'num': return e.v;
+      case 'str': return e.v;
+      case 'index': {
+        var an = String(e.base.name).toUpperCase();
+        var av = rt.arr[an];
+        if (!av) throw { line: e.line, msg: 'مصفوفة مش معروفة: ' + e.base.name };
+        var info = rt.arrInfo[an];
+        var ix = toInt(evalExpr(rt, engine, e.index));
+        if (ix < info.lo || ix > info.hi) {
+          throw { line: e.line, msg: 'فهرس ' + ix + ' بره حدود ' + e.base.name + ' [' + info.lo + '..' + info.hi + ']' };
+        }
+        return av[ix - info.lo];
+      }
       case 'addr': return engine ? readAddr(engine, e.v) : 0;
       case 'name': {
         if (!engine) {
@@ -677,6 +773,15 @@
           case 'LIMIT': return Math.min(Math.max(a1, a0), a2);
           case 'INT': case 'DINT': return toInt(a0);
           case 'REAL': return Number(a0);
+          case 'LEN': {
+            var lv = e.args[0] ? evalExpr(rt, engine, e.args[0]) : '';
+            return String(lv == null ? '' : lv).length;
+          }
+          case 'CONCAT': {
+            var c0 = e.args[0] ? evalExpr(rt, engine, e.args[0]) : '';
+            var c1 = e.args[1] ? evalExpr(rt, engine, e.args[1]) : '';
+            return String(c0 == null ? '' : c0) + String(c1 == null ? '' : c1);
+          }
           case 'SET': if (engine) writeAddr(engine, e.args[0].v, 1); return 1;
           case 'RST': if (engine) writeAddr(engine, e.args[0].v, 0); return 0;
           default: throw { line: e.line, msg: 'دالة مش معروفة: ' + f };
@@ -690,8 +795,22 @@
     if (t.k === 'name') {
       var up = String(t.name).toUpperCase();
       if (isAddrName(up)) { writeAddr(engine, up, val); return; }
+      if (up in rt.str) { rt.str[up] = String(val == null ? '' : val); return; }
+      if (up in rt.arr) throw { line: t.line, msg: 'مصفوفة ' + t.name + ' محتاجة فهرس: ' + t.name + '[0] := ...' };
       if (!(up in rt.vars)) throw { line: t.line, msg: 'اسم مش معروف: ' + t.name };
       rt.vars[up] = val;
+      return;
+    }
+    if (t.k === 'index') {
+      var an = String(t.base.name).toUpperCase();
+      var av = rt.arr[an];
+      if (!av) throw { line: t.line, msg: 'مصفوفة مش معروفة: ' + t.base.name };
+      var info = rt.arrInfo[an];
+      var ix = toInt(evalExpr(rt, engine, t.index));
+      if (ix < info.lo || ix > info.hi) {
+        throw { line: t.line, msg: 'فهرس ' + ix + ' بره حدود ' + t.base.name + ' [' + info.lo + '..' + info.hi + ']' };
+      }
+      av[ix - info.lo] = info.elem === 'REAL' ? Number(val) : toInt(val);
       return;
     }
     if (t.k === 'field') {
@@ -716,7 +835,7 @@
       return dflt;
     };
     var slot = engineSlot(engine, name, inst.type);
-    var IN = get('IN', get('CU', get('CD', 0)));
+    var IN = get('IN', get('CLK', get('CU', get('CD', 0))));
     var PT = get('PT', get('PV', 0));
     var RESET = get('RESET', 0);
     var dt = rt.dt || 20;

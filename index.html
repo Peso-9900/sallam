@@ -417,6 +417,8 @@
         <li>تعليمات كلمات على MW: MOV و ADD و SUB و MUL و DIV و MOD و NEG و ABS و SQRT.</li>
         <li>تعليمات بت على MW: SHL و SHR و ROL و ROR و WAND و WOR و WXOR و MASK، وSCALE لتحويل إشارة تناظرية.</li>
         <li>مقارنة (CMP) جوه السلم على كلمات MW.</li>
+        <li><b>مصفوفات ونصوص</b> في Structured Text: ARRAY[0..N] OF INT/REAL بفهرسة وحدود متفحّصة،
+          وSTRING مع LEN وCONCAT — وبرنامج جاهز بيسجّل آخر ٨ أزازة في مصفوفة (سجل إزاحة) على نفس خط التعبئة.</li>
         <li><b>منطقة أرقام عائمة REAL</b> (MD0–MD63) بحساب عشري حقيقي وقسمة عشرية، مع تحويلات INT/REAL،
           وقناة تناظرية خام في MW20 (٠..٢٧٦٤٨) للتحويل الهندسي (نسبة، لتر، أي وحدة).</li>
         <li><b>PID حقيقي في اللغتين</b>: بلوك PID في قائمة تعليمات السلم (PV وSP وKp وKi وKd وحدود MIN/MAX)،
@@ -438,7 +440,7 @@
         <li>مفيش اتصال بـ Modbus أو OPC UA أو أي جهاز حقيقي — الماكينة افتراضية بالكامل.</li>
         <li>مفيش حسابات ولا مشاركة برامج بين الناس (البرنامج على جهازك بس).</li>
         <li>مفيش لغات IEC التانية: Function Block Diagram وSFC وInstruction List (Structured Text موجود وشغال).</li>
-        <li>مفيش arrays ولا strings ولا أنواع مركّبة (UDT) — الأرقام العائمة موجودة في منطقة MD.</li>
+        <li>مفيش أنواع مركّبة (UDT/STRUCT) ولا مصفوفات متعددة الأبعاد — المصفوفات أحادية البعد والنصوص موجودة.</li>
         <li>مفيش محرر شاشات بالسحب — الشاشة بتتولد من البرنامج، وبناء الشاشات باليد في الطريق.</li>
         <li>مفيش forcing ولا watch table ولا cross-reference من الواجهة.</li>
       </ul>
@@ -503,9 +505,9 @@
 <script src="process.js?v=68"></script>
 <script src="line.js?v=68"></script>
 <script src="bottling-v68.js?v=72"></script>
-<script src="st-v68.js?v=72"></script>
+<script src="st-v68.js?v=75"></script>
 <script src="sim.js?v=73"></script>
-<script src="programs-v68.js?v=74"></script>
+<script src="programs-v68.js?v=75"></script>
 <script src="verify.js?v=68"></script>
 <script src="projects.js?v=68"></script>
 <script src="hmi.js?v=68"></script>
