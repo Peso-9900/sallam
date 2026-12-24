@@ -233,12 +233,12 @@
 
   function floorTex() {
     return canvasTex(512, 512, function (g, w, h) {
-      g.fillStyle = '#5c5f58';
+      g.fillStyle = '#3c3f3a';
       g.fillRect(0, 0, w, h);
       var R = rnd(7);
       // تفاوت لوني في الخرسانة
       for (var i = 0; i < 2600; i++) {
-        var v = 74 + R() * 34;
+        var v = 46 + R() * 26;
         g.fillStyle = 'rgba(' + Math.round(v) + ',' + Math.round(v + 2) + ',' + Math.round(v - 2) + ',' + (0.05 + R() * 0.12) + ')';
         var s = 6 + R() * 26;
         g.fillRect(R() * w, R() * h, s, s);
@@ -250,25 +250,52 @@
         g.ellipse(R() * w, R() * h, 10 + R() * 30, 8 + R() * 22, R() * 3, 0, Math.PI * 2);
         g.fill();
       }
+      // تفاوت بين الصبات: بقع كبيرة فاتحة وغامقة
+      for (var q = 0; q < 7; q++) {
+        var cx2 = R() * w, cy2 = R() * h, rr = 60 + R() * 120;
+        var pg = g.createRadialGradient(cx2, cy2, 4, cx2, cy2, rr);
+        var up = R() > 0.5;
+        pg.addColorStop(0, up ? 'rgba(96,99,92,.16)' : 'rgba(38,40,36,.22)');
+        pg.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = pg; g.fillRect(cx2 - rr, cy2 - rr, rr * 2, rr * 2);
+      }
       // خطوط فواصل الصبة
-      g.strokeStyle = 'rgba(74,76,70,.65)';
-      g.lineWidth = 2;
+      g.strokeStyle = 'rgba(30,32,28,.75)';
+      g.lineWidth = 3;
       g.strokeRect(1, 1, w - 2, h - 2);
     }, 6, 4);
   }
 
   function claddingTex() {
-    return canvasTex(64, 256, function (g, w, h) {
-      var grad = g.createLinearGradient(0, 0, w, 0);
-      grad.addColorStop(0, '#474e55');
-      grad.addColorStop(0.45, '#69727a');
-      grad.addColorStop(0.55, '#767f87');
-      grad.addColorStop(1, '#434a52');
-      g.fillStyle = grad;
+    // كسوة معدنية: بانلات عريضة بخط حاد بينها، مش حبيبات رأسية
+    return canvasTex(512, 512, function (g, w, h) {
+      g.fillStyle = '#6b7278';
       g.fillRect(0, 0, w, h);
-      g.fillStyle = 'rgba(60,66,72,.35)';
-      for (var x = 0; x < w; x += 8) g.fillRect(x, 0, 1, h);
-    }, 18, 1);
+      var R = rnd(23);
+      var pw = 64;                       // بانل ~٠.٩م بعد التكرار
+      for (var px = 0; px < w; px += pw) {
+        var v = 100 + R() * 12;
+        var grad = g.createLinearGradient(px, 0, px + pw, 0);
+        grad.addColorStop(0, 'rgb(' + (v - 8) + ',' + (v - 6) + ',' + (v - 4) + ')');
+        grad.addColorStop(0.5, 'rgb(' + (v + 6) + ',' + (v + 8) + ',' + (v + 10) + ')');
+        grad.addColorStop(1, 'rgb(' + (v - 6) + ',' + (v - 4) + ',' + (v - 2) + ')');
+        g.fillStyle = grad;
+        g.fillRect(px, 0, pw, h);
+        // خط البانل: حاد ورقيق
+        g.fillStyle = 'rgba(28,32,36,.85)';
+        g.fillRect(px, 0, 2, h);
+        g.fillStyle = 'rgba(255,255,255,.10)';
+        g.fillRect(px + 2, 0, 1, h);
+      }
+      // وصلة أفقية واحدة + بقع اتساخ خفيفة
+      g.fillStyle = 'rgba(30,34,38,.5)';
+      g.fillRect(0, h * 0.52, w, 2);
+      for (var k = 0; k < 26; k++) {
+        g.fillStyle = 'rgba(40,44,46,' + (0.03 + R() * 0.05) + ')';
+        var bw = 20 + R() * 60, bh = 40 + R() * 120;
+        g.fillRect(R() * w, R() * h, bw, bh);
+      }
+    }, 3.5, 2);
   }
 
   function gratingTex() {

@@ -26,8 +26,8 @@
     // أرضية خرسانة (خامة عليها تفاوت لوني)
     var floorGeo = new T.PlaneGeometry(W, D, 1, 1);
     var floorMat = new T.MeshStandardMaterial({
-      map: P.floorTex(), roughness: 0.92, metalness: 0.04, color: 0x8f938b,
-      bumpMap: P.bumpTex(11, 3), bumpScale: 0.05, envMapIntensity: 0.16
+      map: P.floorTex(), roughness: 0.95, metalness: 0.03, color: 0xa9ada6,
+      bumpMap: P.bumpTex(11, 3), bumpScale: 0.06, envMapIntensity: 0.09
     });
     var floor = new T.Mesh(floorGeo, floorMat);
     floor.rotation.x = -Math.PI / 2;
@@ -515,6 +515,33 @@
     box(B, 15.9, 0.22, 6.9, 0.9, 0.44, 0.7, COL.cardboard, 0.12);
     box(B, 15.9, 0.66, 6.9, 0.85, 0.42, 0.65, COL.cardboard, -0.08, 0.02);
     box(B, 17.1, 0.18, 7.3, 0.7, 0.36, 0.6, COL.cardboard, -0.2);
+
+    // عناصر قريبة من الكاميرا: بتدي عمق للمشهد
+    // باليتة كراتين
+    box(Bm, 14.8, 0.09, 8.9, 1.2, 0.14, 1.0, COL.wood, 0.12);
+    for (var pi = 0; pi < 3; pi++) {
+      box(Bm, 14.8, 0.02, 8.55 + pi * 0.35, 1.2, 0.04, 0.08, COL.steelDark, 0.12);
+    }
+    box(B, 14.7, 0.36, 8.85, 0.62, 0.42, 0.56, COL.cardboard, 0.15, 0.02);
+    box(B, 15.35, 0.34, 8.95, 0.5, 0.38, 0.5, COL.cardboard, -0.1);
+    box(B, 14.9, 0.78, 8.9, 0.6, 0.4, 0.54, COL.cardboard, 0.05, 0.03);
+    // ترولي عدّة
+    box(B, 13.35, 0.62, 9.2, 0.7, 0.05, 0.5, COL.red);
+    box(B, 13.35, 0.36, 9.2, 0.66, 0.44, 0.46, COL.red, 0, -0.02);
+    [[13.05, 8.99], [13.65, 8.99], [13.05, 9.41], [13.65, 9.41]].forEach(function (w) {
+      cyl(Bm, w[0], 0.07, w[1], 0.06, 0.05, COL.black, 'y', 8);
+    });
+    box(Bm, 13.35, 0.86, 9.2, 0.06, 0.42, 0.06, COL.steelDark);
+    box(Bm, 13.35, 1.07, 9.2, 0.34, 0.05, 0.05, COL.steelDark);
+    // برميل
+    cyl(Bm, 16.25, 0.44, 8.2, 0.29, 0.88, COL.drumBlue, 'y', 14, 0.02);
+    cyl(Bm, 16.25, 0.885, 8.2, 0.30, 0.02, COL.steelDark, 'y', 14);
+    // حاجز معدني
+    [[12.35, 9.55], [13.15, 9.7]].forEach(function (bp) {
+      cyl(Bm, bp[0], 0.5, bp[1], 0.035, 1.0, COL.safety, 'y', 10);
+      cyl(Bm, bp[0], 0.02, bp[1], 0.14, 0.04, COL.steelDark, 'y', 10);
+    });
+    box(Bm, 12.75, 0.92, 9.62, 0.9, 0.06, 0.05, COL.safety, -0.16);
     g.add(B.mesh({ roughness: 0.7, metalness: 0.2, envMapIntensity: 0.6 }));
     g.add(Bm.mesh({ roughness: 0.32, metalness: 0.88, envMapIntensity: 1.25 }));
     screens.forEach(function (s) { g.add(s); });
@@ -572,6 +599,29 @@
     box(B, stx, 1.05, z, 0.34, 0.04, 0.44, COL.steelDark);        // صينية التنقيط
     // خرطوم المنتج من العارضة للفوهة
     cyl(Bm, stx + 0.12, 1.95, z, 0.018, 0.5, COL.white, 'y', 8);
+    // جسم البرج: هاوزنج + خراطيم + حساسات + بوكس كنترول بشاشة + بانل حماية
+    box(B, stx, 2.62, z, 0.46, 0.34, 0.4, COL.steel, 0, 0.03);
+    box(Bm, stx, 2.44, z, 0.48, 0.04, 0.42, COL.steelDark);
+    box(Bm, stx, 2.80, z, 0.40, 0.03, 0.34, COL.steelDark);
+    // خرطومين نازلين من الهاوزنج للفوهة
+    pipeSeg(Bm, [stx - 0.1, 2.5, z + 0.14], [stx - 0.1, 1.72, z + 0.06], 0.026, COL.black, 0);
+    pipeSeg(Bm, [stx + 0.1, 2.5, z - 0.12], [stx + 0.08, 1.86, z - 0.02], 0.02, COL.white, 0);
+    // حساس على ذراع: قضيب رفيع + رأس
+    cyl(Bm, stx + 0.22, 1.9, z - 0.3, 0.012, 0.42, COL.steel, 'y', 6);
+    box(Bm, stx + 0.22, 2.12, z - 0.3, 0.07, 0.09, 0.07, COL.black);
+    cyl(Bm, stx - 0.22, 1.78, z + 0.28, 0.012, 0.3, COL.steel, 'y', 6);
+    box(Bm, stx - 0.22, 1.94, z + 0.28, 0.06, 0.08, 0.06, COL.paintGreen);
+    // بوكس كنترول صغير بشاشة
+    box(B, stx + 0.34, 1.5, z + 0.44, 0.22, 0.3, 0.12, COL.steelDark);
+    var fs = new T.Mesh(new T.PlaneGeometry(0.14, 0.1),
+      new T.MeshStandardMaterial({ color: 0x0d1b26, emissive: 0x2f8fb5, emissiveIntensity: 0.8, roughness: 0.3 }));
+    fs.position.set(stx + 0.34, 1.56, z + 0.505);
+    g.add(fs);
+    cyl(Bm, stx + 0.34, 1.12, z + 0.44, 0.014, 0.5, COL.steelDark, 'y', 6);
+    // بانل حماية شفاف قدام رأس التعبئة
+    var gp = new T.Mesh(new T.PlaneGeometry(0.5, 0.5), guardMat);
+    gp.position.set(stx + 0.02, 1.62, z + 0.34);
+    g.add(gp);
 
     // برج التغطية + مخزن الأغطية
     var capx = x0 + 4.55;
@@ -581,6 +631,14 @@
     box(Bm, capx, 2.32, z, 0.16, 0.36, 0.16, COL.paintBlue);
     cyl(Bm, capx + 0.18, 2.25, z, 0.09, 0.3, COL.steel, 'y', 10);   // مخزن أغطية
     box(B, capx + 0.18, 2.44, z, 0.2, 0.05, 0.2, COL.steelDark);
+    // تفاصيل برج التغطية: هاوزنج، خرطوم هواء، حساس، بوكس صغير
+    box(B, capx, 2.55, z, 0.4, 0.3, 0.34, COL.steel, 0, 0.03);
+    box(Bm, capx, 2.38, z, 0.42, 0.04, 0.36, COL.steelDark);
+    pipeSeg(Bm, [capx - 0.12, 2.42, z + 0.1], [capx - 0.12, 1.66, z + 0.05], 0.022, COL.black, 0);
+    cyl(Bm, capx + 0.26, 1.72, z + 0.26, 0.012, 0.34, COL.steel, 'y', 6);
+    box(Bm, capx + 0.26, 1.9, z + 0.26, 0.06, 0.08, 0.06, COL.black);
+    box(B, capx - 0.3, 1.42, z - 0.42, 0.2, 0.26, 0.11, COL.steelDark);
+    cyl(Bm, capx - 0.3, 1.06, z - 0.42, 0.013, 0.46, COL.steelDark, 'y', 6);
 
     // خزان التغذية: ٨٠ لتر (قطر ١.١م × ١.٩م ارتفاع)
     var tx = 4.6, tz = 5.2;
@@ -768,8 +826,9 @@
   function blobTexture() {
     return P.canvasTex(128, 128, function (g, w, h) {
       var grad = g.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2);
-      grad.addColorStop(0, 'rgba(0,0,0,0.55)');
-      grad.addColorStop(0.55, 'rgba(0,0,0,0.25)');
+      grad.addColorStop(0, 'rgba(0,0,0,0.92)');
+      grad.addColorStop(0.45, 'rgba(0,0,0,0.55)');
+      grad.addColorStop(0.75, 'rgba(0,0,0,0.18)');
       grad.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = grad;
       g.fillRect(0, 0, w, h);
@@ -779,15 +838,17 @@
   function buildShadows() {
     var g = new T.Group();
     var tex = blobTexture();
-    var mat = new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.85 });
+    var mat = new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 1.0, color: 0x000000 });
     function blob(x, z, w, d, rot) {
       var m = new T.Mesh(new T.PlaneGeometry(w, d), mat);
       m.rotation.x = -Math.PI / 2;
       if (rot) m.rotation.z = rot;
-      m.position.set(x, 0.015, z);
+      m.position.set(x, 0.02, z);
       g.add(m);
     }
-    blob(LINE.x0 + 3, LINE.z, 9.6, 1.5);          // خط التعبئة
+    blob(LINE.x0 + 3, LINE.z, 9.6, 1.7);          // خط التعبئة
+    blob(LINE.x0 + 3.55, LINE.z, 1.5, 1.5);        // قاعدة برج التعبئة
+    blob(LINE.x0 + 4.55, LINE.z, 1.5, 1.4);        // قاعدة برج التغطية
     blob(4.6, 5.2, 1.9, 1.9);                     // الخزان
     blob(6.2, 6.5, 1.5, 1.0);                     // المضخة
     [17.4, 18.5, 19.6, 23.6].forEach(function (x) { blob(x, 0.75, 1.2, 1.0); });
@@ -799,6 +860,10 @@
     blob(24.6, 11.2, 1.6, 1.4);
     blob(23.4, 11.3, 1.6, 1.4);
     blob(20.6, 14.0, 1.6, 1.4);
+    blob(14.8, 8.9, 1.6, 1.3);
+    blob(13.35, 9.2, 1.0, 0.8);
+    blob(16.25, 8.2, 0.9, 0.9);
+    blob(12.75, 9.62, 1.2, 0.5);
     blob(19.8, 11.5, 4.2, 2.8);
     blob(25.2, 9.9, 1.5, 0.7);
     return g;
@@ -891,24 +956,24 @@
 
     // بيئة + إضاءة: بقع نور فوق الخط وسواد بينها، مش غسيل عام
     buildEnv(renderer, scene);
-    scene.add(new T.HemisphereLight(0xb9c9d6, 0x14171a, 0.07));
-    var key = new T.DirectionalLight(0xffeed4, 0.16);
+    scene.add(new T.HemisphereLight(0xb9c9d6, 0x14171a, 0.05));
+    var key = new T.DirectionalLight(0xffeed4, 0.1);
     key.position.set(9, 16, 7);
     scene.add(key);
-    var fill = new T.DirectionalLight(0xa9c6dc, 0.2);
+    var fill = new T.DirectionalLight(0xa9c6dc, 0.13);
     fill.position.set(22, 7.5, 16);
     scene.add(fill);
     scene.add(new T.AmbientLight(0xffffff, 0.012));
 
     // ٤ كشافات دافية فوق الخط: بقعة نور على الأرض وسواد بينها
     var spots = [
-      [8.4, 6.3, 5.4, 8.4, 0.9, 5.2, 2.6],
-      [10.6, 6.3, 5.3, 10.6, 0.9, 5.2, 2.95],
-      [13.0, 6.3, 5.4, 13.0, 0.9, 5.2, 2.6],
-      [16.6, 6.2, 6.6, 16.6, 0.8, 6.6, 1.85]
+      [8.4, 6.3, 5.4, 8.4, 0.9, 5.2, 2.3],
+      [10.6, 6.3, 5.3, 10.6, 0.9, 5.2, 2.6],
+      [13.0, 6.3, 5.4, 13.0, 0.9, 5.2, 2.3],
+      [16.6, 6.2, 6.6, 16.6, 0.8, 6.6, 1.6]
     ];
     spots.forEach(function (p) {
-      var sp = new T.SpotLight(0xffe7c4, p[6], 15, 0.52, 0.8, 0);
+      var sp = new T.SpotLight(0xffe7c4, p[6], 12, 0.4, 0.9, 0);
       sp.position.set(p[0], p[1], p[2]);
       sp.target.position.set(p[3], p[4], p[5]);
       scene.add(sp); scene.add(sp.target);

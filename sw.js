@@ -1,6 +1,6 @@
 /* سَلَّم — Service Worker
    التطبيق كله بيتخزّن على الجهاز، فبيشتغل من غير نت بعد أول فتحة. */
-const VERSION = 'sallam-v57';
+const VERSION = 'sallam-v58';
 const ASSETS = [
   './',
   './index.html',
@@ -38,8 +38,8 @@ const ASSETS = [
   './programs.js',
   './verify.js',
   './projects.js',
-  './hall3d-parts.js?v=57',
-  './hall3d.js?v=57',
+  './hall3d-parts-v58.js?v=58',
+  './hall3d-v58.js?v=58',
   './app.js',
   './manifest.webmanifest',
   './fonts/fonts.css',
