@@ -11,11 +11,11 @@
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory(require('./engine.js'), require('./plant.js'), require('./process.js'), require('./line.js'));
+    module.exports = factory(require('./engine.js'), require('./plant.js'), require('./process.js'), require('./line.js'), require('./bottling.js'));
   } else {
-    root.PlcSim = factory(root.Plc, root.PlcPlant, root.PlcProcess, root.PlcLine);
+    root.PlcSim = factory(root.Plc, root.PlcPlant, root.PlcProcess, root.PlcLine, root.PlcBottling);
   }
-})(typeof self !== 'undefined' ? self : globalThis, function (Plc, PlcPlant, PlcProcess, PlcLine) {
+})(typeof self !== 'undefined' ? self : globalThis, function (Plc, PlcPlant, PlcProcess, PlcLine, PlcBottling) {
   'use strict';
 
   var SPEEDS = [0.25, 0.5, 1, 2, 5];
@@ -36,6 +36,7 @@
     var stepMs = opts.stepMs || 20;
 
     function makePlant(kind) {
+      if (kind === 'bottling' && PlcBottling) return PlcBottling.createBottlingPlant();
       if (kind === 'line' && PlcLine) return PlcLine.createLinePlant();
       if (kind === 'process' && PlcProcess) return PlcProcess.createProcessPlant();
       return PlcPlant.createPlant();
@@ -103,7 +104,8 @@
     // مربوط ببت M أو Q = كتابة في ذاكرة الـ PLC زي أي HMI حقيقي
     sim.writeBit = function (addr, v) {
       var a = String(addr || '').toUpperCase().trim();
-      var name = INPUT_TO_PLANT[a];
+      var map = (sim.plant && sim.plant.inputMap) || INPUT_TO_PLANT;
+      var name = map[a];
       if (name) {
         if (v) sim.plant.press(name); else sim.plant.release(name);
         return true;
@@ -250,6 +252,7 @@
         live: live,
         rungLive: rungLive,
         plantKind: sim.plantKind,
+        bottling: (sim.plantKind === 'bottling' && sim.plant.snapshot) ? sim.plant.snapshot() : null,
         line: (sim.plantKind === 'line' && sim.plant.lineSnapshot) ? sim.plant.lineSnapshot() : null,
         process: sim.plantKind === 'process' ? {
           level: s.level, levelPct: s.levelPct, volume: s.volume,
@@ -261,7 +264,13 @@
         } : null,
         plant: {
           rpm: s.rpm || 0, angle: s.angle || 0, fanAngle: s.fanAngle || 0,
-          parts: (s.parts || []).map(function (p) { return { id: p.id, x: p.x }; }),
+          parts: (sim.plantKind === 'bottling' && s.bottles)
+            ? s.bottles.map(function (b) {
+                var span = (PlcBottling && PlcBottling.DIM) ? (PlcBottling.DIM.BELT_END - PlcBottling.DIM.BELT_START) : 6.9;
+                var st = (PlcBottling && PlcBottling.DIM) ? PlcBottling.DIM.BELT_START : -0.45;
+                return { id: b.id, x: (b.x - st) / span, fill: b.fill, cap: b.cap ? 1 : 0 };
+              })
+            : (s.parts || []).map(function (p) { return { id: p.id, x: p.x }; }),
           motor: s.motor ? 1 : 0, conveyor: s.conveyor ? 1 : 0,
           fan: s.fan ? 1 : 0, lamp: s.lamp ? 1 : 0,
           ins: { start: pl.ins.start ? 1 : 0, stop: pl.ins.stop ? 1 : 0, overload: pl.ins.overload ? 1 : 0, reset: pl.ins.reset ? 1 : 0, sensor: pl.ins.sensor ? 1 : 0 },
