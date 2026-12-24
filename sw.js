@@ -1,6 +1,6 @@
 /* سَلَّم — Service Worker
    التطبيق كله بيتخزّن على الجهاز، فبيشتغل من غير نت بعد أول فتحة. */
-const VERSION = 'sallam-v50';
+const VERSION = 'sallam-v51';
 const ASSETS = [
   './',
   './index.html',
@@ -51,7 +51,11 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(VERSION).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    // بنجيب الملفات من الشبكة مباشرة (cache: 'reload') — من غير كده المتصفح بياخد
+    // نسخة قديمة من كاش HTTP بتاعه، والمستخدم بيفضل على محرك قديم رغم إن النسخة اتغيّرت.
+    caches.open(VERSION)
+      .then((cache) => cache.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
   );
 });
 
