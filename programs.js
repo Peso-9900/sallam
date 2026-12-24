@@ -154,6 +154,43 @@
     'MW6 := timer;'
   ].join("\n");
 
+var ST_PID = [
+    '(* PID level loop on the feed tank — analog pump speed on MW12 *)',
+    '(* PV = MW10 tank level %, SP = MW13 setpoint, OUT = MW12 pump speed % *)',
+    'VAR',
+    '  level : PID;',
+    '  outPct : INT;',
+    'END_VAR',
+    '',
+    '(* keep the line running *)',
+    'M0.0 := (I0.0 OR M0.0) AND NOT I0.1 AND NOT I0.2;',
+    'Q0.4 := M0.0;',
+    '',
+    '(* setpoint: 55 % unless the operator changes MW13 *)',
+    'IF MW13 = 0 THEN',
+    '  MW13 := 55;',
+    'END_IF',
+    '',
+    '(* PID: the tank drains while bottles are filled, the pump makes it up *)',
+    'level(PV := MW10, SP := MW13, KP := 2.5, KI := 0.6, KD := 0.4, MIN := 0, MAX := 100);',
+    'outPct := level.OUT;',
+    '',
+    '(* analog output -> pump speed, and the pump runs whenever the loop asks for flow *)',
+    'MW12 := outPct;',
+    'Q0.3 := outPct > 2;',
+    '',
+    '(* conveyor and valve still work so the tank actually gets drawn down *)',
+    'Q0.1 := M0.0 AND I0.3 AND NOT M0.2;',
+    'IF I0.4 THEN',
+    '  M0.2 := TRUE;',
+    'END_IF',
+    'IF M0.2 AND NOT I0.3 THEN',
+    '  M0.2 := FALSE;',
+    'END_IF',
+    'Q0.0 := M0.0 AND (NOT I0.3 OR M0.2);',
+    'MW11 := level.ERR;'
+  ].join("\n");
+
   function stProgram(o) {
     return {
       id: o.id, name: o.name, short: o.short, plant: o.plant || 'conveyor',
@@ -185,6 +222,19 @@
         uses: ['Q0.0', 'Q0.4', 'MW0'],
         tags: { 'I0.0': 'تشغيل', 'I0.1': 'إيقاف', 'I0.2': 'أوفرلود', 'Q0.0': 'موتور', 'Q0.4': 'لمبة', 'MW0': 'مرات التشغيل' },
         src: ST_MOTOR
+      }),
+      stProgram({
+        id: 'st-pid', name: 'تحكم PID على منسوب الخزان بـST', short: 'ST PID',
+        plant: 'bottling',
+        desc: 'حلقة PID حقيقية: المنسوب المقاس في MW10، نقطة الضبط في MW13، ومخرج الحلقة بيروح لسرعة المضخة في MW12 كنسبة مئوية. الحلقة بتحاول تثبّت المنسوب على ٥٥٪ وهي بتسحب منه على السير.',
+        note: 'شغّل الخط وسيب الحلقة تعمل: المنسوب بيترجع لحد ٥٥٪ ± ٢٪ بعد أي سحب. جرّب تغيّر MW13 (نقطة الضبط) أو تصفّر KI وتشوف الانحراف الثابت.',
+        uses: ['Q0.0', 'Q0.1', 'Q0.3', 'Q0.4', 'MW10', 'MW12', 'MW13'],
+        tags: {
+          'I0.0': 'تشغيل', 'I0.1': 'إيقاف', 'I0.2': 'أوفرلود', 'I0.3': 'أزازة تحت الفوهة',
+          'I0.4': 'الأزازة اتملت', 'Q0.0': 'سير', 'Q0.1': 'صمام التعبئة', 'Q0.3': 'مضخة',
+          'Q0.4': 'لمبة', 'MW10': 'المنسوب %', 'MW12': 'سرعة المضخة %', 'MW13': 'نقطة الضبط %'
+        },
+        src: ST_PID
       }),
       stProgram({
         id: 'st-sequence', name: 'تسلسل بـ CASE ومؤقت', short: 'ST تسلسل',

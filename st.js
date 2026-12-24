@@ -33,7 +33,7 @@
    'FOR TO BY DO END_FOR WHILE END_WHILE REPEAT UNTIL END_REPEAT EXIT CONTINUE ' +
    'AND OR XOR NOT MOD TRUE FALSE RETURN').split(' ').forEach(function (k) { KW[k] = true; });
 
-  var FB_TYPES = { TON: 1, TOF: 1, CTU: 1, CTD: 1, R_TRIG: 1, F_TRIG: 1, RS: 1, SR: 1 };
+  var FB_TYPES = { TON: 1, TOF: 1, CTU: 1, CTD: 1, R_TRIG: 1, F_TRIG: 1, RS: 1, SR: 1, PID: 1 };
 
   var AR_ERR = {
     'unexpected': 'حاجة مش متوقعة',
@@ -603,6 +603,9 @@
         }
         if (e.field === 'Q') return inst.dn ? 1 : 0;
         if (e.field === 'ET') return inst.acc;
+        if (e.field === 'OUT') return Math.round(inst.out || 0);
+        if (e.field === 'PV') return inst.pv || 0;
+        if (e.field === 'ERR') return Math.round(inst.err || 0);
         throw { line: e.line, msg: 'الخاصية «' + e.field + '» مش موجودة في ' + inst.type };
       }
       case 'un':
@@ -691,6 +694,25 @@
     var RESET = get('RESET', 0);
     var dt = rt.dt || 20;
     switch (inst.type) {
+      case 'PID': {
+        // PID موضعي بحدود ومنع تشبّع التكامل (anti-windup)
+        var pv = get('PV', 0), sp = get('SP', 0);
+        var kp = get('KP', 1), ki = get('KI', 0), kd = get('KD', 0);
+        var lo = get('MIN', 0), hi = get('MAX', 100);
+        var ts = (rt.dt || 20) / 1000;
+        var err = sp - pv;
+        if (typeof inst.integral !== 'number') { inst.integral = 0; inst.prevErr = err; inst.out = 0; }
+        inst.integral += err * ts;
+        var deriv = (err - inst.prevErr) / ts;
+        var out = kp * err + ki * inst.integral + kd * deriv;
+        var clamped = Math.max(lo, Math.min(hi, out));
+        // لو خرجنا الحد، مانسمحش للتكامل إنه يكبر في نفس الاتجاه
+        if (clamped !== out) inst.integral -= err * ts;
+        inst.out = clamped;
+        inst.prevErr = err;
+        inst.pv = pv; inst.err = err;
+        break;
+      }
       case 'TON':
         if (IN) {
           inst.en = 1;

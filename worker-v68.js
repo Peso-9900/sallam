@@ -6,7 +6,7 @@
  */
 'use strict';
 
-importScripts('engine-v68.js', 'plant.js', 'process.js', 'line.js', 'bottling.js', 'st.js', 'sim.js');
+importScripts('engine-v68.js', 'plant.js', 'process.js', 'line.js', 'bottling-v68.js', 'st-v68.js', 'sim.js');
 
 var sim = PlcSim.createSim({ stepMs: 20 });
 var lastReal = now();

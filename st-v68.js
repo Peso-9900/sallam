@@ -1,0 +1,901 @@
+/* سَلَّم — Structured Text (IEC 61131-3)
+ *
+ * مترجم ومفسّر حقيقي للنص المنظّم، بيشتغل جوه نفس دورة المسح بتاعة السلم:
+ * نفس الذاكرة (I/Q/M/MW/T/C)، نفس المؤقتات والعدادات، ونفس ترتيب التنفيذ.
+ *
+ * اللي مدعوم في النسخة دي:
+ *   - تعريفات: VAR ... END_VAR  بأنواع BOOL و INT و DINT و REAL
+ *   - عناوين مباشرة زي I0.0 و Q0.3 و M10 و MW12 و T3 و C1 من غير تعريف
+ *   - إسناد := وخ运算 حسابية + - * / MOD وعمليات مقارنة ومنطقية
+ *   - IF / ELSIF / ELSE / END_IF
+ *   - CASE / END_CASE  (بقيم ومجالات)
+ *   - FOR ... TO ... BY ... DO / END_FOR
+ *   - WHILE ... DO / END_WHILE  و REPEAT ... UNTIL ... END_REPEAT
+ *   - EXIT و CONTINUE
+ *   - بلوكات وظيفية: TON, TOF, CTU, CTD, R_TRIG, F_TRIG, RS, SR
+ *   - دوال: RST(bit), SET(bit), ABS(x), MIN(a,b), MAX(a,b), LIMIT(lo,x,hi), INT(x), REAL(x)
+ *   - تعليقات (* *) و //
+ *
+ * الأخطاء بترجع بالعربي مع رقم السطر والعمود.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) { module.exports = factory(); }
+  else { root.PlcST = factory(); }
+})(typeof self !== 'undefined' ? self : globalThis, function () {
+  'use strict';
+
+  /* ------------------------------------------------------------------ */
+  /* الكلمات المحجوزة                                                     */
+  /* ------------------------------------------------------------------ */
+
+  var KW = {};
+  ('PROGRAM VAR END_VAR BOOL INT DINT REAL IF THEN ELSIF ELSE END_IF CASE OF END_CASE ' +
+   'FOR TO BY DO END_FOR WHILE END_WHILE REPEAT UNTIL END_REPEAT EXIT CONTINUE ' +
+   'AND OR XOR NOT MOD TRUE FALSE RETURN').split(' ').forEach(function (k) { KW[k] = true; });
+
+  var FB_TYPES = { TON: 1, TOF: 1, CTU: 1, CTD: 1, R_TRIG: 1, F_TRIG: 1, RS: 1, SR: 1, PID: 1 };
+
+  var AR_ERR = {
+    'unexpected': 'حاجة مش متوقعة',
+    'expect': 'متوقع',
+    'unknown': 'اسم مش معروف',
+    'type': 'نوع غلط',
+    'addr': 'عنوان غلط'
+  };
+
+  function err(line, col, msg) {
+    return { line: line, col: col, msg: msg };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* التقطيع (Lexer)                                                      */
+  /* ------------------------------------------------------------------ */
+
+  var ADDR_RE = /^[IQM]\d+\.[0-7]$/i;
+  var WORD_RE = /^MW\d+$/i;
+  var TMR_RE = /^[TC]\d+(\.(DN|EN|TT))?$/i;
+
+  function isAddrName(s) {
+    return ADDR_RE.test(s) || WORD_RE.test(s) || TMR_RE.test(s);
+  }
+
+  function lex(src) {
+    var toks = [];
+    var i = 0, line = 1, col = 1, n = src.length;
+    function push(t, v, l, c) { toks.push({ t: t, v: v, line: l, col: c }); }
+    while (i < n) {
+      var ch = src[i];
+      if (ch === '\n') { i++; line++; col = 1; continue; }
+      if (ch === ' ' || ch === '\t' || ch === '\r') { i++; col++; continue; }
+      // تعليق (* ... *)
+      if (ch === '(' && src[i + 1] === '*') {
+        var sl = line, sc = col;
+        i += 2; col += 2;
+        var closed = false;
+        while (i < n) {
+          if (src[i] === '*' && src[i + 1] === ')') { i += 2; col += 2; closed = true; break; }
+          if (src[i] === '\n') { line++; col = 1; } else { col++; }
+          i++;
+        }
+        if (!closed) throw { line: sl, col: sc, msg: 'تعليق (* مفتوح ومش مقفول بـ *)' };
+        continue;
+      }
+      // تعليق //
+      if (ch === '/' && src[i + 1] === '/') {
+        while (i < n && src[i] !== '\n') i++;
+        continue;
+      }
+      var l0 = line, c0 = col;
+      // رقم
+      if (/[0-9]/.test(ch)) {
+        var num = '';
+        while (i < n && /[0-9]/.test(src[i])) { num += src[i++]; col++; }
+        if (src[i] === '.' && /[0-9]/.test(src[i + 1])) {
+          num += src[i++]; col++;
+          while (i < n && /[0-9]/.test(src[i])) { num += src[i++]; col++; }
+          push('num', parseFloat(num), l0, c0);
+          toks[toks.length - 1].lt = 'REAL';
+        } else {
+          push('num', parseInt(num, 10), l0, c0);
+          toks[toks.length - 1].lt = 'INT';
+        }
+        continue;
+      }
+      // اسم أو عنوان (والعناوين ممكن يكون فيها نقطة: I0.0 / Q1.2 / MW10 / T1.DN)
+      if (/[A-Za-z_]/.test(ch)) {
+        var st0 = i, id = '';
+        while (i < n && /[A-Za-z0-9_.]/.test(src[i])) { id += src[i++]; }
+        if (isAddrName(id)) {
+          col += (i - st0);
+          push('addr', id.toUpperCase(), l0, c0);
+          continue;
+        }
+        var dot = id.indexOf('.');
+        if (dot > 0) { i = st0 + dot; id = id.slice(0, dot); }
+        col += (i - st0);
+        var up = id.toUpperCase();
+        if (KW[up]) push('kw', up, l0, c0);
+        else push('id', id, l0, c0);
+        continue;
+      }
+      // عمليات مركبة
+      var two = src.substr(i, 2);
+      if (two === ':=') { push('op', ':=', l0, c0); i += 2; col += 2; continue; }
+      if (two === '<=' || two === '>=' || two === '<>' || two === '**') {
+        push('op', two, l0, c0); i += 2; col += 2; continue;
+      }
+      if ('+-*/()<>=;,:.'.indexOf(ch) >= 0) {
+        push('op', ch, l0, c0); i++; col++; continue;
+      }
+      throw { line: l0, col: c0, msg: 'رمز مش مفهوم: ' + ch };
+    }
+    push('eof', null, line, col);
+    return toks;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* التحليل (Parser)                                                     */
+  /* ------------------------------------------------------------------ */
+
+  function Parser(toks) {
+    this.toks = toks;
+    this.i = 0;
+  }
+  Parser.prototype.peek = function (k) { return this.toks[this.i + (k || 0)]; };
+  Parser.prototype.next = function () { return this.toks[this.i++]; };
+  Parser.prototype.isKw = function (v) { var t = this.peek(); return t.t === 'kw' && t.v === v; };
+  Parser.prototype.isOp = function (v) { var t = this.peek(); return t.t === 'op' && t.v === v; };
+  Parser.prototype.eatKw = function (v) {
+    if (this.isKw(v)) { this.next(); return true; }
+    return false;
+  };
+  Parser.prototype.expectKw = function (v) {
+    if (this.isKw(v)) return this.next();
+    var t = this.peek();
+    throw { line: t.line, col: t.col, msg: 'متوقع «' + v + '»' };
+  };
+  Parser.prototype.expectOp = function (v) {
+    if (this.isOp(v)) return this.next();
+    var t = this.peek();
+    throw { line: t.line, col: t.col, msg: 'متوقع «' + v + '»' };
+  };
+  Parser.prototype.expectId = function () {
+    var t = this.peek();
+    if (t.t === 'id' || t.t === 'addr') return this.next();
+    throw { line: t.line, col: t.col, msg: 'متوقع اسم' };
+  };
+
+  // program: [VAR block] statements
+  Parser.prototype.parseProgram = function () {
+    var vars = [];
+    var fbs = [];
+    if (this.isKw('PROGRAM')) {
+      this.next();
+      this.expectId();
+    }
+    while (this.isKw('VAR')) {
+      this.next();
+      while (!this.isKw('END_VAR')) {
+        if (this.peek().t === 'eof') throw { line: this.peek().line, col: this.peek().col, msg: 'قسم VAR مفتوح ومش مقفول بـ END_VAR' };
+        var t = this.expectId();
+        this.expectOp(':');
+        var ty = this.peek();
+        var isType = (ty.t === 'kw' && (ty.v === 'BOOL' || ty.v === 'INT' || ty.v === 'DINT' || ty.v === 'REAL')) ||
+          (ty.t === 'id' && FB_TYPES[String(ty.v).toUpperCase()]);
+        if (!isType) {
+          throw { line: ty.line, col: ty.col, msg: 'متوقع نوع (BOOL أو INT أو DINT أو REAL) أو بلوك وظيفي (TON/TOF/CTU/CTD)' };
+        }
+        this.next();
+        var typeName = ty.v;
+        var init = null;
+        if (this.isOp(':=')) { this.next(); init = this.parseExpr(); }
+        this.expectOp(';');
+        if (FB_TYPES[String(typeName).toUpperCase()]) {
+          fbs.push({ name: t.v, type: String(typeName).toUpperCase(), line: t.line });
+        } else {
+          vars.push({ name: t.v, type: typeName, init: init, line: t.line });
+        }
+      }
+      this.expectKw('END_VAR');
+    }
+    var body = [];
+    while (this.peek().t !== 'eof') body.push(this.parseStatement());
+    return { vars: vars, fbs: fbs, body: body };
+  };
+
+  Parser.prototype.parseStatement = function () {
+    var t = this.peek();
+    if (t.t === 'kw') {
+      switch (t.v) {
+        case 'IF': return this.parseIf();
+        case 'CASE': return this.parseCase();
+        case 'FOR': return this.parseFor();
+        case 'WHILE': return this.parseWhile();
+        case 'REPEAT': return this.parseRepeat();
+        case 'EXIT': this.next(); this.expectOp(';'); return { k: 'exit', line: t.line };
+        case 'CONTINUE': this.next(); this.expectOp(';'); return { k: 'continue', line: t.line };
+        case 'RETURN': this.next(); this.expectOp(';'); return { k: 'return', line: t.line };
+        case 'END_IF': case 'END_CASE': case 'END_FOR': case 'END_WHILE': case 'END_REPEAT':
+        case 'ELSE': case 'ELSIF': case 'UNTIL':
+          throw { line: t.line, col: t.col, msg: '«' + t.v + '» ملهاش بداية مقابلة' };
+      }
+    }
+    if ((t.t === 'id' || t.t === 'addr') && this.peek(1) && this.peek(1).t === 'op' && this.peek(1).v === '(') {
+      return this.parseCall();
+    }
+    // إسناد
+    var target = this.parseAssignable();
+    this.expectOp(':=');
+    var value = this.parseExpr();
+    this.expectOp(';');
+    return { k: 'assign', target: target, value: value, line: t.line };
+  };
+
+  Parser.prototype.parseAssignable = function () {
+    var t = this.expectId();
+    if (this.isOp('.')) {
+      this.next();
+      var f = this.expectId();
+      return { k: 'field', base: { k: 'name', name: t.v, line: t.line }, field: f.v.toUpperCase(), line: t.line };
+    }
+    if (this.isOp('[')) {
+      this.next();
+      var idx = this.parseExpr();
+      this.expectOp(']');
+      return { k: 'index', base: { k: 'name', name: t.v, line: t.line }, index: idx, line: t.line };
+    }
+    return { k: 'name', name: t.v, line: t.line };
+  };
+
+  Parser.prototype.parseCall = function () {
+    var t = this.next();
+    this.expectOp('(');
+    var args = [];
+    while (!this.isOp(')')) {
+      var nt = this.peek();
+      if (nt.t === 'id' && this.peek(1) && this.peek(1).t === 'op' && this.peek(1).v === ':=') {
+        var nm = this.next().v.toUpperCase();
+        this.next();
+        args.push({ name: nm, value: this.parseExpr(), line: nt.line });
+      } else {
+        args.push({ name: null, value: this.parseExpr(), line: nt.line });
+      }
+      if (this.isOp(',')) { this.next(); continue; }
+      break;
+    }
+    this.expectOp(')');
+    this.expectOp(';');
+    return { k: 'call', name: t.v, args: args, line: t.line };
+  };
+
+  Parser.prototype.parseIf = function () {
+    var t = this.expectKw('IF');
+    var branches = [];
+    var cond = this.parseExpr();
+    this.expectKw('THEN');
+    var body = [];
+    while (!this.isKw('ELSIF') && !this.isKw('ELSE') && !this.isKw('END_IF')) {
+      if (this.peek().t === 'eof') throw { line: t.line, col: t.col, msg: 'IF مفتوح ومش مقفول بـ END_IF' };
+      body.push(this.parseStatement());
+    }
+    branches.push({ cond: cond, body: body });
+    while (this.isKw('ELSIF')) {
+      this.next();
+      var c2 = this.parseExpr();
+      this.expectKw('THEN');
+      var b2 = [];
+      while (!this.isKw('ELSIF') && !this.isKw('ELSE') && !this.isKw('END_IF')) {
+        if (this.peek().t === 'eof') throw { line: t.line, col: t.col, msg: 'IF مفتوح ومش مقفول بـ END_IF' };
+        b2.push(this.parseStatement());
+      }
+      branches.push({ cond: c2, body: b2 });
+    }
+    var elseBody = null;
+    if (this.isKw('ELSE')) {
+      this.next();
+      elseBody = [];
+      while (!this.isKw('END_IF')) {
+        if (this.peek().t === 'eof') throw { line: t.line, col: t.col, msg: 'IF مفتوح ومش مقفول بـ END_IF' };
+        elseBody.push(this.parseStatement());
+      }
+    }
+    this.expectKw('END_IF');
+    if (this.isOp(';')) this.next();
+    return { k: 'if', branches: branches, elseBody: elseBody, line: t.line };
+  };
+
+  Parser.prototype.parseCase = function () {
+    var t = this.expectKw('CASE');
+    var subject = this.parseExpr();
+    this.expectKw('OF');
+    var cases = [];
+    var elseBody = null;
+    while (!this.isKw('END_CASE')) {
+      if (this.peek().t === 'eof') throw { line: t.line, col: t.col, msg: 'CASE مفتوح ومش مقفول بـ END_CASE' };
+      if (this.isKw('ELSE')) {
+        this.next();
+        elseBody = [];
+        while (!this.isKw('END_CASE')) elseBody.push(this.parseStatement());
+        break;
+      }
+      var labels = [];
+      for (;;) {
+        var lo = this.parseExpr();
+        var hi = null;
+        if (this.isOp('.')) { /* مجال a..b */ }
+        if (this.peek().t === 'op' && this.peek().v === '.') {
+          this.next();
+          if (this.isOp('.')) this.next();
+          hi = this.parseExpr();
+        }
+        labels.push({ lo: lo, hi: hi });
+        if (this.isOp(',')) { this.next(); continue; }
+        break;
+      }
+      this.expectOp(':');
+      var body = [];
+      while (!this.isKw('END_CASE') && !this.isKw('ELSE') && !this.isCaseLabel()) {
+        if (this.peek().t === 'eof') throw { line: t.line, col: t.col, msg: 'CASE مفتوح ومش مقفول بـ END_CASE' };
+        body.push(this.parseStatement());
+      }
+      cases.push({ labels: labels, body: body });
+    }
+    this.expectKw('END_CASE');
+    if (this.isOp(';')) this.next();
+    return { k: 'case', subject: subject, cases: cases, elseBody: elseBody, line: t.line };
+  };
+
+  // هل التوكن الحالي بداية تسمية حالة (رقم أو اسم)؟
+  Parser.prototype.isCaseLabel = function () {
+    var t = this.peek();
+    if (!(t.t === 'num' || t.t === 'id' || t.t === 'addr')) return false;
+    var n = this.peek(1);
+    if (!n || n.t !== 'op') return false;
+    return n.v === ':' || n.v === ',' || n.v === '.';
+  };
+
+  Parser.prototype.parseFor = function () {
+    var t = this.expectKw('FOR');
+    var v = this.expectId();
+    this.expectOp(':=');
+    var from = this.parseExpr();
+    this.expectKw('TO');
+    var to = this.parseExpr();
+    var by = null;
+    if (this.isKw('BY')) { this.next(); by = this.parseExpr(); }
+    this.expectKw('DO');
+    var body = [];
+    while (!this.isKw('END_FOR')) {
+      if (this.peek().t === 'eof') throw { line: t.line, col: t.col, msg: 'FOR مفتوح ومش مقفول بـ END_FOR' };
+      body.push(this.parseStatement());
+    }
+    this.expectKw('END_FOR');
+    if (this.isOp(';')) this.next();
+    return { k: 'for', v: v.v, from: from, to: to, by: by, body: body, line: t.line };
+  };
+
+  Parser.prototype.parseWhile = function () {
+    var t = this.expectKw('WHILE');
+    var cond = this.parseExpr();
+    this.expectKw('DO');
+    var body = [];
+    while (!this.isKw('END_WHILE')) {
+      if (this.peek().t === 'eof') throw { line: t.line, col: t.col, msg: 'WHILE مفتوح ومش مقفول بـ END_WHILE' };
+      body.push(this.parseStatement());
+    }
+    this.expectKw('END_WHILE');
+    if (this.isOp(';')) this.next();
+    return { k: 'while', cond: cond, body: body, line: t.line };
+  };
+
+  Parser.prototype.parseRepeat = function () {
+    var t = this.expectKw('REPEAT');
+    var body = [];
+    while (!this.isKw('UNTIL')) {
+      if (this.peek().t === 'eof') throw { line: t.line, col: t.col, msg: 'REPEAT مفتوح ومش مقفول بـ UNTIL' };
+      body.push(this.parseStatement());
+    }
+    this.expectKw('UNTIL');
+    var cond = this.parseExpr();
+    this.expectKw('END_REPEAT');
+    if (this.isOp(';')) this.next();
+    return { k: 'repeat', cond: cond, body: body, line: t.line };
+  };
+
+  /* ------------------------------ تعبيرات --------------------------- */
+
+  Parser.prototype.parseExpr = function () { return this.parseOr(); };
+
+  Parser.prototype.parseOr = function () {
+    var left = this.parseAnd();
+    while (this.isKw('OR') || this.isKw('XOR')) {
+      var op = this.next().v;
+      left = { k: 'bin', op: op, a: left, b: this.parseAnd() };
+    }
+    return left;
+  };
+  Parser.prototype.parseAnd = function () {
+    var left = this.parseNot();
+    while (this.isKw('AND')) {
+      this.next();
+      left = { k: 'bin', op: 'AND', a: left, b: this.parseNot() };
+    }
+    return left;
+  };
+  Parser.prototype.parseNot = function () {
+    if (this.isKw('NOT')) { this.next(); return { k: 'un', op: 'NOT', a: this.parseNot() }; }
+    return this.parseCmp();
+  };
+  Parser.prototype.parseCmp = function () {
+    var left = this.parseAdd();
+    for (;;) {
+      var t = this.peek();
+      if (t.t === 'op' && (t.v === '=' || t.v === '<>' || t.v === '<' || t.v === '>' || t.v === '<=' || t.v === '>=')) {
+        this.next();
+        left = { k: 'bin', op: t.v, a: left, b: this.parseAdd() };
+      } else break;
+    }
+    return left;
+  };
+  Parser.prototype.parseAdd = function () {
+    var left = this.parseMul();
+    for (;;) {
+      var t = this.peek();
+      if (t.t === 'op' && (t.v === '+' || t.v === '-')) {
+        this.next();
+        left = { k: 'bin', op: t.v, a: left, b: this.parseMul() };
+      } else break;
+    }
+    return left;
+  };
+  Parser.prototype.parseMul = function () {
+    var left = this.parseUnary();
+    for (;;) {
+      var t = this.peek();
+      if (t.t === 'op' && (t.v === '*' || t.v === '/')) {
+        this.next();
+        left = { k: 'bin', op: t.v, a: left, b: this.parseUnary() };
+      } else if (this.isKw('MOD')) {
+        this.next();
+        left = { k: 'bin', op: 'MOD', a: left, b: this.parseUnary() };
+      } else break;
+    }
+    return left;
+  };
+  Parser.prototype.parseUnary = function () {
+    if (this.isOp('-')) { this.next(); return { k: 'un', op: '-', a: this.parseUnary() }; }
+    if (this.isOp('+')) { this.next(); return this.parseUnary(); }
+    return this.parsePrimary();
+  };
+  Parser.prototype.parsePrimary = function () {
+    var t = this.peek();
+    if (t.t === 'num') { this.next(); return { k: 'num', v: t.v }; }
+    if (t.t === 'kw' && (t.v === 'TRUE' || t.v === 'FALSE')) { this.next(); return { k: 'num', v: t.v === 'TRUE' ? 1 : 0 }; }
+    if (t.t === 'op' && t.v === '(') {
+      this.next();
+      var e = this.parseExpr();
+      this.expectOp(')');
+      return e;
+    }
+    if (t.t === 'addr') {
+      this.next();
+      if (this.isOp('.')) {
+        this.next();
+        var fa = this.expectId();
+        return { k: 'field', base: { k: 'name', name: t.v, line: t.line }, field: fa.v.toUpperCase(), line: t.line };
+      }
+      return { k: 'addr', v: t.v, line: t.line };
+    }
+    if (t.t === 'id') {
+      // استدعاء دالة داخل تعبير: ABS(x)
+      if (this.peek(1) && this.peek(1).t === 'op' && this.peek(1).v === '(') {
+        this.next(); this.next();
+        var args = [];
+        while (!this.isOp(')')) {
+          args.push(this.parseExpr());
+          if (this.isOp(',')) { this.next(); continue; }
+          break;
+        }
+        this.expectOp(')');
+        return { k: 'fn', name: t.v.toUpperCase(), args: args, line: t.line };
+      }
+      this.next();
+      if (this.isOp('.')) {
+        this.next();
+        var f = this.expectId();
+        return { k: 'field', base: { k: 'name', name: t.v, line: t.line }, field: f.v.toUpperCase(), line: t.line };
+      }
+      return { k: 'name', name: t.v, line: t.line };
+    }
+    throw { line: t.line, col: t.col, msg: 'تعبير مش مكتمل' };
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* المفسّر                                                             */
+  /* ------------------------------------------------------------------ */
+
+  function toInt(v) { return Math.round(Number(v) || 0); }
+
+  function compile(src) {
+    var res = { ok: false, errors: [], ast: null };
+    if (typeof src !== 'string' || !src.trim()) {
+      res.errors.push({ line: 1, col: 1, msg: 'الكود فاضي' });
+      return res;
+    }
+    try {
+      var toks = lex(src);
+      var p = new Parser(toks);
+      res.ast = p.parseProgram();
+      res.ok = true;
+    } catch (e) {
+      if (e && e.msg) res.errors.push({ line: e.line || 1, col: e.col || 1, msg: e.msg });
+      else res.errors.push({ line: 1, col: 1, msg: 'خطأ في التحليل: ' + (e && e.message ? e.message : String(e)) });
+    }
+    return res;
+  }
+
+  /* حالة التشغيل: متغيرات محلية + نسخ البلوكات الوظيفية */
+  function Runtime(compiled) {
+    this.ast = compiled.ast;
+    this.vars = Object.create(null);
+    this.fb = Object.create(null);
+    this.dt = 20;
+    this.lastError = null;
+    this.exited = false;
+    var self = this;
+    (this.ast.vars || []).forEach(function (v) {
+      var init = v.init ? evalExpr(self, null, v.init) : 0;
+      if (v.type === 'BOOL') init = init ? 1 : 0;
+      self.vars[v.name.toUpperCase()] = init;
+    });
+    (this.ast.fbs || []).forEach(function (f) {
+      self.fb[f.name.toUpperCase()] = { type: f.type, en: 0, acc: 0, dn: 0, prev: 0, q1: 0, key: f.name.toUpperCase() };
+    });
+  }
+
+  function isBoolType(t) { return t === 'BOOL'; }
+
+  /* قراءة/كتابة عنوان مباشر عبر المحرك */
+  function readAddr(engine, addr) {
+    var up = String(addr).toUpperCase();
+    if (/^MW\d+$/.test(up)) return engine.getWord(up);
+    // بت أو مؤقت أو عداد
+    if (/^[TC]\d+$/.test(up)) return engine.getBit(up + '.DN') ? 1 : 0;
+    return engine.getBit(up) ? 1 : 0;
+  }
+
+  function writeAddr(engine, addr, val) {
+    var up = String(addr).toUpperCase();
+    if (/^MW\d+$/.test(up)) { engine.setWord(up, toInt(val)); return; }
+    engine.setBit(up, val ? 1 : 0);
+  }
+
+  function lookupName(rt, engine, name) {
+    var up = String(name).toUpperCase();
+    if (isAddrName(up)) return readAddr(engine, up);
+    if (up in rt.vars) return rt.vars[up];
+    if (up in rt.fb) return rt.fb[up].dn ? 1 : 0;
+    return undefined;
+  }
+
+  function evalExpr(rt, engine, e) {
+    switch (e.k) {
+      case 'num': return e.v;
+      case 'addr': return engine ? readAddr(engine, e.v) : 0;
+      case 'name': {
+        if (!engine) {
+          var v = rt.vars[String(e.name).toUpperCase()];
+          return v === undefined ? 0 : v;
+        }
+        var r = lookupName(rt, engine, e.name);
+        if (r === undefined) throw { line: e.line, msg: 'اسم مش معروف: ' + e.name };
+        return r;
+      }
+      case 'field': {
+        var bname = String(e.base.name).toUpperCase();
+        var inst = rt.fb[bname];
+        if (!inst) {
+          // عضو مؤقت أو عداد: T1.DN / C1.DN
+          if (isAddrName(bname) && engine && (e.field === 'DN' || e.field === 'EN' || e.field === 'TT')) {
+            return engine.getBit(bname + '.' + e.field) ? 1 : 0;
+          }
+          throw { line: e.line, msg: 'البلوك الوظيفي «' + e.base.name + '» مش معرّف' };
+        }
+        if (e.field === 'Q') return inst.dn ? 1 : 0;
+        if (e.field === 'ET') return inst.acc;
+        if (e.field === 'OUT') return Math.round(inst.out || 0);
+        if (e.field === 'PV') return inst.pv || 0;
+        if (e.field === 'ERR') return Math.round(inst.err || 0);
+        throw { line: e.line, msg: 'الخاصية «' + e.field + '» مش موجودة في ' + inst.type };
+      }
+      case 'un':
+        if (e.op === 'NOT') return evalExpr(rt, engine, e.a) ? 0 : 1;
+        if (e.op === '-') return -evalExpr(rt, engine, e.a);
+        return evalExpr(rt, engine, e.a);
+      case 'bin': {
+        if (e.op === 'AND') return (evalExpr(rt, engine, e.a) && evalExpr(rt, engine, e.b)) ? 1 : 0;
+        if (e.op === 'OR') return (evalExpr(rt, engine, e.a) || evalExpr(rt, engine, e.b)) ? 1 : 0;
+        if (e.op === 'XOR') return (!!evalExpr(rt, engine, e.a) !== !!evalExpr(rt, engine, e.b)) ? 1 : 0;
+        var a = evalExpr(rt, engine, e.a);
+        var b = evalExpr(rt, engine, e.b);
+        switch (e.op) {
+          case '+': return a + b;
+          case '-': return a - b;
+          case '*': return a * b;
+          case '/':
+            if (b === 0) { rt.lastError = { msg: 'قسمة على صفر' }; return 0; }
+            // قسمة صحيحة زي IEC: 7 / 2 = 3 (وبتنزل للصفر لو الاتنين أعداد صحيحة)
+            return (Number.isInteger(a) && Number.isInteger(b)) ? Math.trunc(a / b) : a / b;
+          case 'MOD':
+            if (b === 0) { rt.lastError = { msg: 'باقي القسمة على صفر' }; return 0; }
+            return a % b;
+          case '=': return a === b ? 1 : 0;
+          case '<>': return a !== b ? 1 : 0;
+          case '<': return a < b ? 1 : 0;
+          case '>': return a > b ? 1 : 0;
+          case '<=': return a <= b ? 1 : 0;
+          case '>=': return a >= b ? 1 : 0;
+        }
+        throw { line: e.line, msg: 'عملية مش معروفة: ' + e.op };
+      }
+      case 'fn': {
+        var f = e.name;
+        var a0 = e.args[0] ? evalExpr(rt, engine, e.args[0]) : 0;
+        var a1 = e.args[1] ? evalExpr(rt, engine, e.args[1]) : 0;
+        var a2 = e.args[2] ? evalExpr(rt, engine, e.args[2]) : 0;
+        switch (f) {
+          case 'ABS': return Math.abs(a0);
+          case 'MIN': return Math.min(a0, a1);
+          case 'MAX': return Math.max(a0, a1);
+          case 'LIMIT': return Math.min(Math.max(a1, a0), a2);
+          case 'INT': case 'DINT': return toInt(a0);
+          case 'REAL': return Number(a0);
+          case 'SET': if (engine) writeAddr(engine, e.args[0].v, 1); return 1;
+          case 'RST': if (engine) writeAddr(engine, e.args[0].v, 0); return 0;
+          default: throw { line: e.line, msg: 'دالة مش معروفة: ' + f };
+        }
+      }
+    }
+    throw { line: e.line, msg: 'تعبير مش مفهوم' };
+  }
+
+  function assignTarget(rt, engine, t, val) {
+    if (t.k === 'name') {
+      var up = String(t.name).toUpperCase();
+      if (isAddrName(up)) { writeAddr(engine, up, val); return; }
+      if (!(up in rt.vars)) throw { line: t.line, msg: 'اسم مش معروف: ' + t.name };
+      rt.vars[up] = val;
+      return;
+    }
+    if (t.k === 'field') {
+      throw { line: t.line, msg: 'مش مسموح تكتب في خاصية بلوك مباشرة' };
+    }
+    throw { line: t.line, msg: 'هدف الإسناد غلط' };
+  }
+
+  /* تنفيذ بلوك وظيفي — نفس سلوك تعليمات السلم */
+  // البلوكات اللي اسمها عنوان (T1, C1) بتستخدم نفس خزنة المؤقتات/العدادات
+  // بتاعة السلم — عشان الحالة تبان في الواجهة وتكون مشتركة فعلًا.
+  function engineSlot(engine, name, type) {
+    var up = String(name || '').toUpperCase();
+    if (/^T\d+$/.test(up) && engine && engine.timer) return engine.timer(up, type, 0);
+    if (/^C\d+$/.test(up) && engine && engine.counter) return engine.counter(up, 0, type);
+    return null;
+  }
+
+  function runFB(rt, engine, inst, args, name) {
+    var get = function (n, dflt) {
+      for (var i = 0; i < args.length; i++) if (args[i].name === n) return evalExpr(rt, engine, args[i].value);
+      return dflt;
+    };
+    var slot = engineSlot(engine, name, inst.type);
+    var IN = get('IN', get('CU', get('CD', 0)));
+    var PT = get('PT', get('PV', 0));
+    var RESET = get('RESET', 0);
+    var dt = rt.dt || 20;
+    switch (inst.type) {
+      case 'PID': {
+        // PID موضعي بحدود ومنع تشبّع التكامل (anti-windup)
+        var pv = get('PV', 0), sp = get('SP', 0);
+        var kp = get('KP', 1), ki = get('KI', 0), kd = get('KD', 0);
+        var lo = get('MIN', 0), hi = get('MAX', 100);
+        var ts = (rt.dt || 20) / 1000;
+        var err = sp - pv;
+        if (typeof inst.integral !== 'number') { inst.integral = 0; inst.prevErr = err; inst.out = 0; }
+        inst.integral += err * ts;
+        var deriv = (err - inst.prevErr) / ts;
+        var out = kp * err + ki * inst.integral + kd * deriv;
+        var clamped = Math.max(lo, Math.min(hi, out));
+        // لو خرجنا الحد، مانسمحش للتكامل إنه يكبر في نفس الاتجاه
+        if (clamped !== out) inst.integral -= err * ts;
+        inst.out = clamped;
+        inst.prevErr = err;
+        inst.pv = pv; inst.err = err;
+        break;
+      }
+      case 'TON':
+        if (IN) {
+          inst.en = 1;
+          if (inst.acc < PT) inst.acc += dt;
+          inst.dn = inst.acc >= PT ? 1 : 0;
+        } else { inst.en = 0; inst.acc = 0; inst.dn = 0; }
+        break;
+      case 'TOF':
+        if (IN) { inst.en = 1; inst.acc = 0; inst.dn = 1; }
+        else {
+          inst.en = 0;
+          if (inst.acc < PT) inst.acc += dt;
+          inst.dn = inst.acc >= PT ? 0 : 1;
+        }
+        break;
+      case 'CTU': {
+        var cu = IN ? 1 : 0;
+        if (RESET) { inst.acc = 0; inst.dn = 0; }
+        else if (cu && !inst.prev) {
+          inst.acc++;
+          if (inst.acc >= PT) inst.dn = 1;
+        }
+        inst.prev = cu;
+        break;
+      }
+      case 'CTD': {
+        var cd = IN ? 1 : 0;
+        if (RESET) { inst.acc = PT; inst.dn = 0; }
+        else if (cd && !inst.prev) {
+          if (inst.acc > 0) inst.acc--;
+          if (inst.acc <= 0) inst.dn = 1;
+        }
+        inst.prev = cd;
+        break;
+      }
+      case 'R_TRIG': {
+        var q = (IN && !inst.prev) ? 1 : 0;
+        inst.prev = IN ? 1 : 0;
+        inst.dn = q;
+        break;
+      }
+      case 'F_TRIG': {
+        var q2 = (!IN && inst.prev) ? 1 : 0;
+        inst.prev = IN ? 1 : 0;
+        inst.dn = q2;
+        break;
+      }
+      case 'RS': {
+        var s = get('S', 0), r = get('R1', get('R', 0));
+        if (r) inst.dn = 0; else if (s) inst.dn = 1;
+        break;
+      }
+      case 'SR': {
+        var s2 = get('S1', get('S', 0)), r2 = get('R', 0);
+        if (s2) inst.dn = 1; else if (r2) inst.dn = 0;
+        break;
+      }
+    }
+    if (slot) {
+      slot.acc = inst.acc; slot.dn = inst.dn; slot.en = inst.en;
+      if ('prevCu' in slot) slot.prevCu = inst.prev;
+      inst.acc = slot.acc; inst.dn = slot.dn;
+    }
+  }
+
+  var MAX_LOOP = 20000;
+
+  function execBlock(rt, engine, stmts) {
+    for (var i = 0; i < stmts.length; i++) {
+      var s = stmts[i];
+      if (s.k === 'assign') {
+        assignTarget(rt, engine, s.target, evalExpr(rt, engine, s.value));
+      } else if (s.k === 'call') {
+        var nm = String(s.name).toUpperCase();
+        if (FB_TYPES[nm]) {
+          var inst = { type: nm, en: 0, acc: 0, dn: 0, prev: 0 };
+          var existing = rt.fb[nm + '_' + (s.line || 0)];
+          if (!existing) { existing = rt.fb[nm + '_' + (s.line || 0)] = inst; }
+          runFB(rt, engine, existing, s.args, s.name);
+          continue;
+        }
+        if (nm === 'RST' || nm === 'SET') {
+          var target = s.args[0] && s.args[0].value;
+          if (!target || target.k !== 'addr') throw { line: s.line, msg: nm + ' محتاجة عنوان مباشر زي M0.0' };
+          writeAddr(engine, target.v, nm === 'SET' ? 1 : 0);
+          continue;
+        }
+        // استدعاء بلوك معرّف في VAR
+        var inst2 = rt.fb[nm];
+        if (inst2) { runFB(rt, engine, inst2, s.args, s.name); continue; }
+        throw { line: s.line, msg: 'بلوك أو دالة مش معروفة: ' + s.name };
+      } else if (s.k === 'if') {
+        var done = false, rIf = null;
+        for (var b = 0; b < s.branches.length; b++) {
+          if (evalExpr(rt, engine, s.branches[b].cond)) {
+            rIf = execBlock(rt, engine, s.branches[b].body);
+            done = true;
+            break;
+          }
+        }
+        if (!done && s.elseBody) rIf = execBlock(rt, engine, s.elseBody);
+        if (rIf) return rIf;
+      } else if (s.k === 'case') {
+        var sub = evalExpr(rt, engine, s.subject);
+        var hit = false, rCase = null;
+        for (var c = 0; c < s.cases.length && !hit; c++) {
+          for (var l = 0; l < s.cases[c].labels.length; l++) {
+            var lab = s.cases[c].labels[l];
+            var lo = evalExpr(rt, engine, lab.lo);
+            var hi = lab.hi ? evalExpr(rt, engine, lab.hi) : lo;
+            if (sub >= lo && sub <= hi) { rCase = execBlock(rt, engine, s.cases[c].body); hit = true; break; }
+          }
+        }
+        if (!hit && s.elseBody) rCase = execBlock(rt, engine, s.elseBody);
+        if (rCase) return rCase;
+      } else if (s.k === 'for') {
+        var from = toInt(evalExpr(rt, engine, s.from));
+        var to = toInt(evalExpr(rt, engine, s.to));
+        var by = s.by ? toInt(evalExpr(rt, engine, s.by)) : 1;
+        if (by === 0) throw { line: s.line, msg: 'BY مينفعش تكون صفر' };
+        var iter = 0;
+        rt.vars[s.v.toUpperCase()] = from;
+        for (var v = from; by > 0 ? v <= to : v >= to; v += by) {
+          rt.vars[s.v.toUpperCase()] = v;
+          var stop = execBlock(rt, engine, s.body);
+          if (stop === 'exit') break;
+          if (++iter > MAX_LOOP) throw { line: s.line, msg: 'حلقة FOR طويلة جدًا — اتأكد من حدودها' };
+        }
+      } else if (s.k === 'while') {
+        var n2 = 0;
+        while (evalExpr(rt, engine, s.cond)) {
+          if (execBlock(rt, engine, s.body) === 'exit') break;
+          if (++n2 > MAX_LOOP) throw { line: s.line, msg: 'حلقة WHILE مالهاش نهاية — الشرط بيفضل صح' };
+        }
+      } else if (s.k === 'repeat') {
+        var n3 = 0;
+        do {
+          if (execBlock(rt, engine, s.body) === 'exit') break;
+          if (++n3 > MAX_LOOP) throw { line: s.line, msg: 'حلقة REPEAT مالهاش نهاية' };
+        } while (!evalExpr(rt, engine, s.cond));
+      } else if (s.k === 'exit') {
+        return 'exit';
+      } else if (s.k === 'continue') {
+        return 'continue';
+      } else if (s.k === 'return') {
+        return 'exit';
+      }
+    }
+    return null;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* الواجهة اللي المحرك بيستخدمها                                        */
+  /* ------------------------------------------------------------------ */
+
+  // بترجّع كائن جاهز للتنفيذ في كل دورة
+  function prepare(src) {
+    var c = compile(src);
+    if (!c.ok) return { ok: false, errors: c.errors, run: function () {} };
+    var rt = new Runtime(c);
+    return {
+      ok: true,
+      errors: [],
+      rt: rt,
+      run: function (engine, dt) {
+        rt.dt = dt || 20;
+        rt.lastError = null;
+        try {
+          execBlock(rt, engine, rt.ast.body);
+        } catch (e) {
+          rt.lastError = { line: e.line || 0, msg: e.msg || String(e) };
+        }
+        if (rt.lastError && typeof engine.onStError === 'function') engine.onStError(rt.lastError);
+      }
+    };
+  }
+
+  return {
+    compile: compile,
+    prepare: prepare,
+    Runtime: Runtime,
+    lex: lex,
+    KW: KW,
+    FB_TYPES: FB_TYPES
+  };
+});

@@ -1,0 +1,278 @@
+/* سَلَّم — ماكينة التعبئة (خط تعبئة أزاز)
+ *
+ * الماكينة الافتراضية اللي بتتحرك من مخرجات الـ PLC، وبترجّع مدخلات للبرنامج.
+ * مفيش أي حركة متعمولة: البلت مابيمشيش غير لما Q0.0 يشتغل، والصمام مابيفتحش غير
+ * لما Q0.1 يشتغل، والسدادة مابتقفلش غير لما Q0.2 يشتغل.
+ *
+ * خريطة الإدخال/الإخراج:
+ *   I0.0  زرار تشغيل            Q0.0  موتور السير
+ *   I0.1  زرار إيقاف            Q0.1  صمام التعبئة (الفوهة تنزل وتعبّي)
+ *   I0.2  أوفرلود / إيقاف طوارئ  Q0.2  رأس التغطية
+ *   I0.3  حساس وجود أزازة       Q0.3  مضخة التغذية (بتملأ خزان التغذية)
+ *   I0.4  حساس الأزازة اتملت    Q0.4  لمبة الخط
+ *   I0.5  حد رأس التغطية تحت    Q0.5  شموس الإنذار
+ *   I0.6  خزان التغذية واطي
+ *   I0.7  زرار إعادة الضبط
+ *
+ *   MW10 = منسوب خزان التغذية %   MW11 = نسبة امتلاء الأزازة اللي تحت الفوهة %
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) { module.exports = factory(); }
+  else { root.PlcBottling = factory(); }
+})(typeof self !== 'undefined' ? self : globalThis, function () {
+  'use strict';
+
+  // أبعاد حقيقية بالمتر
+  var BELT_START = -0.45;    // بداية السير
+  var BELT_END = 6.45;       // نهاية السير
+  var STATION = 3.55;        // مكان الفوهة (نفس مكان حساس I0.3)
+  var BELT_SPEED = 0.34;     // م/ث
+  var SPACING = 0.62;        // المسافة بين الأزاز
+  var FILL_TIME = 2.3;       // ثانية تعبئة كاملة بمعدل كامل
+  var NOZZLE_TRAVEL = 0.34;  // ثانية نزول/طلوع الفوهة
+  var CAP_TRAVEL = 0.42;     // ثانية نزول/طلوع رأس التغطية
+  var TANK_L = 80;           // لتر — خزان تغذية صغير لخط واحد
+  var PUMP_LPS = 6.0;        // لتر/ثانية المضخة
+  var DRAW_LPS = 2.6;        // لتر/ثانية وقت التعبئة
+  var LOW_SWITCH = 18;       // % — حساس الخزان الواطي
+  var MAX_BOTTLES = 9;
+
+  function createBottlingPlant() {
+    var plant = {
+      ins: { start: 0, stop: 0, overload: 0, bottle: 0, full: 0, capDown: 0, low: 0, reset: 0 },
+      state: {
+        bottles: [],
+        beltPhase: 0,
+        motorRpm: 0,
+        nozzle: 0,          // 0 = فوق، 1 = تحت
+        capHead: 0,
+        pumpAngle: 0,
+        tankL: TANK_L * 0.65,
+        tankPct: 65,
+        fillPct: 0,
+        conveyor: false, valve: false, capper: false, pump: false, lamp: false, beacon: false,
+        produced: 0,
+        overloadTrips: 0,
+        timeMs: 0
+      },
+      timeMs: 0
+    };
+
+    // أسماء المدخلات على زراير اللوحة (نفس فكرة فلتر المدخلات في plant.js)
+    plant.inputMap = {
+      'I0.0': 'start', 'I0.1': 'stop', 'I0.2': 'overload',
+      'I0.3': 'bottle', 'I0.4': 'full', 'I0.5': 'capDown',
+      'I0.6': 'low', 'I0.7': 'reset'
+    };
+
+    var MIN_PULSE = 70;
+    var holds = Object.create(null);
+    var seq = 0;
+
+    plant.press = function (name) {
+      if (!(name in plant.ins)) return;
+      plant.ins[name] = 1;
+      holds[name] = { until: plant.timeMs + MIN_PULSE, released: false };
+    };
+    plant.release = function (name) {
+      if (!(name in plant.ins)) return;
+      var hd = holds[name];
+      if (hd) {
+        hd.released = true;
+        if (plant.timeMs >= hd.until) { plant.ins[name] = 0; delete holds[name]; }
+      } else {
+        plant.ins[name] = 0;
+      }
+    };
+    plant.heldDown = function (name) { return !!plant.ins[name] && (!holds[name] || !holds[name].released); };
+    plant.toggleOverload = function () {
+      plant.ins.overload = plant.ins.overload ? 0 : 1;
+      if (plant.ins.overload) plant.state.overloadTrips++;
+      return !!plant.ins.overload;
+    };
+    plant.clearOverload = function () { plant.ins.overload = 0; };
+
+    // بتتنادى في أول كل دورة: المدخلات من الماكينة + القيم التناظرية
+    plant.readInputs = function (engine) {
+      engine.forceInput('I0.0', plant.ins.start);
+      engine.forceInput('I0.1', plant.ins.stop);
+      engine.forceInput('I0.2', plant.ins.overload);
+      engine.forceInput('I0.3', plant.ins.bottle);
+      engine.forceInput('I0.4', plant.ins.full);
+      engine.forceInput('I0.5', plant.ins.capDown);
+      engine.forceInput('I0.6', plant.ins.low);
+      engine.forceInput('I0.7', plant.ins.reset);
+      // قيم تناظرية زي وحدة AI في PLC حقيقي
+      engine.setWord('MW10', Math.round(plant.state.tankPct));
+      engine.setWord('MW11', Math.round(plant.state.fillPct));
+    };
+
+    function bottleAtStation(s) {
+      for (var i = 0; i < s.bottles.length; i++) {
+        var b = s.bottles[i];
+        if (Math.abs(b.x - STATION) < 0.03) return b;
+      }
+      return null;
+    }
+
+    // بتتنادى بعد الدورة: الماكينة بتقرا المخارج الفيزيائية
+    plant.update = function (engine, dt) {
+      var s = plant.state;
+      var dts = dt / 1000;
+      plant.timeMs += dt;
+
+      for (var nm in holds) {
+        if (holds[nm].released && plant.timeMs >= holds[nm].until) {
+          plant.ins[nm] = 0;
+          delete holds[nm];
+        }
+      }
+
+      var conv = engine.outputBit ? engine.outputBit('Q0.0') : engine.getBit('Q0.0');
+      var valve = engine.outputBit ? engine.outputBit('Q0.1') : engine.getBit('Q0.1');
+      var capper = engine.outputBit ? engine.outputBit('Q0.2') : engine.getBit('Q0.2');
+      var pump = engine.outputBit ? engine.outputBit('Q0.3') : engine.getBit('Q0.3');
+      var lamp = engine.outputBit ? engine.outputBit('Q0.4') : engine.getBit('Q0.4');
+      var beacon = engine.outputBit ? engine.outputBit('Q0.5') : engine.getBit('Q0.5');
+
+      s.conveyor = !!conv; s.valve = !!valve; s.capper = !!capper;
+      s.pump = !!pump; s.lamp = !!lamp; s.beacon = !!beacon;
+
+      // الموتور والسير
+      s.motorRpm += ((conv ? 1420 : 0) - s.motorRpm) * (1 - Math.exp(-dt / (conv ? 260 : 420)));
+      if (s.motorRpm < 2) s.motorRpm = 0;
+      var step = (conv ? BELT_SPEED : 0) * dts;
+      s.beltPhase = (s.beltPhase + step / 0.25) % 1;
+
+      // الأزاز على السير
+      var i, b;
+      for (i = s.bottles.length - 1; i >= 0; i--) {
+        b = s.bottles[i];
+        if (step <= 0) break;
+        var nx = b.x + step;
+        // بوابة عند المحطة: الأزازة اللي لسه ماتغطتش مابتعديش
+        if (!b.done && b.x < STATION && nx > STATION) {
+          nx = STATION;
+        }
+        // مفيش تصادم بين الأزاز
+        if (i > 0) {
+          var ahead = s.bottles[i - 1];
+          if (nx > ahead.x - SPACING * 0.92) nx = Math.max(b.x, ahead.x - SPACING * 0.92);
+        }
+        b.x = nx;
+      }
+
+      // حساس الوجود
+      var at = bottleAtStation(s);
+      plant.ins.bottle = at ? 1 : 0;
+
+      // الفوهة
+      var nTarget = valve && at ? 1 : 0;
+      var nStep = dts / NOZZLE_TRAVEL;
+      if (s.nozzle < nTarget) s.nozzle = Math.min(nTarget, s.nozzle + nStep);
+      else if (s.nozzle > nTarget) s.nozzle = Math.max(nTarget, s.nozzle - nStep);
+
+      // التعبئة
+      if (at && valve && s.nozzle > 0.85) {
+        at.fill = Math.min(1, at.fill + dts / FILL_TIME);
+        s.tankL -= DRAW_LPS * dts;
+      }
+      s.fillPct = at ? Math.round(at.fill * 100) : 0;
+      plant.ins.full = (at && at.fill >= 1) ? 1 : 0;
+
+      // رأس التغطية
+      var cTarget = capper ? 1 : 0;
+      var cStep = dts / CAP_TRAVEL;
+      if (s.capHead < cTarget) s.capHead = Math.min(cTarget, s.capHead + cStep);
+      else if (s.capHead > cTarget) s.capHead = Math.max(cTarget, s.capHead - cStep);
+      plant.ins.capDown = s.capHead >= 0.97 ? 1 : 0;
+      if (at && at.fill >= 1 && s.capHead >= 0.97 && !at.cap) {
+        at.cap = true;
+        at.done = true;
+        s.produced++;
+      }
+
+      // خزان التغذية والمضخة
+      // سرعة المضخة التناظرية: MW12 = ٠..١٠٠٪ (برامج الـPID بتكتبها،
+      // والبرامج اللي مابتلمسهاش بتفضل ١٠٠٪ زي الأول)
+      if (!plant._mwInit) { engine.setWord('MW12', 100); plant._mwInit = true; }
+      var speedPct = engine.getWord('MW12');
+      if (typeof speedPct !== 'number' || isNaN(speedPct)) speedPct = 100;
+      speedPct = Math.max(0, Math.min(100, speedPct));
+      s.pumpSpeedPct = speedPct;
+      if (pump) s.tankL += PUMP_LPS * (speedPct / 100) * dts;
+      if (s.tankL < 0) s.tankL = 0;
+      if (s.tankL > TANK_L) s.tankL = TANK_L;
+      s.tankPct = (s.tankL / TANK_L) * 100;
+      plant.ins.low = s.tankPct < LOW_SWITCH ? 1 : 0;
+      if (pump) s.pumpAngle = (s.pumpAngle + 1450 / 60 * 360 * dts) % 360;
+
+      // أسماء مشتركة مع لوحة المشغّل (موتور/سير/مروحة) عشان نفس الشاشة تخدم الخط
+      s.rpm = Math.round(s.motorRpm);
+      s.motor = s.conveyor;
+      s.fan = s.pump;
+      s.fanAngle = s.pumpAngle;
+
+      // أزاز جديد يدخل من أول السير لما يكون فيه مكان
+      if (conv && s.bottles.length < MAX_BOTTLES) {
+        var last = s.bottles[s.bottles.length - 1];
+        if (!last || last.x > BELT_START + SPACING) {
+          s.bottles.push({ id: ++seq, x: BELT_START, fill: 0, cap: false, done: false });
+        }
+      }
+      // اللي خرج من آخر السير بيتشال
+      for (i = s.bottles.length - 1; i >= 0; i--) {
+        if (s.bottles[i].x > BELT_END) s.bottles.splice(i, 1);
+      }
+    };
+
+    plant.reset = function () {
+      var s = plant.state;
+      for (var k in plant.ins) plant.ins[k] = 0;
+      for (var h in holds) delete holds[h];
+      // أزازة جاهزة قريبة من المحطة عشان الخط يبان شغال بسرعة
+      s.bottles = [{ id: ++seq, x: STATION - 1.1, fill: 0, cap: false, done: false }];
+      s.beltPhase = 0; s.motorRpm = 0; s.nozzle = 0; s.capHead = 0; s.pumpAngle = 0;
+      s.tankL = TANK_L * 0.65; s.tankPct = 65; s.fillPct = 0;
+      s.conveyor = s.valve = s.capper = s.pump = s.lamp = s.beacon = false;
+      s.produced = 0;
+      s.timeMs = 0;
+      plant.timeMs = 0;
+    };
+
+    plant.snapshot = function () {
+      var s = plant.state;
+      return {
+        bottles: s.bottles.map(function (b) {
+          return { id: b.id, x: +b.x.toFixed(3), fill: +b.fill.toFixed(3), cap: b.cap ? 1 : 0, done: b.done ? 1 : 0 };
+        }),
+        beltPhase: s.beltPhase,
+        motorRpm: Math.round(s.motorRpm),
+        nozzle: s.nozzle,
+        capHead: s.capHead,
+        pumpAngle: s.pumpAngle,
+        tankPct: +s.tankPct.toFixed(1),
+        fillPct: s.fillPct,
+        conveyor: s.conveyor ? 1 : 0,
+        valve: s.valve ? 1 : 0,
+        capper: s.capper ? 1 : 0,
+        pump: s.pump ? 1 : 0,
+        pumpSpeed: Math.round(s.pumpSpeedPct || 0),
+        lamp: s.lamp ? 1 : 0,
+        beacon: s.beacon ? 1 : 0,
+        produced: s.produced,
+        low: plant.ins.low ? 1 : 0
+      };
+    };
+
+    return plant;
+  }
+
+  return {
+    createBottlingPlant: createBottlingPlant,
+    DIM: {
+      BELT_START: BELT_START, BELT_END: BELT_END, STATION: STATION,
+      BELT_SPEED: BELT_SPEED, SPACING: SPACING, TANK_L: TANK_L
+    }
+  };
+});

@@ -417,6 +417,8 @@
         <li>تعليمات كلمات على MW: MOV و ADD و SUB و MUL و DIV و MOD و NEG و ABS و SQRT.</li>
         <li>تعليمات بت على MW: SHL و SHR و ROL و ROR و WAND و WOR و WXOR و MASK، وSCALE لتحويل إشارة تناظرية.</li>
         <li>مقارنة (CMP) جوه السلم على كلمات MW.</li>
+        <li><b>PID حقيقي</b> في Structured Text: Kp وKi وKd، حدود للمخرج، ومنع تشبّع التكامل (anti-windup)،
+          ومخرج تناظري بيغيّر سرعة المضخة من ٠ لـ١٠٠٪ — وفيه برنامج جاهز بيثبّت منسوب الخزان على نقطة ضبط.</li>
         <li><b>Structured Text</b> بمترجم ومفسّر حقيقيين: البرنامج بيتنفّذ في نفس دورة المسح مع السلم،
           ونفس الذاكرة (I/Q/M/MW/T/C) ونفس المؤقتات والعدادات. مدعوم فيه: IF/ELSIF/ELSE، CASE، FOR…TO…BY،
           WHILE، REPEAT…UNTIL، EXIT، بلوكات TON/TOF/CTU/CTD/R_TRIG/F_TRIG/RS/SR، ودوال RST/SET/ABS/MIN/MAX/LIMIT،
@@ -434,7 +436,7 @@
         <li>مفيش حسابات ولا مشاركة برامج بين الناس (البرنامج على جهازك بس).</li>
         <li>مفيش لغات IEC التانية: Function Block Diagram وSFC وInstruction List (Structured Text موجود وشغال).</li>
         <li>مفيش أنواع بيانات غير INT وBOOL: مفيش منطقة REAL عائمة، ولا arrays، ولا strings.</li>
-        <li>مفيش PID لسه — جاي في المرحلة الجاية مع محاكاة إشارة 4–20mA.</li>
+        <li>PID موجود في Structured Text بس — لسه مفيش بلوك PID جوه السلم.</li>
         <li>مفيش محرر شاشات بالسحب — الشاشة بتتولد من البرنامج، وبناء الشاشات باليد في الطريق.</li>
         <li>مفيش forcing ولا watch table ولا cross-reference من الواجهة.</li>
       </ul>
@@ -498,10 +500,10 @@
 <script src="plant.js?v=68"></script>
 <script src="process.js?v=68"></script>
 <script src="line.js?v=68"></script>
-<script src="bottling.js?v=68"></script>
-<script src="st.js?v=68"></script>
+<script src="bottling-v68.js?v=71"></script>
+<script src="st-v68.js?v=71"></script>
 <script src="sim.js?v=68"></script>
-<script src="programs-v68.js?v=68"></script>
+<script src="programs-v68.js?v=71"></script>
 <script src="verify.js?v=68"></script>
 <script src="projects.js?v=68"></script>
 <script src="hmi.js?v=68"></script>

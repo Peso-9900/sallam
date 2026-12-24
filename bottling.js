@@ -193,7 +193,14 @@
       }
 
       // خزان التغذية والمضخة
-      if (pump) s.tankL += PUMP_LPS * dts;
+      // سرعة المضخة التناظرية: MW12 = ٠..١٠٠٪ (برامج الـPID بتكتبها،
+      // والبرامج اللي مابتلمسهاش بتفضل ١٠٠٪ زي الأول)
+      if (!plant._mwInit) { engine.setWord('MW12', 100); plant._mwInit = true; }
+      var speedPct = engine.getWord('MW12');
+      if (typeof speedPct !== 'number' || isNaN(speedPct)) speedPct = 100;
+      speedPct = Math.max(0, Math.min(100, speedPct));
+      s.pumpSpeedPct = speedPct;
+      if (pump) s.tankL += PUMP_LPS * (speedPct / 100) * dts;
       if (s.tankL < 0) s.tankL = 0;
       if (s.tankL > TANK_L) s.tankL = TANK_L;
       s.tankPct = (s.tankL / TANK_L) * 100;
@@ -250,6 +257,7 @@
         valve: s.valve ? 1 : 0,
         capper: s.capper ? 1 : 0,
         pump: s.pump ? 1 : 0,
+        pumpSpeed: Math.round(s.pumpSpeedPct || 0),
         lamp: s.lamp ? 1 : 0,
         beacon: s.beacon ? 1 : 0,
         produced: s.produced,
