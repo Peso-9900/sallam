@@ -26,8 +26,8 @@
     // أرضية خرسانة (خامة عليها تفاوت لوني)
     var floorGeo = new T.PlaneGeometry(W, D, 1, 1);
     var floorMat = new T.MeshStandardMaterial({
-      map: P.floorTex(), roughness: 0.9, metalness: 0.04, color: 0xb9bdb5,
-      bumpMap: P.bumpTex(11, 3), bumpScale: 0.045, envMapIntensity: 0.35
+      map: P.floorTex(), roughness: 0.92, metalness: 0.04, color: 0x8f938b,
+      bumpMap: P.bumpTex(11, 3), bumpScale: 0.05, envMapIntensity: 0.16
     });
     var floor = new T.Mesh(floorGeo, floorMat);
     floor.rotation.x = -Math.PI / 2;
@@ -37,8 +37,8 @@
 
     // حيطة ورا (Z=0) وحيطة قدام (Z=D) بكساندة معدنية
     var clad = new T.MeshStandardMaterial({
-      map: P.claddingTex(), roughness: 0.58, metalness: 0.42, color: 0x8d949a,
-      bumpMap: P.bumpTex(5, 6), bumpScale: 0.02, envMapIntensity: 0.5
+      map: P.claddingTex(), roughness: 0.6, metalness: 0.4, color: 0x666d73,
+      bumpMap: P.bumpTex(5, 6), bumpScale: 0.02, envMapIntensity: 0.26
     });
     var wallBack = new T.Mesh(new T.PlaneGeometry(W, HALL.EAVE), clad);
     wallBack.position.set(W / 2, HALL.EAVE / 2, 0.02);
@@ -80,7 +80,7 @@
       box(Bm, W / 2, y2, z2, W, 0.14, 0.1, COL.steelDark);
     }
     // سقف: بلاطات صاج مموج (ميلين)
-    var roofMat = new T.MeshStandardMaterial({ map: P.claddingTex(), roughness: 0.7, metalness: 0.3, color: 0x8f979e });
+    var roofMat = new T.MeshStandardMaterial({ map: P.claddingTex(), roughness: 0.72, metalness: 0.3, color: 0x5a6167, envMapIntensity: 0.2 });
     var slope2 = Math.atan2(HALL.RIDGE - HALL.EAVE, D / 2);
     var roofLen = Math.sqrt(Math.pow(D / 2, 2) + Math.pow(HALL.RIDGE - HALL.EAVE, 2));
     var r1 = new T.Mesh(new T.PlaneGeometry(W, roofLen), roofMat);
@@ -724,7 +724,7 @@
 
     // الأزاز: ٤ مجسمات instanced بتخدم العشرة كلهم (جسم، ليبل، سائل، كاب)
     var bottleMat = new T.MeshStandardMaterial({
-      color: 0xe8f3f7, transparent: true, opacity: 0.52, roughness: 0.08,
+      color: 0xdff0f6, transparent: true, opacity: 0.62, roughness: 0.08,
       metalness: 0.06, envMapIntensity: 1.6
     });
     var labelMat = new T.MeshStandardMaterial({
@@ -859,7 +859,7 @@
     else if ('outputEncoding' in renderer && T.sRGBEncoding) renderer.outputEncoding = T.sRGBEncoding;
     if (T.ACESFilmicToneMapping) {
       renderer.toneMapping = T.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 0.98;
+      renderer.toneMappingExposure = 1.06;
     }
     host.appendChild(renderer.domElement);
     renderer.domElement.style.display = 'block';
@@ -871,8 +871,8 @@
     scene.background = new T.Color(0x171c21);
     if (T.Fog) scene.fog = new T.Fog(0x171c21, 30, 70);
 
-    var camera = new T.PerspectiveCamera(46, 1, 0.1, 120);
-    var HOME = { pos: new T.Vector3(13.3, 3.1, 10.6), target: new T.Vector3(9.4, 1.15, 5.5) };
+    var camera = new T.PerspectiveCamera(44, 1, 0.1, 120);
+    var HOME = { pos: new T.Vector3(14.5, 2.75, 9.7), target: new T.Vector3(10.2, 1.0, 5.15) };
     camera.position.copy(HOME.pos);
 
     var controls = null;
@@ -891,24 +891,24 @@
 
     // بيئة + إضاءة: بقع نور فوق الخط وسواد بينها، مش غسيل عام
     buildEnv(renderer, scene);
-    scene.add(new T.HemisphereLight(0xc8d6e0, 0x1c2024, 0.16));
-    var key = new T.DirectionalLight(0xffeed4, 0.34);
+    scene.add(new T.HemisphereLight(0xb9c9d6, 0x14171a, 0.07));
+    var key = new T.DirectionalLight(0xffeed4, 0.16);
     key.position.set(9, 16, 7);
     scene.add(key);
-    var fill = new T.DirectionalLight(0xa9c6dc, 0.42);
+    var fill = new T.DirectionalLight(0xa9c6dc, 0.2);
     fill.position.set(22, 7.5, 16);
     scene.add(fill);
-    scene.add(new T.AmbientLight(0xffffff, 0.03));
+    scene.add(new T.AmbientLight(0xffffff, 0.012));
 
     // ٤ كشافات دافية فوق الخط: بقعة نور على الأرض وسواد بينها
     var spots = [
-      [8.4, 6.3, 5.4, 8.4, 0.9, 5.2, 1.55],
-      [10.6, 6.3, 5.3, 10.6, 0.9, 5.2, 1.75],
-      [13.0, 6.3, 5.4, 13.0, 0.9, 5.2, 1.55],
-      [16.6, 6.2, 6.6, 16.6, 0.8, 6.6, 1.05]
+      [8.4, 6.3, 5.4, 8.4, 0.9, 5.2, 2.6],
+      [10.6, 6.3, 5.3, 10.6, 0.9, 5.2, 2.95],
+      [13.0, 6.3, 5.4, 13.0, 0.9, 5.2, 2.6],
+      [16.6, 6.2, 6.6, 16.6, 0.8, 6.6, 1.85]
     ];
     spots.forEach(function (p) {
-      var sp = new T.SpotLight(0xffe7c4, p[6], 16, 0.62, 0.68, 0);
+      var sp = new T.SpotLight(0xffe7c4, p[6], 15, 0.52, 0.8, 0);
       sp.position.set(p[0], p[1], p[2]);
       sp.target.position.set(p[3], p[4], p[5]);
       scene.add(sp); scene.add(sp.target);
