@@ -955,6 +955,7 @@
 
     $('#ed-name').value = state.program.name || '';
     $('#ed-desc').value = state.program.desc || '';
+    fitDesc();
     var host = $('#rungs-editor');
     host.innerHTML = '';
 
@@ -1033,7 +1034,7 @@
       if (cur2) cur2.textContent = this.value;
       saveStore();
     });
-    $('#ed-desc').addEventListener('input', function () {
+    $('#ed-desc').addEventListener('input', function () { fitDesc();
       state.program.desc = this.value;
       $('#ladder-desc').textContent = this.value;
       saveStore();
@@ -1248,6 +1249,15 @@
     hall3d.resize();
     hall3d.update(rt.snap);
     wire3DControls();
+  }
+
+
+  // الوصف في المحرر: يطول مع النص بدل ما يتقص
+  function fitDesc() {
+    var d = $('#ed-desc');
+    if (!d) return;
+    d.style.height = 'auto';
+    d.style.height = Math.min(240, Math.max(56, d.scrollHeight + 6)) + 'px';
   }
 
   function wire3DControls() {
