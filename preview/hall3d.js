@@ -249,6 +249,21 @@
     valveAssembly(Bm, B, 10.55, 2.05, 5.2, 0.05, 'hand');
     gauges.push(gaugeAssembly(Bm, 10.9, 2.72, 5.24, 0.05));
 
+    // خطوط إضافية على الحيطة: ماء تبريد، رجوع CIP، وبخار معزول
+    pipeRun(Bm, [[1.4, 2.35, 0.42], [W - 1.0, 2.35, 0.42]], 0.042, COL.pipeDark, 2.2, false);
+    pipeRun(Bm, [[1.6, 2.78, 0.42], [W - 1.2, 2.78, 0.42]], 0.03, COL.pipe, 2.4, false);
+    pipeRun(Bm, [[2.2, 3.05, 0.72], [W - 2.4, 3.05, 0.72]], 0.06, COL.white, 1.9, false);
+    for (var jx = 2.4; jx < W - 2.2; jx += 2.6) {
+      clamp(Bm, jx, 2.35, 0.42, 0.042, 0.14);
+      clamp(Bm, jx + 1.1, 3.05, 0.72, 0.06, 0.2);
+    }
+    // خط فوق الخط نفسه (تغذية الفوهة + هواء) مع نزلات
+    pipeRun(Bm, [[LINE.x0 - 1.0, 3.15, LINE.z + 0.9], [LINE.x0 + 8.0, 3.15, LINE.z + 0.9]], 0.038, COL.pipe, 2.0, false);
+    pipeRun(Bm, [[LINE.x0 - 0.6, 3.45, LINE.z + 0.62], [LINE.x0 + 7.4, 3.45, LINE.z + 0.62]], 0.026, COL.steel, 2.2, false);
+    [[LINE.x0 + LINE.station, LINE.z + 0.9], [LINE.x0 + 4.55, LINE.z + 0.62], [LINE.x0 + 6.2, LINE.z + 0.9]].forEach(function (dp2) {
+      pipeSeg(Bm, [dp2[0], 3.15, dp2[1]], [dp2[0], 2.55, dp2[1]], 0.03, COL.pipe, 0);
+      pipeSeg(Bm, [dp2[0], 2.55, dp2[1]], [dp2[0], 2.55, dp2[1] - 0.42], 0.03, COL.pipe, 0);
+    });
     // خط الهواء للسدادة والرأس الهوائي
     pipeRun(Bm, [[22.6, 4.34, 0.62], [11.4, 4.34, 0.62], [11.4, 4.34, 5.2], [11.4, 2.6, 5.2]], 0.022, COL.steel, 0, false);
 
@@ -562,7 +577,7 @@
     dyn.capHead = capHead;
 
     // خزان التغذية: السائل جوه (بيتغيّر ارتفاعه)
-    var liqMat = new T.MeshStandardMaterial({ color: 0xbfe0ea, transparent: true, opacity: 0.75, roughness: 0.25, metalness: 0.05 });
+    var liqMat = new T.MeshStandardMaterial({ color: 0x8fd0e6, transparent: true, opacity: 0.88, roughness: 0.2, metalness: 0.05 });
     var liq = new T.Mesh(new T.CylinderGeometry(0.53, 0.53, 1, 18), liqMat);
     liq.position.set(4.6, 0.4, 5.2);
     scene.add(liq);
@@ -609,7 +624,7 @@
     dyn.needle = needlePivot;
 
     // الأزاز: مجمّع ١٠
-    var bottleMat = new T.MeshStandardMaterial({ color: 0xe8f2f6, transparent: true, opacity: 0.5, roughness: 0.15, metalness: 0.05 });
+    var bottleMat = new T.MeshStandardMaterial({ color: 0xdfeef4, transparent: true, opacity: 0.42, roughness: 0.12, metalness: 0.08 });
     var capMat = new T.MeshStandardMaterial({ color: 0xc8a02a, roughness: 0.45, metalness: 0.4 });
     for (var i = 0; i < 10; i++) {
       var grp = new T.Group();
@@ -699,7 +714,7 @@
     if (T.Fog) scene.fog = new T.Fog(0x171c21, 30, 70);
 
     var camera = new T.PerspectiveCamera(46, 1, 0.1, 120);
-    var HOME = { pos: new T.Vector3(17.6, 4.35, 13.55), target: new T.Vector3(9.6, 1.45, 5.9) };
+    var HOME = { pos: new T.Vector3(14.2, 3.15, 10.9), target: new T.Vector3(9.2, 1.15, 5.5) };
     camera.position.copy(HOME.pos);
 
     var controls = null;
