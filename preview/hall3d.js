@@ -26,7 +26,7 @@
     // أرضية خرسانة (خامة عليها تفاوت لوني)
     var floorGeo = new T.PlaneGeometry(W, D, 1, 1);
     var floorMat = new T.MeshStandardMaterial({
-      map: P.floorTex(), roughness: 0.92, metalness: 0.02, color: 0xffffff
+      map: P.floorTex(), roughness: 0.96, metalness: 0.02, color: 0xcfd2cb
     });
     var floor = new T.Mesh(floorGeo, floorMat);
     floor.rotation.x = -Math.PI / 2;
@@ -313,7 +313,7 @@
     });
 
     // سقالة بسلم ٣٠ درجة + درابزين ١.١ متر + مشط قدم
-    var px0 = 18.2, px1 = 21.4, pz0 = 10.4, pz1 = 12.6, deckY = 2.2;
+    var px0 = 2.2, px1 = 5.4, pz0 = 10.6, pz1 = 12.8, deckY = 2.2;
     [px0, px1].forEach(function (x) {
       [pz0, pz1].forEach(function (z) {
         box(Bm, x, deckY / 2, z, 0.14, deckY, 0.14, COL.paintBlue);
@@ -345,17 +345,17 @@
     var risers = 11, riser = 0.2, tread = 0.28;
     for (var st = 0; st < risers; st++) {
       var sy = riser * (st + 1);
-      var sx = px0 - tread * (st + 1);
+      var sx = px1 + tread * (st + 1);
       box(Bm, sx, sy - riser / 2, (pz0 + pz1) / 2 + 0.55, tread, 0.04, 0.9, COL.steelDark);
       box(Bm, sx - tread / 2, sy, (pz0 + pz1) / 2 + 0.55, 0.03, riser, 0.9, COL.steelDark);
     }
-    // درابزين السلم
+    // درابزين السلم (الجانبين)
     for (var sr = 0; sr <= risers; sr += 1) {
       var ry = riser * sr;
-      box(Bm, px0 - tread * sr, ry + 0.5, (pz0 + pz1) / 2 + 1.0, 0.045, 1.0, 0.045, COL.safety);
+      box(Bm, px1 + tread * sr, ry + 0.5, (pz0 + pz1) / 2 + 1.0, 0.045, 1.0, 0.045, COL.safety);
     }
     Bm.add(new T.BoxGeometry(Math.sqrt(Math.pow(tread * risers, 2) + Math.pow(riser * risers, 2)), 0.05, 0.05),
-      M(px0 - tread * risers / 2, riser * risers / 2 + 1.0, (pz0 + pz1) / 2 + 1.0, 0, 0, -Math.atan2(riser, tread)), COL.safety);
+      M(px1 + tread * risers / 2, riser * risers / 2 + 1.0, (pz0 + pz1) / 2 + 1.0, 0, 0, Math.atan2(riser, tread)), COL.safety);
 
     // براميل ٢٠٠ لتر (متجمّعة في الركن)
     var drumSpots = [[23.2, 12.4], [23.9, 12.4], [24.6, 12.4], [23.5, 13.2], [24.3, 13.2], [22.6, 13.3]];
@@ -699,7 +699,7 @@
     if (T.Fog) scene.fog = new T.Fog(0x171c21, 30, 70);
 
     var camera = new T.PerspectiveCamera(46, 1, 0.1, 120);
-    var HOME = { pos: new T.Vector3(19.2, 4.1, 13.1), target: new T.Vector3(10.2, 1.45, 5.9) };
+    var HOME = { pos: new T.Vector3(17.6, 4.35, 13.55), target: new T.Vector3(9.6, 1.45, 5.9) };
     camera.position.copy(HOME.pos);
 
     var controls = null;
@@ -717,8 +717,8 @@
     }
 
     // إضاءة: سماوية + شمس صناعية من فوق + ملء
-    scene.add(new T.HemisphereLight(0xdbe6ee, 0x2b3036, 0.42));
-    var key = new T.DirectionalLight(0xfff1d8, 1.15);
+    scene.add(new T.HemisphereLight(0xdbe6ee, 0x24282d, 0.34));
+    var key = new T.DirectionalLight(0xfff1d8, 0.95);
     key.position.set(9, 16, 7);
     scene.add(key);
     var fill = new T.DirectionalLight(0xbcd4e4, 0.22);

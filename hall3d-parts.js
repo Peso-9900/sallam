@@ -215,6 +215,8 @@
     c.width = w; c.height = h;
     draw(c.getContext('2d'), w, h);
     var t = new T.CanvasTexture(c);
+    if (T.SRGBColorSpace) t.colorSpace = T.SRGBColorSpace;
+    else if (T.sRGBEncoding) t.encoding = T.sRGBEncoding;
     t.wrapS = t.wrapT = T.RepeatWrapping;
     t.repeat.set(repeatX || 1, repeatY || 1);
     t.anisotropy = 4;
@@ -228,12 +230,12 @@
 
   function floorTex() {
     return canvasTex(512, 512, function (g, w, h) {
-      g.fillStyle = '#75786f';
+      g.fillStyle = '#5c5f58';
       g.fillRect(0, 0, w, h);
       var R = rnd(7);
       // تفاوت لوني في الخرسانة
       for (var i = 0; i < 2600; i++) {
-        var v = 96 + R() * 40;
+        var v = 74 + R() * 34;
         g.fillStyle = 'rgba(' + Math.round(v) + ',' + Math.round(v + 2) + ',' + Math.round(v - 2) + ',' + (0.05 + R() * 0.12) + ')';
         var s = 6 + R() * 26;
         g.fillRect(R() * w, R() * h, s, s);
@@ -255,10 +257,10 @@
   function claddingTex() {
     return canvasTex(64, 256, function (g, w, h) {
       var grad = g.createLinearGradient(0, 0, w, 0);
-      grad.addColorStop(0, '#5d656c');
-      grad.addColorStop(0.45, '#828b92');
-      grad.addColorStop(0.55, '#8f989f');
-      grad.addColorStop(1, '#59616a');
+      grad.addColorStop(0, '#474e55');
+      grad.addColorStop(0.45, '#69727a');
+      grad.addColorStop(0.55, '#767f87');
+      grad.addColorStop(1, '#434a52');
       g.fillStyle = grad;
       g.fillRect(0, 0, w, h);
       g.fillStyle = 'rgba(60,66,72,.35)';
