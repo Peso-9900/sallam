@@ -33,6 +33,9 @@
   function osf(addr) { return { id: 'o' + (++seq), kind: 'OSF', addr: addr }; }
   function ctd(addr, preset) { return { id: 'o' + (++seq), kind: 'CTD', addr: addr, preset: preset }; }
   function edge(addr, type) { return { id: 'e' + (++seq), kind: 'edge', addr: addr, type: type }; }
+  function pid(dest, pv, sp, kp, ki, kd, lo, hi) {
+    return { id: 'o' + (++seq), kind: 'PID', addr: dest, pv: pv, sp: sp, kp: kp, ki: ki, kd: kd, min: lo, max: hi };
+  }
   function screen(id, name, els) { return { id: id, name: name, w: 920, h: 540, elements: els }; }
 
   // قفل ذاتي: زرار التشغيل بيفضل شادّ الكونتاكتور بعد ما تسيبه
@@ -331,6 +334,24 @@ var ST_ANALOG = [
     ];
   }
 
+  // نفس خط التعبئة، بس المضخة بتتحكم بالـPID بدل التشغيل/الإيقاف
+  function pidRungs() {
+    var base = bottlingRungs().filter(function (r) {
+      return !/مضخة|المضخة/.test(r.comment || '');
+    });
+    return base.concat([
+      rung('نقطة الضبط بتتحط ٥٥٪ أول ما الخط يشتغل (تقدر تغيّرها من الشاشة بعد كده)',
+        [{ id: 'e' + (++seq), kind: 'edge', addr: 'M0.0', type: 'P' }],
+        mov('MW13', 55)),
+      rung('حلقة PID: القياس MW10، نقطة الضبط MW13، والمخرج سرعة المضخة MW12',
+        [n('M0.0')],
+        pid('MW12', 'MW10', 'MW13', 0.9, 0.4, 0, 0, 100)),
+      rung('المضخة بتلف طول ما الحلقة بتطلب سرعة (MW12 أكبر من ٢٪)',
+        [n('M0.0'), cmp('MW12', '>', 2)],
+        coil('Q0.3'))
+    ]);
+  }
+
   return [
     {
       id: 'bottling-line',
@@ -348,6 +369,23 @@ var ST_ANALOG = [
         'M0.4': 'طلب مضخة', 'C1': 'عدد الأزاز', 'MW10': 'منسوب الخزان %'
       },
       rungs: bottlingRungs()
+    },
+    {
+      id: 'pid-level',
+      name: 'تحكم PID على منسوب الخزان — بالسلم',
+      short: 'PID سلم',
+      plant: 'bottling',
+      desc: 'نفس حلقة الـPID اللي في برنامج ST، بس بلوك PID جوه السلم: القياس من MW10، نقطة الضبط في MW13، والمخرج بيروح لسرعة المضخة MW12 كنسبة مئوية. الخط كامل زي برنامج التعبئة، الفرق إن المضخة بتتحكم بالنسبة مش بالتشغيل والإيقاف.',
+      note: 'شغّل الخط: نقطة الضبط بتتحط ٥٥٪ أول لحظة، والحلقة بتحاول تثبّت المنسوب عليها وهي بتسحب منه على السير. غيّر KP أو KI من بلوك PID في المحرر وشوف الفرق في الاستقرار — KI عالي = تذبذب، KI = ٠ = انحراف ثابت.',
+      uses: ['Q0.0', 'Q0.1', 'Q0.2', 'Q0.3', 'Q0.4', 'Q0.5', 'C1', 'MW10', 'MW12', 'MW13'],
+      tags: {
+        'I0.0': 'تشغيل', 'I0.1': 'إيقاف', 'I0.2': 'أوفرلود', 'I0.3': 'أزازة تحت الفوهة',
+        'I0.4': 'الأزازة اتملت', 'I0.5': 'رأس التغطية تحت', 'I0.6': 'خزان التغذية واطي', 'I0.7': 'إعادة ضبط',
+        'Q0.0': 'سير التعبئة', 'Q0.1': 'صمام التعبئة', 'Q0.2': 'رأس التغطية', 'Q0.3': 'مضخة التغذية',
+        'Q0.4': 'لمبة الخط', 'Q0.5': 'إنذار', 'M0.0': 'الخط شغال',
+        'C1': 'عدد الأزاز', 'MW10': 'المنسوب %', 'MW12': 'سرعة المضخة %', 'MW13': 'نقطة الضبط %'
+      },
+      rungs: pidRungs()
     },
     {
       id: 'motor-start-stop',

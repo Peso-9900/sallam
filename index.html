@@ -419,8 +419,9 @@
         <li>مقارنة (CMP) جوه السلم على كلمات MW.</li>
         <li><b>منطقة أرقام عائمة REAL</b> (MD0–MD63) بحساب عشري حقيقي وقسمة عشرية، مع تحويلات INT/REAL،
           وقناة تناظرية خام في MW20 (٠..٢٧٦٤٨) للتحويل الهندسي (نسبة، لتر، أي وحدة).</li>
-        <li><b>PID حقيقي</b> في Structured Text: Kp وKi وKd، حدود للمخرج، ومنع تشبّع التكامل (anti-windup)،
-          ومخرج تناظري بيغيّر سرعة المضخة من ٠ لـ١٠٠٪ — وفيه برنامج جاهز بيثبّت منسوب الخزان على نقطة ضبط.</li>
+        <li><b>PID حقيقي في اللغتين</b>: بلوك PID في قائمة تعليمات السلم (PV وSP وKp وKi وKd وحدود MIN/MAX)،
+          ونفس البلوك جوه Structured Text. الحلقة بتحسب بمنع تشبّع التكامل (anti-windup)، ومخرجها تناظري بيغيّر
+          سرعة المضخة من ٠ لـ١٠٠٪ — وبرنامجين جاهزين بيثبّتوا منسوب الخزان على نقطة ضبط، واحد بالسلم وواحد بـST.</li>
         <li><b>Structured Text</b> بمترجم ومفسّر حقيقيين: البرنامج بيتنفّذ في نفس دورة المسح مع السلم،
           ونفس الذاكرة (I/Q/M/MW/T/C) ونفس المؤقتات والعدادات. مدعوم فيه: IF/ELSIF/ELSE، CASE، FOR…TO…BY،
           WHILE، REPEAT…UNTIL، EXIT، بلوكات TON/TOF/CTU/CTD/R_TRIG/F_TRIG/RS/SR، ودوال RST/SET/ABS/MIN/MAX/LIMIT،
@@ -438,7 +439,6 @@
         <li>مفيش حسابات ولا مشاركة برامج بين الناس (البرنامج على جهازك بس).</li>
         <li>مفيش لغات IEC التانية: Function Block Diagram وSFC وInstruction List (Structured Text موجود وشغال).</li>
         <li>مفيش arrays ولا strings ولا أنواع مركّبة (UDT) — الأرقام العائمة موجودة في منطقة MD.</li>
-        <li>PID موجود في Structured Text بس — لسه مفيش بلوك PID جوه السلم.</li>
         <li>مفيش محرر شاشات بالسحب — الشاشة بتتولد من البرنامج، وبناء الشاشات باليد في الطريق.</li>
         <li>مفيش forcing ولا watch table ولا cross-reference من الواجهة.</li>
       </ul>
@@ -498,20 +498,20 @@
 <script src="vendor/RGBELoader.js?v=68"></script>
 <script src="vendor/GLTFLoader.js?v=68"></script>
 <script src="vendor/SkeletonUtils.js?v=68"></script>
-<script src="engine-v68.js?v=68"></script>
+<script src="engine-v68.js?v=74"></script>
 <script src="plant.js?v=68"></script>
 <script src="process.js?v=68"></script>
 <script src="line.js?v=68"></script>
 <script src="bottling-v68.js?v=72"></script>
 <script src="st-v68.js?v=72"></script>
 <script src="sim.js?v=73"></script>
-<script src="programs-v68.js?v=72"></script>
+<script src="programs-v68.js?v=74"></script>
 <script src="verify.js?v=68"></script>
 <script src="projects.js?v=68"></script>
 <script src="hmi.js?v=68"></script>
 <script src="rt-v68.js?v=73"></script>
 <script src="hall3d-parts-v63.js?v=68"></script>
 <script src="hall3d-v63.js?v=68"></script>
-<script src="app-v68.js?v=73"></script>
+<script src="app-v68.js?v=74"></script>
 </body>
 </html>

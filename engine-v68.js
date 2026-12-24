@@ -521,6 +521,27 @@
         cd.dn = cd.acc <= 0;
         break;
       }
+      case 'PID': {
+        // حلقة PID موضعية: نفس معادلة بلوك ST بالظبط (نفس الحدود ومنع تشبّع التكامل)
+        if (!this.pidState) this.pidState = Object.create(null);
+        var pkey = String(out.addr).toUpperCase();
+        var ts = dt / 1000;
+        var pv = this.operandValue(out.pv);
+        var sp = this.operandValue(out.sp);
+        var kp = Number(out.kp) || 0, ki = Number(out.ki) || 0, kd = Number(out.kd) || 0;
+        var lo = out.min == null ? 0 : Number(out.min);
+        var hi = out.max == null ? 100 : Number(out.max);
+        var err = sp - pv;
+        var stt = this.pidState[pkey];
+        if (!stt) stt = this.pidState[pkey] = { i: 0, prev: err };
+        stt.i += err * ts;
+        var raw = kp * err + ki * stt.i + kd * ((err - stt.prev) / ts);
+        var clamped = Math.max(lo, Math.min(hi, raw));
+        if (clamped !== raw) stt.i -= err * ts;  // anti-windup
+        stt.prev = err;
+        this.setWord(out.addr, Math.round(clamped));
+        break;
+      }
       case 'MOV':
         if (power) this.setWord(out.addr, this.operandValue(out.a));
         break;
@@ -657,7 +678,7 @@
 
   var OUTPUT_KINDS = ['coil', 'set', 'reset', 'TON', 'TOF', 'RTO', 'CTU', 'CTD', 'RES', 'RTR', 'ONS', 'OSF',
     'MOV', 'ADD', 'SUB', 'MUL', 'DIV', 'MOD', 'NEG', 'ABS', 'SQRT',
-    'SHL', 'SHR', 'ROL', 'ROR', 'WAND', 'WOR', 'WXOR', 'MASK', 'SCALE'];
+    'SHL', 'SHR', 'ROL', 'ROR', 'WAND', 'WOR', 'WXOR', 'MASK', 'SCALE', 'PID'];
   var MATH_KINDS = ['MOV', 'ADD', 'SUB', 'MUL', 'DIV', 'MOD', 'NEG', 'ABS', 'SQRT',
     'SHL', 'SHR', 'ROL', 'ROR', 'WAND', 'WOR', 'WXOR', 'MASK', 'SCALE'];
 
@@ -674,7 +695,7 @@
         errors.push(label + ': المخرج مش معروف');
         return;
       }
-      var isMath = MATH_KINDS.indexOf(out.kind) !== -1;
+      var isMath = MATH_KINDS.indexOf(out.kind) !== -1 || out.kind === 'PID';
       var p = isMath ? parseWord(out.addr) : parseAddr(out.addr);
       if (!p) { errors.push(label + ': عنوان المخرج غلط (' + out.addr + ')'); return; }
       if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'RTO') {
@@ -692,6 +713,10 @@
         if (p.area !== 'C' && p.area !== 'T' && p.area !== 'M' && p.area !== 'Q') {
           errors.push(label + ': RES بيتصفّر C أو T أو M أو Q');
         }
+      } else if (out.kind === 'PID') {
+        if (p.area !== 'MW') { errors.push(label + ': مخرج PID لازم يكون كلمة MW (مثال MW12)'); return; }
+        if (!parseOperand(out.pv)) errors.push(label + ': PID محتاج عنوان القياس PV (مثال MW10)');
+        if (!parseOperand(out.sp)) errors.push(label + ': PID محتاج عنوان نقطة الضبط SP (مثال MW13)');
       } else if (MATH_KINDS.indexOf(out.kind) !== -1) {
         if (p.area !== 'MW') { errors.push(label + ': ناتج العملية لازم يتحط في MW (مثال MW10)'); return; }
         if (!parseOperand(out.a)) errors.push(label + ': المعامل الأول غلط (' + out.a + ')');

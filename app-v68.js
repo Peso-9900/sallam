@@ -190,7 +190,7 @@
 
   function measureOut(out) {
     if (!out) return { w: GEO.coilW, h: GEO.coilH };
-    if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'RTO' || out.kind === 'CTU' || out.kind === 'CTD') return { w: GEO.blockW, h: GEO.blockH };
+    if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'RTO' || out.kind === 'CTU' || out.kind === 'CTD' || out.kind === 'PID') return { w: GEO.blockW, h: GEO.blockH };
     if (out.kind === 'RES' || out.kind === 'RTR') return { w: GEO.resW, h: GEO.resH };
     if (Plc.MATH_KINDS.indexOf(out.kind) !== -1) return { w: 156, h: 62 };
     return { w: GEO.coilW, h: GEO.coilH };
@@ -314,7 +314,7 @@
       liveRefs.push({ type: 'out', id: out.id, out: out });
       return mg;
     }
-    if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'RTO' || out.kind === 'CTU' || out.kind === 'CTD') {
+    if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'RTO' || out.kind === 'CTU' || out.kind === 'CTD' || out.kind === 'PID') {
       var top = cy - m.h / 2;
       var g = '<g class="block-node" data-oid="' + esc(out.id) + '">';
       g += svgLine(x, cy, x + 8, cy);
@@ -381,7 +381,10 @@
         for (var i = 0; i < program.rungs.length; i++) {
           if (program.rungs[i].out === ref.out) { ref.rung = program.rungs[i]; break; }
         }
-        if (ref.el && (ref.out.kind === 'TON' || ref.out.kind === 'TOF' || ref.out.kind === 'RTO' || ref.out.kind === 'CTU')) {
+        if (ref.el && ref.out.kind === 'PID') {
+          var pvEl = ref.el.querySelector('[data-val]');
+          if (pvEl) valueRefs.push({ el: pvEl, kind: 'word', addr: ref.out.addr });
+        } else if (ref.el && (ref.out.kind === 'TON' || ref.out.kind === 'TOF' || ref.out.kind === 'RTO' || ref.out.kind === 'CTU')) {
           var valEl = ref.el.querySelector('[data-val]');
           if (valEl) valueRefs.push({
             el: valEl,
@@ -860,11 +863,12 @@
       ['MOD', 'باقي MOD'], ['NEG', 'سالب NEG'], ['ABS', 'مطلق ABS'], ['SQRT', 'جذر SQRT'],
       ['SHL', 'إزاحة شمال SHL'], ['SHR', 'إزاحة يمين SHR'], ['ROL', 'دوران شمال ROL'], ['ROR', 'دوران يمين ROR'],
       ['WAND', 'و منطقي AND'], ['WOR', 'أو منطقي OR'], ['WXOR', 'XOR منطقي'], ['MASK', 'قناع MASK'],
-      ['SCALE', 'تحويل إشارة SCALE']];
+      ['SCALE', 'تحويل إشارة SCALE'], ['PID', 'PID — حلقة تحكم']];
     var ksel = h('select', {
       onchange: function () {
         var k = ksel.value;
         rung.out = { id: Plc.newId('o'), kind: k, addr: defaultAddr(k), preset: k === 'TON' || k === 'TOF' ? 3000 : k === 'CTU' ? 5 : undefined };
+        if (k === 'PID') { rung.out.pv = 'MW10'; rung.out.sp = 'MW13'; rung.out.kp = 0.9; rung.out.ki = 0.4; rung.out.kd = 0; rung.out.min = 0; rung.out.max = 100; }
         changed(); renderEditor();
       }
     });
@@ -875,7 +879,7 @@
     var list = rung.out.kind === 'TON' || rung.out.kind === 'TOF' || rung.out.kind === 'RTO' || rung.out.kind === 'RTR' ? TIMER_ADDRS
       : (rung.out.kind === 'CTU' || rung.out.kind === 'CTD') ? COUNTER_ADDRS
       : (rung.out.kind === 'RES' || rung.out.kind === 'RTR') ? RES_ADDRS
-      : Plc.MATH_KINDS.indexOf(rung.out.kind) !== -1 ? WORD_ADDRS : BIT_ADDRS;
+      : (Plc.MATH_KINDS.indexOf(rung.out.kind) !== -1 || rung.out.kind === 'PID') ? WORD_ADDRS : BIT_ADDRS;
 
     var asel = sel(list, rung.out.addr, function () {
       rung.out.addr = asel.value;
@@ -908,6 +912,35 @@
         row.appendChild(h('span', { class: 'lbl', text: 'ب' }));
         row.appendChild(operandInput(rung.out, 'b'));
       }
+    }
+
+    if (rung.out.kind === 'PID') {
+      [['PV', 'pv', 'MW10'], ['SP', 'sp', 'MW13']].forEach(function (f) {
+        row.appendChild(h('span', { class: 'lbl', text: f[0] }));
+        var oi = h('input', {
+          class: 'input op-in', list: 'operand-list', dir: 'ltr', placeholder: f[2],
+          value: rung.out[f[1]] == null ? f[2] : String(rung.out[f[1]]),
+          onchange: function () {
+            var v = oi.value.trim();
+            rung.out[f[1]] = /^-?\d+$/.test(v) ? parseInt(v, 10) : v.toUpperCase();
+            changed();
+          }
+        });
+        row.appendChild(oi);
+      });
+      [['KP', 'kp', 0.9], ['KI', 'ki', 0.4], ['KD', 'kd', 0], ['MIN', 'min', 0], ['MAX', 'max', 100]].forEach(function (f) {
+        row.appendChild(h('span', { class: 'lbl', text: f[0] }));
+        var ni = h('input', {
+          type: 'number', step: '0.01', class: 'input num-in',
+          value: rung.out[f[1]] == null ? String(f[2]) : String(rung.out[f[1]]),
+          onchange: function () {
+            var v = parseFloat(ni.value);
+            rung.out[f[1]] = isNaN(v) ? f[2] : v;
+            changed();
+          }
+        });
+        row.appendChild(ni);
+      });
     }
     return row;
   }
@@ -949,6 +982,7 @@
   }
 
   function defaultAddr(kind) {
+    if (kind === 'PID') return 'MW12';
     if (Plc.MATH_KINDS.indexOf(kind) !== -1) return 'MW10';
     if (kind === 'TON' || kind === 'TOF' || kind === 'RTO' || kind === 'RTR') return 'T1';
     if (kind === 'ONS' || kind === 'OSF') return 'M0';
