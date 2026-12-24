@@ -314,6 +314,12 @@
       this._applyOutput(rung.out, power, dt, live);
     }
 
+    // ٢ب) كتلة Structured Text (لو موجودة): بتشتغل في نفس الدورة بعد الرنقات،
+    // بنفس الذاكرة والمؤقتات — يعني متغيرات السلم وST مشتركة فعلًا.
+    if (this.st && typeof this.st.run === 'function') {
+      this.st.run(this, dt);
+    }
+
     // ٣) كتابة المخرجات: صورة المخرجات بتنزل على المخارج الفيزيائية مرة واحدة
     this.bits.Q.set(this.images.Q);
 

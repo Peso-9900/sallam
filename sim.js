@@ -11,11 +11,11 @@
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory(require('./engine.js'), require('./plant.js'), require('./process.js'), require('./line.js'), require('./bottling.js'));
+    module.exports = factory(require('./engine.js'), require('./plant.js'), require('./process.js'), require('./line.js'), require('./bottling.js'), require('./st.js'));
   } else {
-    root.PlcSim = factory(root.Plc, root.PlcPlant, root.PlcProcess, root.PlcLine, root.PlcBottling);
+    root.PlcSim = factory(root.Plc, root.PlcPlant, root.PlcProcess, root.PlcLine, root.PlcBottling, root.PlcST);
   }
-})(typeof self !== 'undefined' ? self : globalThis, function (Plc, PlcPlant, PlcProcess, PlcLine, PlcBottling) {
+})(typeof self !== 'undefined' ? self : globalThis, function (Plc, PlcPlant, PlcProcess, PlcLine, PlcBottling, PlcST) {
   'use strict';
 
   var SPEEDS = [0.25, 0.5, 1, 2, 5];
@@ -71,6 +71,14 @@
       sim.errors = program ? Plc.validate(program) : [];
       if (program) Plc.indexNodes(program);
       sim.engine.load(program || { rungs: [] });
+      // كتلة Structured Text (لو البرنامج فيها): بتتترجم مرة واحدة وتشتغل كل دورة
+      sim.stErrors = [];
+      sim.engine.st = null;
+      if (program && program.st && PlcST) {
+        var prep = PlcST.prepare(program.st);
+        sim.stErrors = prep.errors || [];
+        sim.engine.st = prep.ok ? prep : null;
+      }
       sim.plant.reset();
       sim.budget = 0;
       return sim.errors;

@@ -122,6 +122,7 @@
     if (!p) return;
     state.program = p;
     state.activeId = p.id;
+    state.editorMode = p.st ? 'st' : 'ladder';
     Plc.indexNodes(p);
 
     var errs = Plc.validate(p);
@@ -945,6 +946,43 @@
     return 'Q0.0';
   }
 
+  // وضع المحرر: سلم ولا Structured Text
+  function editorMode() {
+    if (state.editorMode) return state.editorMode;
+    return (state.program && state.program.st) ? 'st' : 'ladder';
+  }
+
+  function setEditorMode(mode) {
+    state.editorMode = mode;
+    renderEditor();
+  }
+
+  // ترجمة كود ST وتطبيقه على البرنامج الحالي — لو فيه أخطاء مابنغيّرش البرنامج الشغال
+  function applyST(code, opts) {
+    var errsBox = $('#ed-st-errors');
+    var res = (typeof PlcST !== 'undefined') ? PlcST.compile(code) : { ok: false, errors: [{ line: 1, msg: 'مترجم ST مش محمّل' }] };
+    if (errsBox) {
+      errsBox.innerHTML = '';
+      if (!res.ok) {
+        res.errors.slice(0, 8).forEach(function (e) {
+          errsBox.appendChild(h('div', { class: 'st-err', text: 'سطر ' + e.line + ':' + (e.col || 1) + ' — ' + e.msg }));
+        });
+      } else if (!opts || !opts.silent) {
+        errsBox.appendChild(h('div', { class: 'st-ok', text: 'الكود سليم — بيتنفّذ مع دورة المسح.' }));
+      }
+    }
+    if (res.ok) {
+      state.program.st = code;
+      state.program.lang = 'ST';
+      if (opts && opts.reload) {
+        rt.load(clean(state.program));
+        toast('اتطبّق على البرنامج');
+      }
+      saveStore();
+    }
+    return res;
+  }
+
   function renderEditor() {
     if (!state.program) return;
     // نفضّي مراجع المعاينة القديمة قبل ما نعيد بناء المحرر
@@ -956,6 +994,41 @@
     $('#ed-name').value = state.program.name || '';
     $('#ed-desc').value = state.program.desc || '';
     fitDesc();
+    var mode = editorMode();
+    var ladderBtn = $('#ed-mode-ladder'), stBtn = $('#ed-mode-st');
+    var stWrap = $('#ed-st-wrap'), rungsHost = $('#rungs-editor'), addRung = $('#btn-add-rung');
+    if (ladderBtn) ladderBtn.classList.toggle('on', mode === 'ladder');
+    if (stBtn) stBtn.classList.toggle('on', mode === 'st');
+    if (stWrap) stWrap.hidden = mode !== 'st';
+    if (rungsHost) rungsHost.hidden = mode === 'st';
+    if (addRung) addRung.hidden = mode === 'st';
+    if (mode === 'st') {
+      var code = $('#ed-st-code');
+      if (code && code.value !== (state.program.st || '')) code.value = state.program.st || '';
+      if (code && !code._wired) {
+        code._wired = 1;
+        var timer = null;
+        code.addEventListener('input', function () {
+          clearTimeout(timer);
+          var self = this;
+          timer = setTimeout(function () { applyST(self.value, { silent: true }); }, 500);
+        });
+        code.addEventListener('keydown', function (e) {
+          if (e.key === 'Tab') {
+            e.preventDefault();
+            var t = this, a = t.selectionStart, b = t.selectionEnd;
+            t.value = t.value.slice(0, a) + '  ' + t.value.slice(b);
+            t.selectionStart = t.selectionEnd = a + 2;
+          }
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            applyST(this.value, { reload: true });
+          }
+        });
+      }
+      applyST(state.program.st || '', { silent: true });
+    }
+
     var host = $('#rungs-editor');
     host.innerHTML = '';
 
@@ -1039,6 +1112,10 @@
       $('#ladder-desc').textContent = this.value;
       saveStore();
     });
+
+    var ml = $('#ed-mode-ladder'), ms = $('#ed-mode-st');
+    if (ml && !ml._w) { ml._w = 1; ml.addEventListener('click', function () { setEditorMode('ladder'); }); }
+    if (ms && !ms._w) { ms._w = 1; ms.addEventListener('click', function () { setEditorMode('st'); }); }
 
     $('#btn-add-rung').addEventListener('click', function () {
       state.program.rungs.push({

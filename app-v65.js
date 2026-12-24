@@ -1,0 +1,1691 @@
+/* سَلَّم — واجهة التطبيق */
+(function () {
+  'use strict';
+
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  var STORE_KEY = 'sallam.v2';
+  var STORE_KEY_V1 = 'sallam.v1';
+  var SCAN_MS = 20;
+
+  var IO_NAMES = {
+    'I0.0': 'تشغيل', 'I0.1': 'إيقاف', 'I0.2': 'أوفرلود', 'I0.3': 'حساس', 'I0.4': 'إعادة ضبط',
+    'I0.5': 'مدخل ٥', 'I0.6': 'مدخل ٦', 'I0.7': 'مدخل ٧',
+    'Q0.0': 'موتور', 'Q0.1': 'لمبة', 'Q0.2': 'سير', 'Q0.3': 'مروحة',
+    'Q0.4': 'مخرج ٤', 'Q0.5': 'مخرج ٥', 'Q0.6': 'مخرج ٦', 'Q0.7': 'مخرج ٧'
+  };
+
+  var state = {
+    programs: [],
+    activeId: null,
+    program: null,
+    tab: 'plant'
+  };
+
+  // المحرك والماكينة عايشين في الـ Worker — الواجهة بتقرا صور الحالة بس
+  var rt = PlcRT.create({ stepMs: SCAN_MS });
+  var hmiView = null;
+  var valveClosed = false;
+  var hall3d = null;
+  var lastUI = 0;
+
+  var liveRefs = [];      // [{el, type, node|out}]
+  var valueRefs = [];     // [{el, kind, addr}]
+  var bitRefs = [];       // [{el, addr, kind}]
+  var partEls = new Map();
+
+  /* ============================== أدوات ============================== */
+
+  function h(tag, props, kids) {
+    var el = document.createElement(tag);
+    if (props) {
+      Object.keys(props).forEach(function (k) {
+        if (k === 'class') el.className = props[k];
+        else if (k === 'text') el.textContent = props[k];
+        else if (k === 'html') el.innerHTML = props[k];
+        else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), props[k]);
+        else if (props[k] !== null && props[k] !== undefined) el.setAttribute(k, props[k]);
+      });
+    }
+    (kids || []).forEach(function (c) { if (c) el.appendChild(c); });
+    return el;
+  }
+
+  function toast(msg, bad) {
+    var t = $('#toast');
+    t.textContent = msg;
+    t.className = 'toast' + (bad ? ' bad' : '');
+    t.hidden = false;
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { t.hidden = true; }, 2600);
+  }
+
+  function clean(obj) {
+    return JSON.parse(JSON.stringify(obj, function (k, v) {
+      if (k.charAt(0) === '_') return undefined;
+      return v;
+    }));
+  }
+
+  function fmtSec(ms) {
+    var s = ms / 1000;
+    return (s % 1 === 0 ? s.toFixed(0) : s.toFixed(1)) + 's';
+  }
+
+  /* ============================ التخزين ============================ */
+
+  function loadStore() {
+    var seeds = window.PlcPrograms || [];
+    var stored = null;
+    try { stored = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { stored = null; }
+    if (!stored) {
+      try {
+        var old = JSON.parse(localStorage.getItem(STORE_KEY_V1) || 'null');
+        if (old && Array.isArray(old.programs)) { old.v = 2; stored = old; }
+      } catch (e2) { stored = null; }
+    }
+
+    if (stored && Array.isArray(stored.programs) && stored.programs.length) {
+      state.programs = stored.programs;
+      seeds.forEach(function (s) {
+        var exists = state.programs.some(function (p) { return p.id === s.id; });
+        if (!exists) state.programs.push(clean(s));
+      });
+      state.activeId = stored.active;
+    } else {
+      state.programs = seeds.map(clean);
+      state.activeId = seeds.length ? seeds[0].id : null;
+    }
+    if (!state.programs.some(function (p) { return p.id === state.activeId; })) {
+      state.activeId = state.programs[0] && state.programs[0].id;
+    }
+  }
+
+  function saveStore() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        v: 2,
+        active: state.activeId,
+        programs: state.programs.map(clean)
+      }));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /* ========================= اختيار البرنامج ======================== */
+
+  function selectProgram(id, opts) {
+    opts = opts || {};
+    var p = state.programs.filter(function (x) { return x.id === id; })[0];
+    if (!p) p = state.programs[0];
+    if (!p) return;
+    state.program = p;
+    state.activeId = p.id;
+    state.editorMode = p.st ? 'st' : 'ladder';
+    Plc.indexNodes(p);
+
+    var errs = Plc.validate(p);
+    if (errs.length && !opts.quiet) toast(errs[0], true);
+
+    rt.load(clean(p));
+    partEls.forEach(function (el) { el.remove(); });
+    partEls.clear();
+
+    ['#prog-select', '#prog-select-2', '#prog-select-3', '#prog-select-4'].forEach(function (q) {
+      var el = $(q);
+      if (el) el.value = p.id;
+    });
+
+    $('#ladder-title').textContent = p.name;
+    $('#ladder-desc').textContent = p.desc || '';
+    $('#ladder-note').textContent = p.note || '';
+    var uses = $('#uses-line');
+    if (uses) {
+      uses.innerHTML = '';
+      if (p.uses && p.uses.length) {
+        uses.appendChild(document.createTextNode('بيستخدم: '));
+        uses.appendChild(h('span', { class: 'uses-addrs', text: p.uses.join(' · ') }));
+      }
+    }
+
+    renderLadders();
+    renderBits();
+    applyPlantLabels(p);
+    if (state.tab === 'editor') renderEditor();
+    if (state.tab === 'hmi') renderHMI();
+    if (state.tab === 'plant3d') renderPlant3D();
+    saveStore();
+  }
+
+  /* =========================== رسم السلم =========================== */
+
+  var GEO = {
+    contactW: 62, contactH: 44,
+    coilW: 64, coilH: 44,
+    blockW: 106, blockH: 56,
+    resW: 90, resH: 42,
+    gap: 14, left: 16, top: 24
+  };
+
+  function measure(node) {
+    if (!node) return { w: GEO.contactW, h: GEO.contactH };
+    if (node.kind === 'contact') return { w: GEO.contactW, h: GEO.contactH };
+    if (node.kind === 'compare') return { w: 150, h: 52 };
+    var bs = (node.branches || []).map(function (b) { return measureSeries(b); });
+    if (!bs.length) return { w: GEO.contactW, h: GEO.contactH };
+    var w = Math.max.apply(null, bs.map(function (b) { return b.w; }));
+    var hh = bs.reduce(function (a, b) { return a + b.h; }, 0) + GEO.gap * (bs.length - 1);
+    return { w: w, h: hh };
+  }
+
+  function measureSeries(nodes) {
+    var ms = (nodes || []).map(measure);
+    if (!ms.length) return { w: 34, h: GEO.contactH };
+    return {
+      w: ms.reduce(function (a, m) { return a + m.w; }, 0),
+      h: Math.max.apply(null, ms.map(function (m) { return m.h; }))
+    };
+  }
+
+  function measureOut(out) {
+    if (!out) return { w: GEO.coilW, h: GEO.coilH };
+    if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'RTO' || out.kind === 'CTU' || out.kind === 'CTD') return { w: GEO.blockW, h: GEO.blockH };
+    if (out.kind === 'RES' || out.kind === 'RTR') return { w: GEO.resW, h: GEO.resH };
+    if (Plc.MATH_KINDS.indexOf(out.kind) !== -1) return { w: 156, h: 62 };
+    return { w: GEO.coilW, h: GEO.coilH };
+  }
+
+  function tagOf(program, addr) {
+    if (!program || !program.tags) return '';
+    return program.tags[String(addr).toUpperCase()] || '';
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  function svgLine(x1, y1, x2, y2, cls) {
+    return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" class="' + (cls || 'wire') + '"/>';
+  }
+
+  function drawNode(node, x, cy) {
+    var m = measure(node);
+    if (node.kind === 'contact') {
+      var cx = x + m.w / 2;
+      var g = '<g class="contact-node" data-nid="' + esc(node.id) + '">';
+      g += svgLine(x, cy, cx - 11, cy);
+      g += svgLine(cx + 11, cy, x + m.w, cy);
+      g += '<line x1="' + (cx - 11) + '" y1="' + (cy - 11) + '" x2="' + (cx - 11) + '" y2="' + (cy + 11) + '" class="contact-bar"/>';
+      g += '<line x1="' + (cx + 11) + '" y1="' + (cy - 11) + '" x2="' + (cx + 11) + '" y2="' + (cy + 11) + '" class="contact-bar"/>';
+      if (node.type === 'NC') {
+        g += '<line x1="' + (cx - 16) + '" y1="' + (cy + 12) + '" x2="' + (cx + 16) + '" y2="' + (cy - 12) + '" class="contact-slash"/>';
+      }
+      g += '<text x="' + cx + '" y="' + (cy - 17) + '" class="contact-label">' + esc(node.addr) + '</text>';
+      var tg = tagOf(state.program, node.addr);
+      if (tg) g += '<text x="' + cx + '" y="' + (cy + 27) + '" class="tag-label">' + esc(tg) + '</text>';
+      g += '</g>';
+      liveRefs.push({ type: 'contact', id: node.id, node: node });
+      return g;
+    }
+    if (node.kind === 'edge') {
+      var cx3 = x + m.w / 2;
+      var ge = '<g class="contact-node edge-node" data-nid="' + esc(node.id) + '">';
+      ge += svgLine(x, cy, cx3 - 11, cy);
+      ge += svgLine(cx3 + 11, cy, x + m.w, cy);
+      ge += '<line x1="' + (cx3 - 11) + '" y1="' + (cy - 11) + '" x2="' + (cx3 - 11) + '" y2="' + (cy + 11) + '" class="contact-bar"/>';
+      ge += '<line x1="' + (cx3 + 11) + '" y1="' + (cy - 11) + '" x2="' + (cx3 + 11) + '" y2="' + (cy + 11) + '" class="contact-bar"/>';
+      ge += '<text x="' + cx3 + '" y="' + (cy + 5) + '" class="edge-mark">' + (node.type === 'N' ? 'N' : 'P') + '</text>';
+      ge += '<text x="' + cx3 + '" y="' + (cy - 17) + '" class="contact-label">' + esc(node.addr) + '</text>';
+      var tge = tagOf(state.program, node.addr);
+      if (tge) ge += '<text x="' + cx3 + '" y="' + (cy + 27) + '" class="tag-label">' + esc(tge) + '</text>';
+      ge += '</g>';
+      liveRefs.push({ type: 'edge', id: node.id, node: node });
+      return ge;
+    }
+    if (node.kind === 'compare') {
+      var cw = m.w, cy2 = cy;
+      var g2 = '<g class="contact-node cmp-node" data-nid="' + esc(node.id) + '">';
+      g2 += svgLine(x, cy2, x + 6, cy2);
+      g2 += '<rect x="' + (x + 6) + '" y="' + (cy2 - 16) + '" width="' + (cw - 12) + '" height="32" rx="4" class="cmp-box"/>';
+      g2 += '<text x="' + (x + cw / 2) + '" y="' + (cy2 - 20) + '" class="cmp-tag">مقارنة</text>';
+      g2 += '<text x="' + (x + cw / 2) + '" y="' + (cy2 + 6) + '" class="cmp-label" dir="ltr">' +
+        esc(String(node.a)) + ' ' + esc(opSym(node.op)) + ' ' + esc(String(node.b)) + '</text>';
+      g2 += svgLine(x + cw - 6, cy2, x + cw, cy2);
+      g2 += '</g>';
+      liveRefs.push({ type: 'compare', id: node.id, node: node });
+      return g2;
+    }
+    if (node.kind === 'group') {
+      var bs = node.branches || [];
+      var ms = bs.map(function (b) { return measureSeries(b); });
+      var total = ms.reduce(function (a, mm) { return a + mm.h; }, 0) + GEO.gap * Math.max(0, ms.length - 1);
+      var top = cy - total / 2;
+      var centers = [];
+      var acc = top;
+      ms.forEach(function (mm) {
+        centers.push(acc + mm.h / 2);
+        acc += mm.h + GEO.gap;
+      });
+      var inner = '';
+      if (centers.length > 1) {
+        inner += svgLine(x, centers[0], x, centers[centers.length - 1]);
+        inner += svgLine(x + m.w, centers[0], x + m.w, centers[centers.length - 1]);
+      }
+      bs.forEach(function (branch, i) {
+        var r = drawSeries(branch, x, centers[i]);
+        inner += r.svg;
+        if (x + r.width < x + m.w) inner += svgLine(x + r.width, centers[i], x + m.w, centers[i]);
+      });
+      liveRefs.push({ type: 'group', id: node.id, node: node });
+      return '<g class="group-node" data-nid="' + esc(node.id) + '">' + inner + '</g>';
+    }
+    return '';
+  }
+
+  function drawSeries(nodes, x, cy) {
+    var cur = x;
+    var out = '';
+    (nodes || []).forEach(function (n) {
+      out += drawNode(n, cur, cy);
+      cur += measure(n).w;
+    });
+    return { svg: out, width: cur - x };
+  }
+
+  function opSym(op) {
+    return { '<=': '\u2264', '>=': '\u2265', '<>': '\u2260', '==': '=' }[op] || op;
+  }
+
+  function drawOut(out, x, cy) {
+    var m = measureOut(out);
+    if (Plc.MATH_KINDS.indexOf(out.kind) !== -1) {
+      var mtop = cy - m.h / 2;
+      var mg = '<g class="block-node math-node" data-oid="' + esc(out.id) + '">';
+      mg += svgLine(x, cy, x + 8, cy);
+      mg += '<rect x="' + (x + 8) + '" y="' + mtop + '" width="' + (m.w - 16) + '" height="' + m.h + '" rx="5" class="block-box"/>';
+      mg += '<text x="' + (x + m.w / 2) + '" y="' + (mtop + 17) + '" class="block-title">' + esc(out.kind) + ' \u2190 ' + esc(out.addr) + '</text>';
+      mg += '<text x="' + (x + m.w / 2) + '" y="' + (mtop + 33) + '" class="block-sub" dir="ltr">' +
+        esc(String(out.a)) + (out.kind === 'MOV' ? '' : ' , ' + esc(String(out.b))) + '</text>';
+      mg += '<text x="' + (x + m.w / 2) + '" y="' + (mtop + 52) + '" class="block-val" data-val="' + esc(out.addr) + '">0</text>';
+      mg += '</g>';
+      liveRefs.push({ type: 'out', id: out.id, out: out });
+      return mg;
+    }
+    if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'RTO' || out.kind === 'CTU' || out.kind === 'CTD') {
+      var top = cy - m.h / 2;
+      var g = '<g class="block-node" data-oid="' + esc(out.id) + '">';
+      g += svgLine(x, cy, x + 8, cy);
+      g += '<rect x="' + (x + 8) + '" y="' + top + '" width="' + (m.w - 16) + '" height="' + m.h + '" rx="5" class="block-box"/>';
+      g += '<text x="' + (x + m.w / 2) + '" y="' + (top + 17) + '" class="block-title">' + out.kind + '</text>';
+      g += '<text x="' + (x + m.w / 2) + '" y="' + (top + 31) + '" class="block-sub">' + esc(out.addr) + '</text>';
+      g += '<text x="' + (x + m.w / 2) + '" y="' + (top + 46) + '" class="block-val" data-val="' + esc(out.addr) + '">—</text>';
+      g += '</g>';
+      liveRefs.push({ type: 'out', id: out.id, out: out });
+      return g;
+    }
+    var g2 = '<g class="coil-node" data-oid="' + esc(out.id) + '">';
+    var bx = x + 12, bw = 40;
+    g2 += svgLine(x, cy, bx, cy);
+    g2 += svgLine(bx + bw, cy, x + m.w, cy);
+    g2 += '<rect x="' + bx + '" y="' + (cy - 14) + '" width="' + bw + '" height="28" rx="14" class="coil-box"/>';
+    var mark = out.kind === 'set' ? 'S' : out.kind === 'reset' ? 'R' : out.kind === 'RES' ? 'RES'
+      : out.kind === 'RTR' ? 'RTR' : out.kind === 'ONS' ? 'ONS' : '';
+    if (mark) g2 += '<text x="' + (bx + bw / 2) + '" y="' + (cy + 4) + '" class="coil-mark">' + mark + '</text>';
+    g2 += '<text x="' + (bx + bw / 2) + '" y="' + (cy - 19) + '" class="coil-label">' + esc(out.addr) + '</text>';
+    g2 += '</g>';
+    liveRefs.push({ type: 'out', id: out.id, out: out });
+    return g2;
+  }
+
+  function renderLadder(container, program) {
+    if (!container || !program) return;
+    var html = '';
+    var startRefs = liveRefs.length;
+
+    program.rungs.forEach(function (rung, idx) {
+      var ms = measureSeries(rung.nodes);
+      var mo = measureOut(rung.out);
+      var maxH = Math.max(ms.h, mo.h);
+      var H = maxH + GEO.top + 16;
+      var cy = GEO.top + maxH / 2;
+      var W = GEO.left + ms.w + mo.w + 14;
+      var railX = W - 8;
+
+      var body = drawSeries(rung.nodes, GEO.left, cy);
+      body.svg += drawOut(rung.out, GEO.left + body.width, cy);
+
+      var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="الرنق ' + (idx + 1) + '">';
+      svg += '<line x1="8" y1="4" x2="8" y2="' + (H - 4) + '" class="rail"/>';
+      svg += '<line x1="' + railX + '" y1="4" x2="' + railX + '" y2="' + (H - 4) + '" class="rail"/>';
+      svg += svgLine(8, cy, GEO.left, cy);
+      var tailX = GEO.left + body.width + mo.w;
+      if (tailX < railX) svg += svgLine(tailX, cy, railX, cy);
+      svg += body.svg;
+      svg += '</svg>';
+
+      html += '<div class="rung">' +
+        '<div class="rung-comment"><span class="rung-no">' + (idx + 1) + '</span><span>' + esc(rung.comment || '') + '</span></div>' +
+        svg + '</div>';
+    });
+
+    container.innerHTML = html;
+
+    liveRefs.slice(startRefs).forEach(function (ref) {
+      var selStr = ref.type === 'out' ? '[data-oid="' + ref.id + '"]' : '[data-nid="' + ref.id + '"]';
+      ref.el = container.querySelector(selStr);
+      if (ref.type === 'out') {
+        ref.rung = null;
+        for (var i = 0; i < program.rungs.length; i++) {
+          if (program.rungs[i].out === ref.out) { ref.rung = program.rungs[i]; break; }
+        }
+        if (ref.el && (ref.out.kind === 'TON' || ref.out.kind === 'TOF' || ref.out.kind === 'RTO' || ref.out.kind === 'CTU')) {
+          var valEl = ref.el.querySelector('[data-val]');
+          if (valEl) valueRefs.push({
+            el: valEl,
+            kind: ref.out.kind === 'CTU' ? 'counter' : 'timer',
+            addr: ref.out.addr
+          });
+        } else if (ref.el && Plc.MATH_KINDS.indexOf(ref.out.kind) !== -1) {
+          var wv = ref.el.querySelector('[data-val]');
+          if (wv) valueRefs.push({ el: wv, kind: 'word', addr: ref.out.addr });
+        }
+      }
+    });
+  }
+
+  function renderLadders() {
+    liveRefs = [];
+    valueRefs = [];
+    renderLadder($('#ladder-mini'), state.program);
+    renderLadder($('#ladder-full'), state.program);
+  }
+
+  /* =========================== شبكة البتات ========================== */
+
+  function collectAddrs(program) {
+    var seen = {};
+    var list = [];
+    function add(addr, kind) {
+      if (!addr) return;
+      var key = addr + '|' + kind;
+      if (seen[key]) return;
+      seen[key] = 1;
+      list.push({ addr: addr, kind: kind });
+    }
+    function addOperand(op) {
+      if (typeof op !== 'string') return;
+      var a = op.trim().toUpperCase();
+      if (!a || /^-?\d+$/.test(a)) return;
+      if (Plc.parseWord(a)) { add(a, 'word'); return; }
+      var p = Plc.parseAddr(a);
+      if (!p) return;
+      add(a, p.area === 'T' ? 'timer' : p.area === 'C' ? 'counter' : 'bit');
+    }
+    function walk(nodes) {
+      (nodes || []).forEach(function (n) {
+        if (n.kind === 'contact' || n.kind === 'edge') {
+          var p = Plc.parseAddr(n.addr);
+          if (!p) return;
+          add(n.addr, p.area === 'T' ? 'timer' : p.area === 'C' ? 'counter' : 'bit');
+        } else if (n.kind === 'compare') {
+          addOperand(n.a);
+          addOperand(n.b);
+        } else if (n.kind === 'group') {
+          (n.branches || []).forEach(walk);
+        }
+      });
+    }
+    program.rungs.forEach(function (r) {
+      walk(r.nodes);
+      var out = r.out || {};
+      if (Plc.MATH_KINDS.indexOf(out.kind) !== -1) {
+        add(out.addr, 'word');
+        addOperand(out.a);
+        if (out.kind !== 'MOV') addOperand(out.b);
+        return;
+      }
+      var p = Plc.parseAddr(out.addr);
+      if (!p) return;
+      if (out.kind === 'TON' || out.kind === 'TOF') add(out.addr, 'timer');
+      else if (out.kind === 'CTU') add(out.addr, 'counter');
+      else if (out.kind !== 'RES') add(out.addr, 'bit');
+    });
+    ['I0.0', 'I0.1', 'I0.2', 'I0.3', 'I0.4'].forEach(function (a) { add(a, 'bit'); });
+    return list;
+  }
+
+  // أسماء المعدات على لوحة المشغّل من جدول أسماء البرنامج نفسه
+  function applyPlantLabels(p) {
+    if (!p) return;
+    var t = function (addr, fallback) { return tagOf(p, addr) || fallback; };
+    var mt = $('#motor-title'); if (mt) mt.textContent = t('Q0.0', 'الموتور');
+    var ln = $('#dev-lamp-name'); if (ln) ln.textContent = t('Q0.1', 'اللمبة');
+    var fn = $('#dev-fan-name'); if (fn) fn.textContent = t('Q0.3', 'المروحة');
+  }
+
+  function renderBits() {
+    var grid = $('#bits-grid');
+    if (!grid || !state.program) return;
+    bitRefs = [];
+    grid.innerHTML = '';
+    collectAddrs(state.program).forEach(function (item) {
+      var name = tagOf(state.program, item.addr) || IO_NAMES[item.addr] ||
+        (item.kind === 'timer' ? 'مؤقت' : item.kind === 'counter' ? 'عداد' : item.addr);
+      var led = h('span', { class: 'led' });
+      var valEl = h('span', { class: 'bit-val', text: '' });
+      var el = h('div', { class: 'bit' }, [
+        h('span', { class: 'bit-name', text: name }),
+        item.kind === 'bit' ? h('span', { class: 'addr', text: item.addr }) : valEl,
+        led
+      ]);
+      grid.appendChild(el);
+      bitRefs.push({ el: el, addr: item.addr, kind: item.kind, valEl: valEl });
+    });
+  }
+
+  /* ========================== حلقة الواجهة ========================== */
+
+  function tickUI() {
+    if (!state.program) return;
+    var s = rt.snap;
+
+    var scanEl = $('#scan-text');
+    if (scanEl) scanEl.textContent = '#' + s.scanCount + ' · ' + (s.cycleMs || s.stepMs).toFixed(1) + 'ms';
+    var clockEl = $('#clock-text');
+    if (clockEl) clockEl.textContent = (s.clockMs / 1000).toFixed(1) + 'ث';
+
+    // السلم — الكهربا في آخر دورة
+    liveRefs.forEach(function (ref) {
+      if (!ref.el) return;
+      if (ref.type === 'contact') {
+        var closed = ref.node.type === 'NC' ? !rt.bit(ref.node.addr) : rt.bit(ref.node.addr);
+        ref.el.classList.toggle('closed', closed);
+        ref.el.classList.toggle('flow', rt.live(ref.id));
+      } else if (ref.type === 'edge') {
+        ref.el.classList.toggle('closed', rt.bit(ref.node.addr));
+        ref.el.classList.toggle('flow', rt.live(ref.id));
+      } else if (ref.type === 'group') {
+        ref.el.classList.toggle('flow', rt.live(ref.id));
+      } else if (ref.type === 'compare') {
+        ref.el.classList.toggle('flow', rt.live(ref.id));
+      } else if (ref.type === 'out') {
+        ref.el.classList.toggle('flow', ref.rung ? rt.rungLive(ref.rung.id) : false);
+      }
+    });
+
+    // قيم المؤقتات والعدادات والكلمات
+    valueRefs.forEach(function (v) {
+      if (!v.el) return;
+      if (v.kind === 'timer') {
+        var t = rt.timer(v.addr);
+        if (t) v.el.textContent = (t.acc / 1000).toFixed(1) + '/' + (t.preset / 1000).toFixed(1) + 's';
+      } else if (v.kind === 'counter') {
+        var c = rt.counter(v.addr);
+        if (c) v.el.textContent = c.acc + '/' + c.preset;
+      } else if (v.kind === 'word') {
+        v.el.textContent = String(rt.word(v.addr));
+      }
+    });
+
+    // البتات
+    bitRefs.forEach(function (b) {
+      if (b.kind === 'bit') {
+        b.el.classList.toggle('on', rt.bit(b.addr));
+      } else if (b.kind === 'timer') {
+        var tt = rt.timer(b.addr);
+        if (tt) {
+          b.el.classList.toggle('on', !!tt.dn);
+          if (b.valEl) b.valEl.textContent = (tt.acc / 1000).toFixed(1) + 's';
+        }
+      } else if (b.kind === 'counter') {
+        var cc = rt.counter(b.addr);
+        if (cc) {
+          b.el.classList.toggle('on', !!cc.dn);
+          if (b.valEl) b.valEl.textContent = cc.acc + '/' + cc.preset;
+        }
+      } else if (b.kind === 'word') {
+        if (b.valEl) b.valEl.textContent = String(rt.word(b.addr));
+      }
+    });
+
+    // الماكينة
+    var ps = rt.plant.state;
+    var rpmEl = $('#motor-rpm');
+    if (rpmEl) { rpmEl.textContent = Math.round(ps.rpm); rpmEl.classList.toggle('on', !!ps.motor); }
+    var chip = $('#motor-chip');
+    if (chip) { chip.textContent = ps.motor ? 'شغّال' : 'واقف'; chip.classList.toggle('on', !!ps.motor); }
+    var tag = $('#motor-tag');
+    if (tag) tag.textContent = ps.motor ? 'الكونتاكتور شادّ' : 'الكونتاكتور مفتوح';
+    var dl = $('#dev-lamp'); if (dl) dl.classList.toggle('on', !!ps.lamp);
+    var df = $('#dev-fan'); if (df) df.classList.toggle('on', !!ps.fan);
+    var cv = $('#conv-chip');
+    if (cv) { cv.textContent = ps.conveyor ? 'شغّال' : 'واقف'; cv.classList.toggle('on', !!ps.conveyor); }
+    var cvd = $('#conveyor'); if (cvd) cvd.classList.toggle('on', !!ps.conveyor);
+    var sn = $('#sensor'); if (sn) sn.classList.toggle('active', !!ps.ins.sensor);
+    var ov = $('#btn-overload'); if (ov) ov.setAttribute('aria-pressed', ps.ins.overload ? 'true' : 'false');
+    var ols = $('#overload-state'); if (ols) ols.textContent = ps.ins.overload ? 'فاصل' : 'سليم';
+
+    // العملية (محطة الضخ)
+    updateProcessCard(s);
+
+    // الساعة
+    var pauseBtn = $('#btn-pause');
+    if (pauseBtn) {
+      pauseBtn.textContent = s.running ? 'إيقاف مؤقت' : 'تشغيل';
+      pauseBtn.classList.toggle('paused', !s.running);
+    }
+    var speedSel = $('#speed-select');
+    if (speedSel && String(s.speed) !== speedSel.value) speedSel.value = String(s.speed);
+
+    if (hmiView) hmiView.update();
+    if (hall3d && state.tab === 'plant3d') hall3d.update(rt.snap);
+    updatePlant3DOverlay(rt.snap);
+    updateLineCard(rt.snap);
+  }
+
+  function rafLoop() {
+    var ps = rt.plant.state;
+    var rotor = $('#motor-rotor');
+    if (rotor) rotor.style.transform = 'rotate(' + ps.angle + 'deg)';
+    var fan = $('#fan-blades');
+    if (fan) {
+      fan.style.transform = 'rotate(' + ps.fanAngle + 'deg)';
+      fan.style.transformOrigin = '30px 30px';
+    }
+
+    // القطع على السير
+    var layer = $('#parts-layer');
+    if (layer) {
+      var alive = new Set(ps.parts.map(function (p) { return p.id; }));
+      partEls.forEach(function (el, id) {
+        if (!alive.has(id)) { el.remove(); partEls.delete(id); }
+      });
+      ps.parts.forEach(function (p) {
+        var el = partEls.get(p.id);
+        if (!el) {
+          el = h('div', { class: 'part' });
+          layer.appendChild(el);
+          partEls.set(p.id, el);
+        }
+        el.style.left = (p.x * 100) + '%';
+      });
+    }
+    requestAnimationFrame(rafLoop);
+  }
+
+  /* =========================== لوحة المشغّل ========================= */
+
+  function wirePress(el, name) {
+    if (!el) return;
+    var down = function (e) {
+      e.preventDefault();
+      rt.press(name);
+      el.classList.add('pressed');
+      try { el.setPointerCapture && e.pointerId != null && el.setPointerCapture(e.pointerId); } catch (err) {}
+    };
+    var up = function () {
+      rt.release(name);
+      el.classList.remove('pressed');
+    };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('pointerleave', up);
+    el.addEventListener('blur', up);
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+
+  function wireControls() {
+    wirePress($('#btn-start'), 'start');
+    wirePress($('#btn-stop'), 'stop');
+    wirePress($('#btn-reset'), 'reset');
+
+    $('#btn-overload').addEventListener('click', function () {
+      if (state.program && state.program.plant === 'process') {
+        valveClosed = !valveClosed;
+        rt.setValveClosed(valveClosed);
+        toast(valveClosed ? 'صمام الطرد مقفول بإيد المشغّل — المضخة هتسخن وتفصل' : 'صمام الطرد رجع مفتوح');
+        return;
+      }
+      var on = rt.toggleOverload();
+      toast(on ? 'الأوفرلود فصل — المنطق هو اللي بيوقف الموتور' : 'الأوفرلود رجع سليم');
+    });
+
+    $('#prog-restart').addEventListener('click', function () {
+      rt.reset();
+      toast('تصفير');
+    });
+
+    $('#goto-ladder').addEventListener('click', function () { setTab('ladder'); });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (e.key === 's' || e.key === 'S') { rt.press('start'); }
+      if (e.key === 't' || e.key === 'T') { rt.press('stop'); }
+      if (e.key === 'r' || e.key === 'R') { rt.press('reset'); }
+    });
+    document.addEventListener('keyup', function (e) {
+      if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (e.key === 's' || e.key === 'S') rt.release('start');
+      if (e.key === 't' || e.key === 'T') rt.release('stop');
+      if (e.key === 'r' || e.key === 'R') rt.release('reset');
+    });
+  }
+
+  /* ============================= التبويبات =========================== */
+
+  function setTab(tab) {
+    state.tab = tab;
+    $$('.tab').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === tab); });
+    ['plant', 'plant3d', 'ladder', 'hmi', 'verify', 'editor', 'about'].forEach(function (t) {
+      var p = $('#panel-' + t);
+      if (p) p.hidden = t !== tab;
+    });
+    if (tab === 'editor') renderEditor();
+    if (tab === 'hmi') renderHMI();
+    if (tab === 'plant3d') renderPlant3D();
+    if (tab === 'verify') renderVerify();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  /* ============================== المحرر ============================ */
+
+  var CONTACT_ADDRS = ['I0.0', 'I0.1', 'I0.2', 'I0.3', 'I0.4', 'I0.5', 'I0.6', 'I0.7',
+    'Q0.0', 'Q0.1', 'Q0.2', 'Q0.3', 'M0', 'M1', 'M2', 'M3', 'T1', 'T2', 'T3', 'C1', 'C2',
+    'T1.DN', 'T1.EN', 'T1.TT', 'T2.DN', 'C1.DN'];
+  var BIT_ADDRS = ['Q0.0', 'Q0.1', 'Q0.2', 'Q0.3', 'Q0.4', 'M0', 'M1', 'M2', 'M3'];
+  var TIMER_ADDRS = ['T1', 'T2', 'T3', 'T4'];
+  var COUNTER_ADDRS = ['C1', 'C2', 'C3'];
+  var RES_ADDRS = ['C1', 'C2', 'C3', 'T1', 'T2', 'T3', 'M0', 'M1', 'M2', 'Q0.0', 'Q0.1', 'Q0.2'];
+  var WORD_ADDRS = ['MW0', 'MW1', 'MW2', 'MW3', 'MW4', 'MW5', 'MW6', 'MW7', 'MW8', 'MW9',
+    'MW10', 'MW11', 'MW12', 'MW13', 'MW14', 'MW15'];
+
+  function opts(list, value) {
+    return list.map(function (a) {
+      return '<option value="' + a + '"' + (a === value ? ' selected' : '') + '>' + a + '</option>';
+    }).join('');
+  }
+
+  function sel(list, value, onchange, extra) {
+    var s = h('select', Object.assign({ onchange: onchange }, extra || {}));
+    s.innerHTML = opts(list, value);
+    return s;
+  }
+
+  function changed() {
+    Plc.indexNodes(state.program);
+    var errs = Plc.validate(state.program);
+    $('#editor-status').textContent = errs.length ? errs[0] : 'محفوظ';
+    $('#editor-status').style.color = errs.length ? '#ff8b8e' : '';
+    renderLadders();
+    renderBits();
+    $('#ladder-title').textContent = state.program.name;
+    $('#ladder-desc').textContent = state.program.desc || '';
+    $('#ladder-note').textContent = state.program.note || '';
+    rt.load(clean(state.program));
+    var sel1 = $('#prog-select'), sel2 = $('#prog-select-2');
+    var o = state.program.name + (errs.length ? ' ⚠' : '');
+    [sel1, sel2].forEach(function (s) {
+      if (!s) return;
+      var cur = s.querySelector('option[value="' + state.program.id + '"]');
+      if (cur) cur.textContent = o;
+    });
+    saveStore();
+  }
+
+  function contactRow(node, onDelete) {
+    var row = h('div', { class: 'contact-row' });
+    var s = sel(CONTACT_ADDRS, node.addr, function () {
+      node.addr = s.value;
+      changed();
+    });
+    var tg = h('button', {
+      class: 'toggle-type',
+      'data-type': node.type,
+      text: node.type,
+      title: 'بدّل النوع: مفتوح ← مقفول ← حافة صاعدة P ← حافة هابطة N',
+      onclick: function () {
+        var cur = node.type;
+        var next = cur === 'NO' ? 'NC' : cur === 'NC' ? 'P' : cur === 'P' ? 'N' : 'NO';
+        if (next === 'P' || next === 'N') { node.kind = 'edge'; node.type = next; }
+        else { node.kind = 'contact'; node.type = next; }
+        changed();
+        renderEditor();
+      }
+    });
+    var del = h('button', { class: 'icon-btn danger', text: '✕', title: 'حذف', onclick: onDelete });
+    row.appendChild(s);
+    row.appendChild(tg);
+    row.appendChild(del);
+    return row;
+  }
+
+  function makeContact() {
+    return { id: Plc.newId('c'), kind: 'contact', addr: 'I0.0', type: 'NO' };
+  }
+  function makeGroup() {
+    return { id: Plc.newId('g'), kind: 'group', branches: [[makeContact()]] };
+  }
+
+  function buildSlots(nodes, rung, container) {
+    nodes.forEach(function (node, i) {
+      var slot = h('div', { class: 'slot' });
+
+      if (node.kind === 'contact' || node.kind === 'edge') {
+        slot.appendChild(contactRow(node, function () {
+          nodes.splice(i, 1);
+          changed(); renderEditor();
+        }));
+      } else if (node.kind === 'compare') {
+        slot.appendChild(compareRow(node, function () {
+          nodes.splice(i, 1);
+          changed(); renderEditor();
+        }));
+      } else if (node.kind === 'group' && node.branches) {
+        var gbox = h('div', { class: 'group-ed' });
+        gbox.appendChild(h('div', { class: 'group-ed-label', text: 'تفريع متوازي (OR)' }));
+        node.branches.forEach(function (branch, bi) {
+          var bd = h('div', { class: 'branch' });
+          var head = h('div', { class: 'branch-head' }, [
+            h('span', { class: 'branch-name', text: 'فرع ' + (bi + 1) })
+          ]);
+          if (node.branches.length > 1) {
+            head.appendChild(h('button', {
+              class: 'mini-btn danger-text', text: 'حذف الفرع',
+              onclick: function () { node.branches.splice(bi, 1); changed(); renderEditor(); }
+            }));
+          }
+          bd.appendChild(head);
+          branch.forEach(function (cn, ci) {
+            bd.appendChild(contactRow(cn, function () {
+              branch.splice(ci, 1);
+              changed(); renderEditor();
+            }));
+          });
+          bd.appendChild(h('button', {
+            class: 'mini-btn', text: '+ تلامس في الفرع',
+            onclick: function () { branch.push(makeContact()); changed(); renderEditor(); }
+          }));
+          gbox.appendChild(bd);
+        });
+        gbox.appendChild(h('button', {
+          class: 'mini-btn', text: '+ فرع جديد',
+          onclick: function () { node.branches.push([makeContact()]); changed(); renderEditor(); }
+        }));
+        slot.appendChild(gbox);
+      } else {
+        slot.appendChild(h('div', { class: 'hint', text: 'عنصر مش معروف في الرنق ده — اتحذف من العرض' }));
+      }
+
+      var acts = h('div', { class: 'slot-actions' }, [
+        h('button', {
+          class: 'mini-btn', text: '+ تلامس بعده',
+          onclick: function () { nodes.splice(i + 1, 0, makeContact()); changed(); renderEditor(); }
+        }),
+        h('button', {
+          class: 'mini-btn', text: '+ تفريع بعده',
+          onclick: function () { nodes.splice(i + 1, 0, makeGroup()); changed(); renderEditor(); }
+        }),
+        h('button', {
+          class: 'mini-btn', text: '+ مقارنة',
+          onclick: function () { nodes.splice(i + 1, 0, makeCompare()); changed(); renderEditor(); }
+        })
+      ]);
+      slot.appendChild(acts);
+      container.appendChild(slot);
+    });
+
+    if (!nodes.length) {
+      container.appendChild(h('button', {
+        class: 'mini-btn', text: '+ أول تلامس في الرنق',
+        onclick: function () { nodes.push(makeContact()); changed(); renderEditor(); }
+      }));
+    }
+  }
+
+  function buildOutRow(rung) {
+    var row = h('div', { class: 'out-row' });
+    var kinds = [['coil', 'ملف ( )'], ['set', 'SET'], ['reset', 'RESET'], ['TON', 'مؤقت TON'], ['TOF', 'مؤقت TOF'], ['RTO', 'مؤقت حافظ RTO'], ['RTR', 'تصفير RTO'], ['CTU', 'عداد CTU'], ['CTD', 'عداد تنازلي CTD'], ['RES', 'تصفير RES'], ['ONS', 'نبضة ONS'], ['OSF', 'نبضة هبوط OSF'],
+      ['MOV', 'إسناد MOV'], ['ADD', 'جمع ADD'], ['SUB', 'طرح SUB'], ['MUL', 'ضرب MUL'], ['DIV', 'قسمة DIV']];
+    var ksel = h('select', {
+      onchange: function () {
+        var k = ksel.value;
+        rung.out = { id: Plc.newId('o'), kind: k, addr: defaultAddr(k), preset: k === 'TON' || k === 'TOF' ? 3000 : k === 'CTU' ? 5 : undefined };
+        changed(); renderEditor();
+      }
+    });
+    ksel.innerHTML = kinds.map(function (k) {
+      return '<option value="' + k[0] + '"' + (k[0] === rung.out.kind ? ' selected' : '') + '>' + k[1] + '</option>';
+    }).join('');
+
+    var list = rung.out.kind === 'TON' || rung.out.kind === 'TOF' || rung.out.kind === 'RTO' || rung.out.kind === 'RTR' ? TIMER_ADDRS
+      : (rung.out.kind === 'CTU' || rung.out.kind === 'CTD') ? COUNTER_ADDRS
+      : (rung.out.kind === 'RES' || rung.out.kind === 'RTR') ? RES_ADDRS
+      : Plc.MATH_KINDS.indexOf(rung.out.kind) !== -1 ? WORD_ADDRS : BIT_ADDRS;
+
+    var asel = sel(list, rung.out.addr, function () {
+      rung.out.addr = asel.value;
+      changed(); renderEditor();
+    });
+
+    row.appendChild(h('span', { class: 'lbl', text: 'المخرج' }));
+    row.appendChild(ksel);
+    row.appendChild(asel);
+
+    if (rung.out.kind === 'TON' || rung.out.kind === 'TOF' || rung.out.kind === 'RTO' || rung.out.kind === 'CTU' || rung.out.kind === 'CTD') {
+      var isTimer = rung.out.kind !== 'CTU' && rung.out.kind !== 'CTD';
+      var pv = h('input', {
+        type: 'number', min: isTimer ? '0.1' : '1', step: isTimer ? '0.1' : '1',
+        value: isTimer ? (rung.out.preset || 3000) / 1000 : (rung.out.preset || 5),
+        onchange: function () {
+          var v = parseFloat(pv.value) || 0;
+          rung.out.preset = isTimer ? Math.round(v * 1000) : Math.round(v);
+          changed();
+        }
+      });
+      row.appendChild(h('span', { class: 'lbl', text: isTimer ? 'الزمن (ث)' : 'العدد' }));
+      row.appendChild(pv);
+    }
+
+    if (Plc.MATH_KINDS.indexOf(rung.out.kind) !== -1) {
+      row.appendChild(h('span', { class: 'lbl', text: rung.out.kind === 'MOV' ? 'من' : 'أ' }));
+      row.appendChild(operandInput(rung.out, 'a'));
+      if (rung.out.kind !== 'MOV') {
+        row.appendChild(h('span', { class: 'lbl', text: 'ب' }));
+        row.appendChild(operandInput(rung.out, 'b'));
+      }
+    }
+    return row;
+  }
+
+  function operandInput(node, key) {
+    var inp = h('input', {
+      class: 'input op-in',
+      value: node[key] == null ? '' : String(node[key]),
+      list: 'operand-list',
+      placeholder: 'MW0',
+      dir: 'ltr',
+      onchange: function () {
+        var v = inp.value.trim();
+        node[key] = /^-?\d+$/.test(v) ? parseInt(v, 10) : v.toUpperCase();
+        changed();
+      }
+    });
+    return inp;
+  }
+
+  function makeCompare() {
+    return { id: Plc.newId('k'), kind: 'compare', a: 'MW0', op: '>=', b: 0 };
+  }
+
+  function compareRow(node, onDelete) {
+    var row = h('div', { class: 'contact-row cmp-row' });
+    var aIn = operandInput(node, 'a');
+    var opSel = h('select', { class: 'op-sel', onchange: function () { node.op = opSel.value; changed(); } });
+    opSel.innerHTML = ['==', '<>', '>', '>=', '<', '<='].map(function (o) {
+      return '<option value="' + o + '"' + (o === node.op ? ' selected' : '') + '>' + o + '</option>';
+    }).join('');
+    var bIn = operandInput(node, 'b');
+    row.appendChild(h('span', { class: 'lbl', text: 'لو' }));
+    row.appendChild(aIn);
+    row.appendChild(opSel);
+    row.appendChild(bIn);
+    row.appendChild(h('button', { class: 'icon-btn danger', text: '✕', title: 'حذف', onclick: onDelete }));
+    return row;
+  }
+
+  function defaultAddr(kind) {
+    if (Plc.MATH_KINDS.indexOf(kind) !== -1) return 'MW10';
+    if (kind === 'TON' || kind === 'TOF' || kind === 'RTO' || kind === 'RTR') return 'T1';
+    if (kind === 'ONS' || kind === 'OSF') return 'M0';
+    if (kind === 'CTU' || kind === 'CTD') return 'C1';
+    if (kind === 'RES') return 'C1';
+    return 'Q0.0';
+  }
+
+  // وضع المحرر: سلم ولا Structured Text
+  function editorMode() {
+    if (state.editorMode) return state.editorMode;
+    return (state.program && state.program.st) ? 'st' : 'ladder';
+  }
+
+  function setEditorMode(mode) {
+    state.editorMode = mode;
+    renderEditor();
+  }
+
+  // ترجمة كود ST وتطبيقه على البرنامج الحالي — لو فيه أخطاء مابنغيّرش البرنامج الشغال
+  function applyST(code, opts) {
+    var errsBox = $('#ed-st-errors');
+    var res = (typeof PlcST !== 'undefined') ? PlcST.compile(code) : { ok: false, errors: [{ line: 1, msg: 'مترجم ST مش محمّل' }] };
+    if (errsBox) {
+      errsBox.innerHTML = '';
+      if (!res.ok) {
+        res.errors.slice(0, 8).forEach(function (e) {
+          errsBox.appendChild(h('div', { class: 'st-err', text: 'سطر ' + e.line + ':' + (e.col || 1) + ' — ' + e.msg }));
+        });
+      } else if (!opts || !opts.silent) {
+        errsBox.appendChild(h('div', { class: 'st-ok', text: 'الكود سليم — بيتنفّذ مع دورة المسح.' }));
+      }
+    }
+    if (res.ok) {
+      state.program.st = code;
+      state.program.lang = 'ST';
+      if (opts && opts.reload) {
+        rt.load(clean(state.program));
+        toast('اتطبّق على البرنامج');
+      }
+      saveStore();
+    }
+    return res;
+  }
+
+  function renderEditor() {
+    if (!state.program) return;
+    // نفضّي مراجع المعاينة القديمة قبل ما نعيد بناء المحرر
+    liveRefs = liveRefs.filter(function (r) { return !r._pv; });
+    valueRefs = valueRefs.filter(function (r) { return !r._pv; });
+    var refStart = liveRefs.length;
+    var valStart = valueRefs.length;
+
+    $('#ed-name').value = state.program.name || '';
+    $('#ed-desc').value = state.program.desc || '';
+    fitDesc();
+    var mode = editorMode();
+    var ladderBtn = $('#ed-mode-ladder'), stBtn = $('#ed-mode-st');
+    var stWrap = $('#ed-st-wrap'), rungsHost = $('#rungs-editor'), addRung = $('#btn-add-rung');
+    if (ladderBtn) ladderBtn.classList.toggle('on', mode === 'ladder');
+    if (stBtn) stBtn.classList.toggle('on', mode === 'st');
+    if (stWrap) stWrap.hidden = mode !== 'st';
+    if (rungsHost) rungsHost.hidden = mode === 'st';
+    if (addRung) addRung.hidden = mode === 'st';
+    if (mode === 'st') {
+      var code = $('#ed-st-code');
+      if (code && code.value !== (state.program.st || '')) code.value = state.program.st || '';
+      if (code && !code._wired) {
+        code._wired = 1;
+        var timer = null;
+        code.addEventListener('input', function () {
+          clearTimeout(timer);
+          var self = this;
+          timer = setTimeout(function () { applyST(self.value, { silent: true }); }, 500);
+        });
+        code.addEventListener('keydown', function (e) {
+          if (e.key === 'Tab') {
+            e.preventDefault();
+            var t = this, a = t.selectionStart, b = t.selectionEnd;
+            t.value = t.value.slice(0, a) + '  ' + t.value.slice(b);
+            t.selectionStart = t.selectionEnd = a + 2;
+          }
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            applyST(this.value, { reload: true });
+          }
+        });
+      }
+      applyST(state.program.st || '', { silent: true });
+    }
+
+    var host = $('#rungs-editor');
+    host.innerHTML = '';
+
+    state.program.rungs.forEach(function (rung, idx) {
+      var card = h('div', { class: 'rung-ed' });
+      var cmt = h('input', {
+        class: 'input', value: rung.comment || '', placeholder: 'تعليق على الرنق',
+        oninput: function () { rung.comment = cmt.value; renderLadders(); saveStore(); }
+      });
+      var head = h('div', { class: 'rung-ed-head' }, [
+        h('span', { class: 'rung-ed-num', text: String(idx + 1) }),
+        cmt,
+        h('button', {
+          class: 'icon-btn danger', text: '✕', title: 'حذف الرنق',
+          onclick: function () {
+            if (state.program.rungs.length <= 1) { toast('البرنامج لازم يكون فيه رنق واحد على الأقل', true); return; }
+            state.program.rungs.splice(idx, 1);
+            changed(); renderEditor();
+          }
+        })
+      ]);
+      card.appendChild(head);
+      var preview = h('div', { class: 'rung-preview' });
+      card.appendChild(preview);
+      renderLadder(preview, { rungs: [rung] });
+      buildSlots(rung.nodes, rung, card);
+      card.appendChild(buildOutRow(rung));
+      host.appendChild(card);
+    });
+
+    renderTags();
+
+    liveRefs.slice(refStart).forEach(function (r) { r._pv = true; });
+    valueRefs.slice(valStart).forEach(function (r) { r._pv = true; });
+  }
+
+  function renderTags() {
+    var host = $('#tags-editor');
+    if (!host || !state.program) return;
+    host.innerHTML = '';
+    var addrs = collectAddrs(state.program).filter(function (a) { return a.kind !== 'word'; });
+    if (!addrs.length) {
+      host.appendChild(h('p', { class: 'hint', text: 'مفيش عناوين في البرنامج ده.' }));
+      return;
+    }
+    addrs.forEach(function (item) {
+      var key = String(item.addr).toUpperCase();
+      var inp = h('input', {
+        class: 'input tag-in',
+        value: tagOf(state.program, key),
+        placeholder: IO_NAMES[key] || item.addr,
+        'data-addr': key,
+        oninput: function () {
+          state.program.tags = state.program.tags || {};
+          var v = inp.value.trim();
+          if (v) state.program.tags[key] = v; else delete state.program.tags[key];
+          renderLadders();
+          renderBits();
+          saveStore();
+        }
+      });
+      host.appendChild(h('div', { class: 'tag-row' }, [
+        h('code', { class: 'tag-addr', text: key }),
+        inp
+      ]));
+    });
+  }
+
+  function wireEditor() {
+    $('#ed-name').addEventListener('input', function () {
+      state.program.name = this.value;
+      $('#ladder-title').textContent = this.value;
+      var cur = $('#prog-select').querySelector('option[value="' + state.program.id + '"]');
+      if (cur) cur.textContent = this.value;
+      var cur2 = $('#prog-select-2').querySelector('option[value="' + state.program.id + '"]');
+      if (cur2) cur2.textContent = this.value;
+      saveStore();
+    });
+    $('#ed-desc').addEventListener('input', function () { fitDesc();
+      state.program.desc = this.value;
+      $('#ladder-desc').textContent = this.value;
+      saveStore();
+    });
+
+    var ml = $('#ed-mode-ladder'), ms = $('#ed-mode-st');
+    if (ml && !ml._w) { ml._w = 1; ml.addEventListener('click', function () { setEditorMode('ladder'); }); }
+    if (ms && !ms._w) { ms._w = 1; ms.addEventListener('click', function () { setEditorMode('st'); }); }
+
+    $('#btn-add-rung').addEventListener('click', function () {
+      state.program.rungs.push({
+        id: Plc.newId('r'), comment: '', nodes: [makeContact()],
+        out: { id: Plc.newId('o'), kind: 'coil', addr: 'Q0.0' }
+      });
+      changed(); renderEditor();
+      toast('رنق جديد');
+    });
+
+    $('#btn-save').addEventListener('click', function () {
+      if (saveStore()) toast('اتحفظ على الجهاز');
+      else toast('المتصفح رفض التخزين', true);
+    });
+
+    $('#btn-export').addEventListener('click', function () {
+      var payload = { format: 'sallam-program', version: 2, program: clean(state.program) };
+      var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (state.program.id || 'program') + '.json';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      toast('اتصدّر ملف');
+    });
+
+    $('#btn-import').addEventListener('click', function () { $('#file-input').click(); });
+
+    $('#file-input').addEventListener('change', function (e) {
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var data = JSON.parse(String(reader.result));
+          var prog = data.program || data;
+          if (!prog || !Array.isArray(prog.rungs)) throw new Error('ملف مش سليم');
+          var errs = Plc.validate(prog);
+          if (errs.length) throw new Error(errs[0]);
+          prog.id = prog.id || Plc.newId('p');
+          var i = state.programs.findIndex(function (p) { return p.id === prog.id; });
+          if (i >= 0) state.programs[i] = prog; else state.programs.push(prog);
+          Plc.indexNodes(prog);
+          buildProgSelects();
+          selectProgram(prog.id);
+          setTab('editor');
+          toast('اتحمّل: ' + (prog.name || prog.id));
+        } catch (err) {
+          toast('الملف مش مقروء: ' + err.message, true);
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    $('#btn-restore').addEventListener('click', function () {
+      var seed = (window.PlcPrograms || []).filter(function (s) { return s.id === state.program.id; })[0];
+      if (!seed) { toast('مفيش نسخة أصلية للبرنامج ده', true); return; }
+      var idx = state.programs.findIndex(function (p) { return p.id === seed.id; });
+      state.programs[idx] = clean(seed);
+      selectProgram(seed.id);
+      renderEditor();
+      toast('رجعت للنسخة الأصلية');
+    });
+  }
+
+  /* ============================ العملية ============================ */
+
+  function updateProcessCard(snap) {
+    var card = $('#process-card');
+    if (!card) return;
+    var pr = snap.process;
+    var isProcess = !!pr;
+    card.hidden = !isProcess;
+    // كروت السير مالهاش معنى في محطة الضخ
+    ['.motor-card', '.conveyor-card', '.io-card'].forEach(function (q) {
+      var el = $(q);
+      if (el) el.style.display = isProcess ? 'none' : '';
+    });
+    var machine = $('.machine');
+    if (machine) machine.classList.toggle('process-mode', isProcess);
+    var ovBtn = $('#btn-overload');
+    if (ovBtn) {
+      ovBtn.style.display = '';
+      var lbl = ovBtn.firstChild;
+      if (lbl && lbl.nodeType === 3) lbl.textContent = isProcess ? 'اقفل صمام الطرد ' : 'أوفرلود ';
+      var mini = $('#overload-state');
+      if (mini) {
+        var pl = rt.snap.plant || { ins: {} };
+        mini.textContent = isProcess ? (valveClosed ? 'مقفول' : 'مفتوح') : ((pl.ins && pl.ins.overload) ? 'فاصل' : 'سليم');
+      }
+    }
+    if (!isProcess) return;
+
+    var pct = Math.max(0, Math.min(100, pr.levelPct || 0));
+    var fill = $('#proc-level-fill');
+    if (fill) fill.style.width = pct.toFixed(1) + '%';
+    var bar = card.querySelector('.proc-bar');
+    if (bar) {
+      bar.classList.toggle('alarm', pct > 80 || pct < 10);
+      bar.classList.toggle('warn', !(pct > 80 || pct < 10) && (pct > 65 || pct < 25));
+    }
+    $('#proc-level').textContent = pct.toFixed(0) + '%';
+    $('#proc-press').textContent = (pr.pressure || 0).toFixed(2) + ' بار';
+    $('#proc-flow').textContent = (pr.qOut || 0).toFixed(1) + ' لتر/ث';
+    $('#proc-temp').textContent = (pr.temp || 0).toFixed(0) + '°';
+    $('#proc-litres').textContent = Math.round(pr.litresPumped || 0);
+
+    var state = $('#proc-state');
+    if (state) {
+      var txt = pr.tripDry ? 'فصل: سحب جاف' : pr.tripOverload ? 'فصل: حماية حرارية' : pr.pumpOn ? 'المضخة شغالة' : 'المضخة واقفة';
+      state.textContent = txt;
+      state.style.color = (pr.tripDry || pr.tripOverload) ? '#ff6b6f' : '';
+    }
+
+    var chips = $('#proc-chips');
+    if (chips) {
+      var defs = [
+        ['المضخة', pr.pumpOn, 'on'],
+        ['صمام التغذية', pr.inletOpen, 'on'],
+        ['صمام الطرد', pr.outletOpen, 'on'],
+        ['منسوب عالي', pr.alarms && pr.alarms.highLevel, 'bad'],
+        ['منسوب واطي', pr.alarms && pr.alarms.lowLevel, 'bad'],
+        ['ضغط عالي', pr.alarms && pr.alarms.highPressure, 'bad'],
+        ['صمام أمان', pr.reliefOpen, 'bad'],
+        ['فصل حراري', pr.tripOverload || pr.tripDry, 'bad']
+      ];
+      chips.innerHTML = '';
+      defs.forEach(function (d) {
+        chips.appendChild(h('span', {
+          class: 'proc-chip' + (d[1] ? ' ' + d[2] : ''),
+          text: d[0]
+        }));
+      });
+    }
+  }
+
+  /* ============================ المصنع 3D ========================== */
+
+  // تظبيط طول المشهد عشان الأزرار واللمبات تبان كاملة فوق شريط التنقل
+  function fitStage() {
+    var host = $('#plant3d-host');
+    if (!host || !host.offsetParent) return;
+    var ctrls = document.querySelector('.p3d-controls');
+    var tabbar = document.querySelector('.tabbar');
+    var top = host.getBoundingClientRect().top;
+    var limit = (tabbar ? tabbar.getBoundingClientRect().top : window.innerHeight) - 14;
+    var reserve = (ctrls ? ctrls.getBoundingClientRect().height : 48) + 18;
+    var h = Math.round(limit - reserve - top);
+    if (h > 0) host.style.height = Math.max(280, h) + 'px';
+  }
+
+  // حاوية المشهد: مشهد واحد بس (صالة التعبئة)
+  function hallHost() {
+    var base = $('#plant3d-host');
+    var el = document.getElementById('stage-hall');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'stage-hall';
+      el.className = 'stage-host';
+      base.insertBefore(el, base.firstChild);
+    }
+    return el;
+  }
+
+  function isPlantDemo(p) { return !!(p && p.plant === 'bottling'); }
+
+  // كارت العرض: المشهد بيشتغل على مشروع خط التعبئة. مفيش تبديل صامت لأي برنامج.
+  function wire3DOffer() {
+    var open = $('#p3d-open-demo'), keep = $('#p3d-keep');
+    if (open && !open._w) {
+      open._w = 1;
+      open.addEventListener('click', function () {
+        selectProgram('bottling-line');
+        var o = $('#p3d-offer'); if (o) o.hidden = true;
+        renderPlant3D();
+      });
+    }
+    if (keep && !keep._w) {
+      keep._w = 1;
+      keep.addEventListener('click', function () {
+        var o = $('#p3d-offer'); if (o) o.hidden = true;
+        toast('تمام — برنامجك زي ما هو. المشهد بيشتغل على مشروع خط التعبئة بس.');
+      });
+    }
+  }
+
+  function renderPlant3D() {
+    var offer = $('#p3d-offer');
+    var host = hallHost();
+    wire3DOffer();
+    if (!isPlantDemo(state.program)) {
+      if (offer) offer.hidden = false;
+      return;
+    }
+    if (offer) offer.hidden = true;
+    if (!hall3d) {
+      fitStage();
+      hall3d = (typeof PlcHall3D !== 'undefined') ? PlcHall3D.create(host, rt) : null;
+      if (!hall3d) {
+        host.innerHTML = '<p class="hint" style="padding:18px">المتصفح مش بيدعم WebGL، فالمشهد ثلاثي الأبعاد مش هيشتغل. تبويب «المشغّل» شغال عادي.</p>';
+        return;
+      }
+      if (window.__sallam) window.__sallam.hall = hall3d;
+    }
+    fitStage();
+    hall3d.resize();
+    hall3d.update(rt.snap);
+    wire3DControls();
+  }
+
+
+  // الوصف في المحرر: يطول مع النص بدل ما يتقص
+  function fitDesc() {
+    var d = $('#ed-desc');
+    if (!d) return;
+    d.style.height = 'auto';
+    d.style.height = Math.min(240, Math.max(56, d.scrollHeight + 6)) + 'px';
+  }
+
+  function wire3DControls() {
+    var rv = $('#plant3d-reset-view');
+    if (rv && !rv._w) {
+      rv._w = 1;
+      rv.addEventListener('click', function () { if (hall3d) hall3d.resetView(); });
+    }
+    var st = $('#p3d-start'), sp = $('#p3d-stop'), rs = $('#p3d-reset'), ov = $('#p3d-overload');
+    if (st && !st._w) {
+      st._w = 1;
+      var press = function (el, name) {
+        el.addEventListener('pointerdown', function (e) { e.preventDefault(); rt.press(name); el.classList.add('pressed'); });
+        ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(function (ev) {
+          el.addEventListener(ev, function () { rt.release(name); el.classList.remove('pressed'); });
+        });
+        el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      };
+      press(st, 'start');
+      press(sp, 'stop');
+      rs.addEventListener('click', function () { rt.press('reset'); setTimeout(function () { rt.release('reset'); }, 120); toast('ريست'); });
+    }
+    if (ov && !ov._w) {
+      ov._w = 1;
+      ov.addEventListener('click', function () {
+        var on = rt.toggleOverload();
+        toast(on ? 'الأوفرلود فصل — البرنامج هو اللي بيوقف الخط' : 'الأوفرلود رجع سليم');
+      });
+    }
+  }
+
+  function updatePlant3DOverlay(snap) {
+    var b = snap.bottling;
+    if (!b) return;
+    var belt = $('#p3d-belt'), fill = $('#p3d-fill'), tank = $('#p3d-tank'), cnt = $('#p3d-count');
+    if (belt) { belt.textContent = b.conveyor ? 'السير شغال' : 'السير واقف'; belt.classList.toggle('on', !!b.conveyor); }
+    if (fill) { fill.textContent = 'تعبئة ' + b.fillPct + '٪'; fill.classList.toggle('on', b.valve === 1); }
+    if (tank) { tank.textContent = 'الخزان ' + Math.round(b.tankPct) + '٪'; tank.classList.toggle('on', b.pump === 1); }
+    if (cnt) {
+      var c = rt.counter('C1');
+      cnt.textContent = 'أزاز ' + (c ? c.acc : 0);
+      cnt.classList.toggle('on', b.capper === 1);
+    }
+  }
+
+  /* ============================ لوحة الخط =========================== */
+
+  function lamp(el, state) {
+    if (!el) return;
+    el.classList.toggle('on', state === 'on');
+    el.classList.toggle('warn', state === 'warn');
+    el.classList.toggle('bad', state === 'bad');
+  }
+
+  function updateLineCard(snap) {
+    var card = $('#line-card');
+    if (!card) return;
+    var L = snap.line;
+    card.hidden = !L;
+
+    // كروت المحطة الواحدة مالهاش معنى في الخط
+    var machine = document.querySelector('.machine');
+    if (machine) machine.classList.toggle('line-mode', !!L);
+    ['.motor-card', '.conveyor-card', '.io-card', '#process-card'].forEach(function (q) {
+      var el = $(q);
+      if (el && L) el.style.display = 'none';
+      else if (el && !L) el.style.display = '';
+    });
+    if (!L) return;
+
+    var set = function (id, txt, cls) {
+      var el = $(id);
+      if (!el) return;
+      el.textContent = txt;
+      if (cls !== undefined) { el.classList.remove('on', 'bad'); if (cls) el.classList.add(cls); }
+    };
+
+    var running = L.p1.on || L.p2.on || L.filler.conveyor;
+    var trips = L.trips.any;
+    set('#line-state', trips ? 'فصل حماية' : (running ? 'الخط شغال' : 'الخط واقف'));
+    set('#line-run', running ? 'شغال' : 'واقف', running ? 'on' : '');
+    set('#line-flow', (L.p1.q + L.p2.fillQ).toFixed(0) + ' لتر/ث');
+    set('#line-bottles', L.filler.filled + ' معبأة · ' + L.filler.packed + ' مقفولة');
+    var press = !!(L.alarms && L.alarms.highPress);
+    set('#line-trips', trips ? 'فاصلة' : (press ? 'ضغط عالي' : 'سليمة'), (trips || press) ? 'bad' : '');
+
+    // T-101
+    set('#st-t1-pct', Math.round(L.t1.pct) + '%');
+    set('#st-t1-temp', Math.round(L.t1.temp) + '°');
+    var b1 = $('#st-t1-bar');
+    if (b1) {
+      b1.style.width = Math.max(0, Math.min(100, L.t1.pct)) + '%';
+      b1.classList.toggle('low', L.t1.pct < 15);
+    }
+    lamp(document.querySelector('[data-lamp="t1"]'), L.t1.pct < 12 ? 'bad' : (L.alarms.lowT1 || L.alarms.highT1 ? 'warn' : 'on'));
+
+    // P-101
+    set('#st-p1-flow', L.p1.q.toFixed(0) + ' لتر/ث');
+    set('#st-p1-press', L.p1.pressure.toFixed(1) + ' بار');
+    lamp(document.querySelector('[data-lamp="p1"]'), L.p1.on ? 'on' : (trips ? 'bad' : ''));
+
+    // HX
+    set('#st-hx-temp', Math.round(L.hx.tOut) + '°');
+    set('#st-hx-out', L.hx.heater ? 'سخان شغال' : 'سخان مقفول');
+    lamp(document.querySelector('[data-lamp="hx"]'), L.alarms.hxTemp ? 'bad' : (L.hx.heater ? 'on' : ''));
+
+    // T-102
+    set('#st-t2-pct', Math.round(L.t2.pct) + '%');
+    set('#st-t2-temp', Math.round(L.t2.temp) + '°');
+    var b2 = $('#st-t2-bar');
+    if (b2) {
+      b2.style.width = Math.max(0, Math.min(100, L.t2.pct)) + '%';
+      b2.classList.toggle('low', L.t2.pct < 15);
+    }
+    lamp(document.querySelector('[data-lamp="t2"]'), L.alarms.highT2 ? 'warn' : (L.t2.pct > 12 ? 'on' : 'bad'));
+
+    // P-102
+    set('#st-p2-flow', (L.p2.fillQ || 0).toFixed(1) + ' لتر/ث');
+    set('#st-p2-press', L.p2.pressure.toFixed(1) + ' بار');
+    lamp(document.querySelector('[data-lamp="p2"]'), L.p2.on ? 'on' : '');
+
+    // التعبئة
+    set('#st-fill-state', L.filler.valve ? 'بيعبّي' : (L.filler.conveyor ? 'السير ماشي' : 'مقفول'));
+    set('#st-fill-count', L.filler.filled + ' عبوة');
+    lamp(document.querySelector('[data-lamp="fill"]'), L.alarms.spill ? 'bad' : (L.filler.conveyor ? 'on' : ''));
+  }
+
+  /* ============================== التحقق ============================ */
+
+  function currentProject() {
+    var sel = $('#proj-select');
+    var list = window.PlcProjects || [];
+    var id = sel ? sel.value : (list[0] && list[0].id);
+    return list.filter(function (p) { return p.id === id; })[0] || list[0];
+  }
+
+  function renderVerify() {
+    var sel = $('#proj-select');
+    var list = window.PlcProjects || [];
+    if (sel && !sel.options.length) {
+      list.forEach(function (p) {
+        var o = document.createElement('option');
+        o.value = p.id;
+        o.textContent = p.name;
+        sel.appendChild(o);
+      });
+      sel.addEventListener('change', function () { showProject(); clearResults(); });
+      var btn = $('#btn-verify');
+      if (btn) btn.addEventListener('click', runVerify);
+    }
+    showProject();
+  }
+
+  function showProject() {
+    var p = currentProject();
+    if (!p) return;
+    $('#proj-name').textContent = p.name;
+    $('#proj-brief').textContent = p.brief || '';
+    var steps = $('#proj-steps');
+    steps.innerHTML = '';
+    (p.steps || []).forEach(function (t) {
+      steps.appendChild(h('li', { text: t }));
+    });
+  }
+
+  function clearResults() {
+    $('#verify-summary').textContent = '';
+    $('#verify-results').innerHTML =
+      '<p class="hint">دوس «اختبر برنامجي» — المحقق بيشغّل برنامجك على سيناريو حقيقي ويحكم على اللي المخرجات عملته، مش على شكل الكود.</p>';
+  }
+
+  function runVerify() {
+    var p = currentProject();
+    if (!p || typeof PlcVerify === 'undefined') return;
+    var btn = $('#btn-verify');
+    if (btn) btn.disabled = true;
+    var res;
+    try {
+      res = PlcVerify.run(clean(state.program), p);
+    } catch (e) {
+      toast('المحقق وقع: ' + e.message, true);
+      if (btn) btn.disabled = false;
+      return;
+    }
+    if (btn) btn.disabled = false;
+
+    var sum = $('#verify-summary');
+    sum.textContent = res.passed + ' من ' + res.total + (res.ok ? ' — كله تمام' : ' — فيه ' + res.failed + ' فشل');
+    sum.className = 'card-note ' + (res.ok ? 'vsum-ok' : 'vsum-bad');
+
+    var host = $('#verify-results');
+    host.innerHTML = '';
+    var lastScen = null;
+    res.checks.forEach(function (c) {
+      if (c.scenario && c.scenario !== lastScen) {
+        lastScen = c.scenario;
+        host.appendChild(h('div', { class: 'prog-note', style: 'margin:8px 0 2px;font-size:11.5px;color:#7d8b9c', text: c.scenario }));
+      }
+      var meta = '';
+      if (!c.ok && c.expected !== undefined) {
+        meta = 'المتوقع: ' + c.expected + ' — اللي حصل: ' + c.actual + (c.at ? ' عند ' + (c.at / 1000).toFixed(1) + 'ث' : '');
+      } else if (!c.ok && c.detail) {
+        meta = c.detail;
+      }
+      host.appendChild(h('div', { class: 'vcheck ' + (c.ok ? 'ok' : 'bad') }, [
+        h('span', { class: 'mark', text: c.ok ? '✓' : '✗' }),
+        h('span', { class: 'vtxt' }, [
+          h('span', { text: c.title }),
+          meta ? h('span', { class: 'vmeta', text: meta }) : null
+        ])
+      ]));
+    });
+    toast(res.ok ? 'نجح: ' + res.passed + '/' + res.total : 'فشل ' + res.failed + ' من ' + res.total, !res.ok);
+  }
+
+  /* ============================== الشاشة ============================ */
+
+  function renderHMI() {
+    var host = $('#hmi-host');
+    if (!host || !state.program) return;
+    var screen = state.program.hmi || PlcHMI.defaultScreen(state.program);
+    hmiView = PlcHMI.render(host, screen, rt);
+    var nameEl = $('#hmi-name');
+    if (nameEl) nameEl.textContent = screen.name || 'شاشة المشغّل';
+    var bindEl = $('#hmi-bind');
+    if (bindEl) bindEl.textContent = screen.id === 'auto' ? 'مولّدة من البرنامج' : 'محفوظة مع البرنامج';
+  }
+
+  /* ============================== الساعة ============================ */
+
+  function wireClock() {
+    var pauseBtn = $('#btn-pause');
+    if (pauseBtn) pauseBtn.addEventListener('click', function () {
+      rt.setRunning(!rt.snap.running);
+      toast(rt.snap.running ? 'الساعة شغالة' : 'الساعة واقفة');
+    });
+
+    var speedSel = $('#speed-select');
+    if (speedSel) {
+      speedSel.innerHTML = [['0.25', '×¼'], ['0.5', '×½'], ['1', '×1'], ['2', '×2'], ['5', '×5']]
+        .map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('');
+      speedSel.value = '1';
+      speedSel.addEventListener('change', function () { rt.setSpeed(parseFloat(speedSel.value)); });
+    }
+
+    var stepBtn = $('#btn-step');
+    if (stepBtn) stepBtn.addEventListener('click', function () {
+      if (rt.snap.running) rt.setRunning(false);
+      rt.step();
+      toast('دورة مسح واحدة');
+    });
+  }
+
+  /* ============================== الإقلاع =========================== */
+
+  function buildProgSelects() {
+    ['#prog-select', '#prog-select-2', '#prog-select-3', '#prog-select-4'].forEach(function (q) {
+      var s = $(q);
+      if (!s) return;
+      s.innerHTML = '';
+      state.programs.forEach(function (p) {
+        var o = document.createElement('option');
+        o.value = p.id;
+        o.textContent = p.name;
+        s.appendChild(o);
+      });
+      s.onchange = function () { selectProgram(s.value); };
+    });
+  }
+
+  function renderStatic() {
+    var ioMap = $('#io-map');
+    var rows = [
+      ['I0.0', 'زرار تشغيل — لمسة'],
+      ['I0.1', 'زرار إيقاف — لمسة'],
+      ['I0.2', 'أوفرلود (حرارة زيادة) — مفتاح'],
+      ['I0.3', 'حساس القطعة على السير'],
+      ['I0.4', 'زرار إعادة الضبط'],
+      ['Q0.0', 'الموتور'],
+      ['Q0.1', 'اللمبة'],
+      ['Q0.2', 'السير'],
+      ['Q0.3', 'المروحة']
+    ];
+    rows.forEach(function (r) {
+      ioMap.appendChild(h('div', { class: 'row' }, [
+        h('code', { text: r[0] }),
+        h('span', { text: r[1] })
+      ]));
+    });
+
+    var help = $('#addr-help');
+    [
+      ['I0.0–I0.7', 'مدخلات — للقراءة بس، بتيجي من الماكينة'],
+      ['Q0.0–Q0.7', 'مخرجات — ملفات وكونتاكتورات'],
+      ['M0–M15', 'بتات ذاكرة داخلية'],
+      ['T1–T4', 'مؤقتات (TON / TOF)'],
+      ['C1–C3', 'عدادات (CTU)']
+    ].forEach(function (r) {
+      help.appendChild(h('div', {}, [h('code', { text: r[0] }), h('span', { text: r[1] })]));
+    });
+  }
+
+  function boot() {
+    loadStore();
+    renderStatic();
+    buildProgSelects();
+    wireControls();
+    wireEditor();
+
+    $$('.tab').forEach(function (b) {
+      b.addEventListener('click', function () { setTab(b.dataset.tab); });
+    });
+
+    selectProgram(state.activeId);
+    wireClock();
+
+    // كل صورة حالة بترسم، بس مش أكتر من ~٢٠ مرة في الثانية
+    rt.onSnap(function () {
+      var t = Date.now();
+      if (t - lastUI < 45) return;
+      lastUI = t;
+      tickUI();
+    });
+    setInterval(tickUI, 300);
+    requestAnimationFrame(rafLoop);
+    tickUI();
+
+    // طول المشهد بيتظبط مع الشاشة ومع شريط التنقل
+    window.addEventListener('resize', fitStage);
+    window.addEventListener('orientationchange', function () { setTimeout(fitStage, 150); });
+    if (window.ResizeObserver) {
+      var tb = document.querySelector('.tabbar');
+      if (tb) new ResizeObserver(fitStage).observe(tb);
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function () {});
+      });
+    }
+  }
+
+  // مقبض للتشخيص والاختبار الآلي
+  window.__sallam = {
+    rt: rt, state: state, setTab: setTab, selectProgram: selectProgram,
+    hmi: function () { return hmiView; },
+    fitStage: fitStage,
+    verify: function () { return PlcVerify.run(clean(state.program), currentProject()); },
+    load: function (id) { selectProgram(id); }
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
