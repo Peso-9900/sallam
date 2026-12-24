@@ -136,6 +136,10 @@
       var v = rt.snap.words[String(addr).toUpperCase()];
       return typeof v === 'number' ? v : 0;
     };
+    rt.real = function (addr) {
+      var v = rt.snap.reals && rt.snap.reals[String(addr).toUpperCase()];
+      return typeof v === 'number' ? v : 0;
+    };
     rt.timer = function (addr) {
       var t = rt.snap.timers[String(addr).toUpperCase()];
       return t ? { acc: t.acc, preset: t.preset, dn: !!t.dn, en: !!t.en, type: t.type } : null;

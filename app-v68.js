@@ -454,6 +454,11 @@
       else if (out.kind !== 'RES') add(out.addr, 'bit');
     });
     ['I0.0', 'I0.1', 'I0.2', 'I0.3', 'I0.4'].forEach(function (a) { add(a, 'bit'); });
+    // عناوين الأرقام العائمة (MD) اللي كود ST بيستخدمها
+    if (program.st) {
+      var mdRe = /\bMD(\d+)\b/gi, mdM;
+      while ((mdM = mdRe.exec(program.st))) add('MD' + parseInt(mdM[1], 10), 'real');
+    }
     return list;
   }
 
@@ -548,6 +553,8 @@
         }
       } else if (b.kind === 'word') {
         if (b.valEl) b.valEl.textContent = String(rt.word(b.addr));
+      } else if (b.kind === 'real') {
+        if (b.valEl) b.valEl.textContent = rt.real(b.addr).toFixed(2);
       }
     });
 

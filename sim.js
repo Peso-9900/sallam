@@ -189,6 +189,14 @@
 
     sim.snapshot = function () {
       var e = sim.engine, pl = sim.plant, s = pl.state;
+      var reals = Object.create(null);
+      if (sim.program && sim.program.st && e.reals) {
+        var mdRe = /\bMD(\d+)\b/gi, mdM;
+        while ((mdM = mdRe.exec(sim.program.st))) {
+          var mdI = parseInt(mdM[1], 10);
+          if (typeof e.reals[mdI] === 'number') reals['MD' + mdI] = e.reals[mdI];
+        }
+      }
       var live = Object.create(null);
       var rungLive = Object.create(null);
       var wordsUsed = Object.create(null);
@@ -254,6 +262,7 @@
         I: Array.prototype.slice.call(e.bits.I),
         Q: Array.prototype.slice.call(e.bits.Q),
         M: Array.prototype.slice.call(e.bits.M),
+        reals: reals,
         words: words,
         timers: timers,
         counters: counters,
