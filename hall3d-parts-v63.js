@@ -295,7 +295,7 @@
         var bw = 20 + R() * 60, bh = 40 + R() * 120;
         g.fillRect(R() * w, R() * h, bw, bh);
       }
-    }, 3.5, 2);
+    }, 2.2, 2);
   }
 
   function gratingTex() {
@@ -382,12 +382,42 @@
     }, 1, 1);
   }
 
+  // كرتونة مطبوعة: بند نقش، شريط لاصق، وعلامة
+  function cartonTex() {
+    return canvasTex(256, 256, function (g, w, h) {
+      g.fillStyle = '#b08a5c'; g.fillRect(0, 0, w, h);
+      var R = rnd(41);
+      for (var i = 0; i < 240; i++) {
+        g.fillStyle = 'rgba(' + (150 + R() * 40 | 0) + ',' + (115 + R() * 30 | 0) + ',' + (70 + R() * 25 | 0) + ',' + (0.06 + R() * 0.1) + ')';
+        g.fillRect(R() * w, R() * h, 6 + R() * 24, 3 + R() * 10);
+      }
+      // شريط لاصق في النص
+      g.fillStyle = 'rgba(214,204,180,.85)';
+      g.fillRect(w / 2 - 14, 0, 28, h);
+      g.fillStyle = 'rgba(120,96,66,.35)';
+      g.fillRect(w / 2 - 14, 0, 2, h); g.fillRect(w / 2 + 12, 0, 2, h);
+      // علامة ونص
+      g.fillStyle = '#2f3b46';
+      g.fillRect(24, 34, 46, 46);
+      g.fillStyle = '#b08a5c'; g.fillRect(30, 40, 34, 10);
+      g.fillStyle = '#2f3b46';
+      g.font = 'bold 20px monospace'; g.textAlign = 'left';
+      g.fillText('SALLAM', 22, 108);
+      g.font = 'bold 14px monospace';
+      g.fillText('1/1', 22, 130);
+      g.fillRect(22, 140, 70, 3);
+      // سهم لفوق
+      g.beginPath(); g.moveTo(200, 40); g.lineTo(216, 60); g.lineTo(184, 60); g.closePath(); g.fill();
+      g.fillRect(197, 60, 6, 26);
+    }, 1, 1);
+  }
+
   root.PlcHallParts = {
     HALL: HALL, LINE: LINE, COL: COL, Builder: Builder, M: M,
     box: box, cyl: cyl, sphere: sphere, elbow: elbow, flange: flange,
     pipeSeg: pipeSeg, pipeRun: pipeRun, clamp: clamp,
     canvasTex: canvasTex, rnd: rnd, floorTex: floorTex, claddingTex: claddingTex,
     gratingTex: gratingTex, signTex: signTex, labelTex: labelTex,
-    bumpTex: bumpTex, bottleLabelTex: bottleLabelTex
+    bumpTex: bumpTex, bottleLabelTex: bottleLabelTex, cartonTex: cartonTex
   };
 })(typeof self !== 'undefined' ? self : globalThis);

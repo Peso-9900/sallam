@@ -26,7 +26,7 @@
     // أرضية خرسانة (خامة عليها تفاوت لوني)
     var floorGeo = new T.PlaneGeometry(W, D, 1, 1);
     var floorMat = new T.MeshStandardMaterial({
-      map: P.floorTex(), roughness: 0.95, metalness: 0.03, color: 0xa2a69d,
+      map: P.floorTex(), roughness: 0.95, metalness: 0.03, color: 0x9a9e94,
       bumpMap: P.bumpTex(11, 3), bumpScale: 0.06, envMapIntensity: 0.09
     });
     var floor = new T.Mesh(floorGeo, floorMat);
@@ -91,6 +91,14 @@
     r2.position.set(W / 2, (HALL.EAVE + HALL.RIDGE) / 2, D * 0.75);
     r2.rotation.x = Math.PI / 2 + slope2;
     g.add(r2);
+
+    // خطوط أفقية في الكسوة: ١.٢م و٢.٤م (بتخليها صاج مش ألواح)
+    [1.2, 2.4].forEach(function (sy) {
+      box(Bm, W / 2, sy, 0.05, W, 0.05, 0.02, COL.steelDark);
+      box(Bm, W / 2, sy, D - 0.05, W, 0.05, 0.02, COL.steelDark);
+      box(Bm, 0.05, sy, D / 2, 0.02, 0.05, D, COL.steelDark);
+      box(Bm, W - 0.05, sy, D / 2, 0.02, 0.05, D, COL.steelDark);
+    });
 
     // شبابيك شريطية على الحيطة القدامى
     var glass = new T.MeshStandardMaterial({ color: 0x9fb6c4, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.55 });
@@ -517,14 +525,25 @@
     box(B, 17.1, 0.18, 7.3, 0.7, 0.36, 0.6, COL.cardboard, -0.2);
 
     // عناصر قريبة من الكاميرا: بتدي عمق للمشهد
-    // باليتة كراتين
-    box(Bm, 12.4, 0.09, 6.6, 1.2, 0.14, 1.0, COL.wood, 0.12);
+    // باليتة كراتين صغيرة مطبوعة على حافة الكادر + شرنك
+    box(Bm, 11.2, 0.09, 6.9, 0.92, 0.13, 0.72, COL.wood, 0.12);
     for (var pi = 0; pi < 3; pi++) {
-      box(Bm, 12.4, 0.02, 6.25 + pi * 0.35, 1.2, 0.04, 0.08, COL.steelDark, 0.12);
+      box(Bm, 11.2, 0.02, 6.63 + pi * 0.27, 0.92, 0.035, 0.06, COL.steelDark, 0.12);
     }
-    box(B, 12.3, 0.36, 6.55, 0.62, 0.42, 0.56, COL.cardboard, 0.15, 0.02);
-    box(B, 12.95, 0.34, 6.65, 0.5, 0.38, 0.5, COL.cardboard, -0.1);
-    box(B, 12.5, 0.78, 6.6, 0.6, 0.4, 0.54, COL.cardboard, 0.05, 0.03);
+    var cartonMat = new T.MeshStandardMaterial({
+      map: P.cartonTex(), roughness: 0.86, metalness: 0.02, envMapIntensity: 0.22
+    });
+    function carton(x, y, z, w, h, d, ry) {
+      var m = new T.Mesh(new T.BoxGeometry(w, h, d), cartonMat);
+      m.position.set(x, y, z); m.rotation.y = ry || 0; g.add(m);
+    }
+    carton(10.95, 0.32, 6.78, 0.44, 0.3, 0.34, 0.1);
+    carton(11.42, 0.32, 6.95, 0.4, 0.3, 0.32, -0.12);
+    carton(11.15, 0.62, 6.85, 0.4, 0.28, 0.32, 0.04);
+    var wrap = new T.Mesh(new T.BoxGeometry(0.95, 0.66, 0.75),
+      new T.MeshStandardMaterial({ color: 0xdfe8ee, transparent: true, opacity: 0.13, roughness: 0.25, metalness: 0.05, envMapIntensity: 0.6, depthWrite: false }));
+    wrap.position.set(11.2, 0.45, 6.86);
+    g.add(wrap);
     // ترولي عدّة
     box(B, 10.5, 0.62, 8.6, 0.7, 0.05, 0.5, COL.red);
     box(B, 10.5, 0.36, 8.6, 0.66, 0.44, 0.46, COL.red, 0, -0.02);
@@ -534,8 +553,8 @@
     box(Bm, 10.5, 0.86, 8.6, 0.06, 0.42, 0.06, COL.steelDark);
     box(Bm, 10.5, 1.07, 8.6, 0.34, 0.05, 0.05, COL.steelDark);
     // برميل
-    cyl(Bm, 13.0, 0.44, 6.0, 0.29, 0.88, COL.drumBlue, 'y', 14, 0.02);
-    cyl(Bm, 13.0, 0.885, 6.0, 0.30, 0.02, COL.steelDark, 'y', 14);
+    cyl(Bm, 12.6, 0.44, 6.25, 0.29, 0.88, COL.drumBlue, 'y', 14, 0.02);
+    cyl(Bm, 12.6, 0.885, 6.25, 0.30, 0.02, COL.steelDark, 'y', 14);
     // حاجز معدني
     [[9.85, 8.9], [10.65, 9.05]].forEach(function (bp) {
       cyl(Bm, bp[0], 0.5, bp[1], 0.035, 1.0, COL.safety, 'y', 10);
@@ -860,9 +879,9 @@
     blob(24.6, 11.2, 1.6, 1.4);
     blob(23.4, 11.3, 1.6, 1.4);
     blob(20.6, 14.0, 1.6, 1.4);
-    blob(12.4, 6.6, 1.4, 1.1);
+    blob(11.2, 6.9, 1.1, 0.9);
     blob(10.5, 8.6, 0.9, 0.75);
-    blob(13.0, 6.0, 0.8, 0.8);
+    blob(12.6, 6.25, 0.8, 0.8);
     blob(10.25, 8.98, 1.0, 0.45);
     blob(19.8, 11.5, 4.2, 2.8);
     blob(25.2, 9.9, 1.5, 0.7);
