@@ -53,10 +53,11 @@
 
   var ADDR_RE = /^[IQM]\d+\.[0-7]$/i;
   var WORD_RE = /^MW\d+$/i;
+  var REAL_RE = /^MD\d+$/i;
   var TMR_RE = /^[TC]\d+(\.(DN|EN|TT))?$/i;
 
   function isAddrName(s) {
-    return ADDR_RE.test(s) || WORD_RE.test(s) || TMR_RE.test(s);
+    return ADDR_RE.test(s) || WORD_RE.test(s) || REAL_RE.test(s) || TMR_RE.test(s);
   }
 
   function lex(src) {
@@ -469,8 +470,15 @@
   };
   Parser.prototype.parsePrimary = function () {
     var t = this.peek();
-    if (t.t === 'num') { this.next(); return { k: 'num', v: t.v }; }
+    if (t.t === 'num') { this.next(); return { k: 'num', v: t.v, lt: t.lt || 'INT' }; }
     if (t.t === 'kw' && (t.v === 'TRUE' || t.v === 'FALSE')) { this.next(); return { k: 'num', v: t.v === 'TRUE' ? 1 : 0 }; }
+    // دوال التحويل القياسية: INT(x), REAL(x), DINT(x)
+    if (t.t === 'kw' && (t.v === 'INT' || t.v === 'DINT' || t.v === 'REAL') && this.peek(1) && this.peek(1).t === 'op' && this.peek(1).v === '(') {
+      this.next(); this.next();
+      var cargs = [this.parseExpr()];
+      this.expectOp(')');
+      return { k: 'fn', name: t.v, args: cargs, line: t.line };
+    }
     if (t.t === 'op' && t.v === '(') {
       this.next();
       var e = this.parseExpr();
@@ -538,12 +546,14 @@
   function Runtime(compiled) {
     this.ast = compiled.ast;
     this.vars = Object.create(null);
+    this.varTypes = Object.create(null);
     this.fb = Object.create(null);
     this.dt = 20;
     this.lastError = null;
     this.exited = false;
     var self = this;
     (this.ast.vars || []).forEach(function (v) {
+      self.varTypes[String(v.name).toUpperCase()] = v.type;
       var init = v.init ? evalExpr(self, null, v.init) : 0;
       if (v.type === 'BOOL') init = init ? 1 : 0;
       self.vars[v.name.toUpperCase()] = init;
@@ -555,9 +565,24 @@
 
   function isBoolType(t) { return t === 'BOOL'; }
 
+  // هل التعبير ده عشري (REAL)؟ بيتحكم في إن القسمة تبقى حقيقية مش صحيحة
+  function isRealExpr(rt, e) {
+    if (!e) return false;
+    if (e.k === 'num') return e.lt === 'REAL';
+    if (e.k === 'name') {
+      var ty = rt.varTypes && rt.varTypes[String(e.name).toUpperCase()];
+      return ty === 'REAL';
+    }
+    if (e.k === 'addr') return /^MD\d+$/i.test(String(e.v));
+    if (e.k === 'fn') return e.name === 'REAL' || (e.args && e.args.some(function (a) { return isRealExpr(rt, a); }));
+    if (e.k === 'bin') return isRealExpr(rt, e.a) || isRealExpr(rt, e.b);
+    return false;
+  }
+
   /* قراءة/كتابة عنوان مباشر عبر المحرك */
   function readAddr(engine, addr) {
     var up = String(addr).toUpperCase();
+    if (/^MD\d+$/.test(up)) return engine.getReal(up);
     if (/^MW\d+$/.test(up)) return engine.getWord(up);
     // بت أو مؤقت أو عداد
     if (/^[TC]\d+$/.test(up)) return engine.getBit(up + '.DN') ? 1 : 0;
@@ -566,6 +591,7 @@
 
   function writeAddr(engine, addr, val) {
     var up = String(addr).toUpperCase();
+    if (/^MD\d+$/.test(up)) { engine.setReal(up, val); return; }
     if (/^MW\d+$/.test(up)) { engine.setWord(up, toInt(val)); return; }
     engine.setBit(up, val ? 1 : 0);
   }
@@ -624,8 +650,9 @@
           case '*': return a * b;
           case '/':
             if (b === 0) { rt.lastError = { msg: 'قسمة على صفر' }; return 0; }
-            // قسمة صحيحة زي IEC: 7 / 2 = 3 (وبتنزل للصفر لو الاتنين أعداد صحيحة)
-            return (Number.isInteger(a) && Number.isInteger(b)) ? Math.trunc(a / b) : a / b;
+            // قسمة صحيحة زي IEC (7 / 2 = 3) إلا لو أي طرف عشري فتبقى حقيقية
+            if (isRealExpr(rt, e.a) || isRealExpr(rt, e.b)) return a / b;
+            return Math.trunc(a / b);
           case 'MOD':
             if (b === 0) { rt.lastError = { msg: 'باقي القسمة على صفر' }; return 0; }
             return a % b;

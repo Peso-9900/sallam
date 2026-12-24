@@ -15,6 +15,7 @@
  *   I0.7  زرار إعادة الضبط
  *
  *   MW10 = منسوب خزان التغذية %   MW11 = نسبة امتلاء الأزازة اللي تحت الفوهة %
+ *   MW12 = سرعة المضخة %   MW20 = إشارة المنسوب الخام ٠..٢٧٦٤٨ (مدخل تناظري)
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) { module.exports = factory(); }
@@ -105,6 +106,8 @@
       // قيم تناظرية زي وحدة AI في PLC حقيقي
       engine.setWord('MW10', Math.round(plant.state.tankPct));
       engine.setWord('MW11', Math.round(plant.state.fillPct));
+      // إشارة تناظرية خام زي مدخل AI حقيقي: ٠..٢٧٦٤٨ (٤..٢٠ مللي أمبير بعد التحويل)
+      engine.setWord('MW20', Math.round(plant.state.tankPct / 100 * 27648));
     };
 
     function bottleAtStation(s) {

@@ -191,6 +191,31 @@ var ST_PID = [
     'MW11 := level.ERR;'
   ].join("\n");
 
+var ST_ANALOG = [
+    '(* Analog input + REAL memory: raw 0..27648 -> engineering units *)',
+    '(* MW20 is the raw level signal, MD0/MD1 are REAL numbers, MW10 is the % value *)',
+    'VAR',
+    '  raw : INT;',
+    '  pct : REAL;',
+    '  litres : REAL;',
+    'END_VAR',
+    '',
+    '(* read the raw analog channel and convert it to percent and litres *)',
+    'raw := MW20;',
+    'pct := REAL(raw) / 27648.0 * 100.0;',
+    'litres := pct / 100.0 * 80.0;   (* tank is 80 L *)',
+    '',
+    '(* keep both in REAL memory so other programs can read them *)',
+    'MD0 := pct;',
+    'MD1 := litres;',
+    '',
+    '(* alarm band on the scaled value *)',
+    'Q0.5 := (pct < 20.0) OR (pct > 90.0);',
+    '',
+    '(* show the percent as an INT word too *)',
+    'MW10 := INT(pct);'
+  ].join("\n");
+
   function stProgram(o) {
     return {
       id: o.id, name: o.name, short: o.short, plant: o.plant || 'conveyor',
@@ -222,6 +247,15 @@ var ST_PID = [
         uses: ['Q0.0', 'Q0.4', 'MW0'],
         tags: { 'I0.0': 'تشغيل', 'I0.1': 'إيقاف', 'I0.2': 'أوفرلود', 'Q0.0': 'موتور', 'Q0.4': 'لمبة', 'MW0': 'مرات التشغيل' },
         src: ST_MOTOR
+      }),
+      stProgram({
+        id: 'st-analog', name: 'مدخل تناظري وذاكرة REAL', short: 'ST تناظري',
+        plant: 'bottling',
+        desc: 'قناة تناظرية خام (٠..٢٧٦٤٨) بتتحوّل لقيمة هندسية بنسبة، وبعدين لتاني وحدة (لتر) — والقيم العشرية بتتخزن في منطقة REAL (MD0 وMD1) مش في كلمات صحيحة.',
+        note: 'MW20 هي الإشارة الخام من المنسوب، MD0 النسبة المئوية العشرية، MD1 اللترات. جرّب تغيّر 27648 لـ32767 وتشوف الفرق.',
+        uses: ['MW20', 'MW10', 'MD0', 'MD1', 'Q0.5'],
+        tags: { 'MW20': 'الإشارة الخام', 'MW10': 'المنسوب %', 'MD0': 'النسبة REAL', 'MD1': 'اللترات REAL', 'Q0.5': 'إنذار' },
+        src: ST_ANALOG
       }),
       stProgram({
         id: 'st-pid', name: 'تحكم PID على منسوب الخزان بـST', short: 'ST PID',

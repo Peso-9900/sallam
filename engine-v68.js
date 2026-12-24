@@ -21,7 +21,7 @@
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   'use strict';
 
-  var AREA_SIZE = { I: 64, Q: 64, M: 256, MW: 256 };
+  var AREA_SIZE = { I: 64, Q: 64, M: 256, MW: 256, MD: 64 };
   var WORD_MIN = -2147483648, WORD_MAX = 2147483647;
 
   /* ------------------------------------------------------------------ */
@@ -44,6 +44,12 @@
       var mi = parseInt(m[1], 10);
       if (mi >= AREA_SIZE.M) return null;
       return { area: 'M', index: mi };
+    }
+    m = /^MD(\d+)$/.exec(a);
+    if (m) {
+      var mdi = parseInt(m[1], 10);
+      if (mdi >= AREA_SIZE.MD) return null;
+      return { area: 'MD', index: mdi };
     }
     m = /^([TC])(\d+)(?:\.(DN|EN|TT))?$/.exec(a);
     if (m) {
@@ -140,6 +146,8 @@
       Q: new Uint8Array(AREA_SIZE.Q)
     };
     this.words = new Int32Array(AREA_SIZE.MW);
+    // منطقة أرقام عائمة (REAL) — MD0..MD63، ٣٢ بت زي IEC
+    this.reals = new Float32Array(AREA_SIZE.MD);
     this.timers = Object.create(null);
     this.counters = Object.create(null);
     this.program = null;
@@ -214,6 +222,7 @@
     this.images.I.fill(0);
     this.images.Q.fill(0);
     this.words.fill(0);
+    this.reals.fill(0);
     var k;
     for (k in this.timers) { this.timers[k].acc = 0; this.timers[k].dn = false; this.timers[k].en = false; }
     for (k in this.counters) {
@@ -264,6 +273,19 @@
   };
 
   /* ------------------------- كلمات الذاكرة -------------------------- */
+
+  Engine.prototype.getReal = function (addr) {
+    var p = parseAddr(addr);
+    if (!p || p.area !== 'MD') return 0;
+    return this.reals[p.index];
+  };
+
+  Engine.prototype.setReal = function (addr, v) {
+    var p = parseAddr(addr);
+    if (!p || p.area !== 'MD') return;
+    var n = Number(v);
+    this.reals[p.index] = isFinite(n) ? n : 0;
+  };
 
   Engine.prototype.getWord = function (addr) {
     var p = parseWord(addr);
