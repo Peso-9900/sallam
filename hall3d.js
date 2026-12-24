@@ -26,7 +26,7 @@
     // أرضية خرسانة (خامة عليها تفاوت لوني)
     var floorGeo = new T.PlaneGeometry(W, D, 1, 1);
     var floorMat = new T.MeshStandardMaterial({
-      map: P.floorTex(), roughness: 0.95, metalness: 0.03, color: 0xa9ada6,
+      map: P.floorTex(), roughness: 0.95, metalness: 0.03, color: 0xa2a69d,
       bumpMap: P.bumpTex(11, 3), bumpScale: 0.06, envMapIntensity: 0.09
     });
     var floor = new T.Mesh(floorGeo, floorMat);
@@ -518,13 +518,13 @@
 
     // عناصر قريبة من الكاميرا: بتدي عمق للمشهد
     // باليتة كراتين
-    box(Bm, 14.9, 0.09, 7.1, 1.2, 0.14, 1.0, COL.wood, 0.12);
+    box(Bm, 13.75, 0.09, 7.3, 1.2, 0.14, 1.0, COL.wood, 0.12);
     for (var pi = 0; pi < 3; pi++) {
-      box(Bm, 14.9, 0.02, 6.75 + pi * 0.35, 1.2, 0.04, 0.08, COL.steelDark, 0.12);
+      box(Bm, 13.75, 0.02, 6.95 + pi * 0.35, 1.2, 0.04, 0.08, COL.steelDark, 0.12);
     }
-    box(B, 14.8, 0.36, 7.05, 0.62, 0.42, 0.56, COL.cardboard, 0.15, 0.02);
-    box(B, 15.45, 0.34, 7.15, 0.5, 0.38, 0.5, COL.cardboard, -0.1);
-    box(B, 15.0, 0.78, 7.1, 0.6, 0.4, 0.54, COL.cardboard, 0.05, 0.03);
+    box(B, 13.65, 0.36, 7.25, 0.62, 0.42, 0.56, COL.cardboard, 0.15, 0.02);
+    box(B, 14.3, 0.34, 7.35, 0.5, 0.38, 0.5, COL.cardboard, -0.1);
+    box(B, 13.85, 0.78, 7.3, 0.6, 0.4, 0.54, COL.cardboard, 0.05, 0.03);
     // ترولي عدّة
     box(B, 10.5, 0.62, 8.6, 0.7, 0.05, 0.5, COL.red);
     box(B, 10.5, 0.36, 8.6, 0.66, 0.44, 0.46, COL.red, 0, -0.02);
@@ -534,8 +534,8 @@
     box(Bm, 10.5, 0.86, 8.6, 0.06, 0.42, 0.06, COL.steelDark);
     box(Bm, 10.5, 1.07, 8.6, 0.34, 0.05, 0.05, COL.steelDark);
     // برميل
-    cyl(Bm, 15.55, 0.44, 7.95, 0.29, 0.88, COL.drumBlue, 'y', 14, 0.02);
-    cyl(Bm, 15.55, 0.885, 7.95, 0.30, 0.02, COL.steelDark, 'y', 14);
+    cyl(Bm, 14.55, 0.44, 6.55, 0.29, 0.88, COL.drumBlue, 'y', 14, 0.02);
+    cyl(Bm, 14.55, 0.885, 6.55, 0.30, 0.02, COL.steelDark, 'y', 14);
     // حاجز معدني
     [[9.85, 8.9], [10.65, 9.05]].forEach(function (bp) {
       cyl(Bm, bp[0], 0.5, bp[1], 0.035, 1.0, COL.safety, 'y', 10);
@@ -860,9 +860,9 @@
     blob(24.6, 11.2, 1.6, 1.4);
     blob(23.4, 11.3, 1.6, 1.4);
     blob(20.6, 14.0, 1.6, 1.4);
-    blob(14.9, 7.1, 1.4, 1.1);
+    blob(13.75, 7.3, 1.4, 1.1);
     blob(10.5, 8.6, 0.9, 0.75);
-    blob(15.55, 7.95, 0.8, 0.8);
+    blob(14.55, 6.55, 0.8, 0.8);
     blob(10.25, 8.98, 1.0, 0.45);
     blob(19.8, 11.5, 4.2, 2.8);
     blob(25.2, 9.9, 1.5, 0.7);

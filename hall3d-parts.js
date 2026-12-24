@@ -233,7 +233,7 @@
 
   function floorTex() {
     return canvasTex(512, 512, function (g, w, h) {
-      g.fillStyle = '#3c3f3a';
+      g.fillStyle = '#34372f';
       g.fillRect(0, 0, w, h);
       var R = rnd(7);
       // تفاوت لوني في الخرسانة
