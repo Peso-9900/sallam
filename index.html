@@ -397,7 +397,7 @@
     <div class="card">
       <div class="card-head"><span class="card-title">إيه ده</span></div>
       <p class="prog-note">
-        محاكي منطق سلم بيشتغل في المتصفح. البرنامج بيتنفّذ في دورة مسح ثابتة كل ٢٠ مللي ثانية،
+        محاكي PLC بيشتغل في المتصفح: منطق سلم وStructured Text. البرنامج بيتنفّذ في دورة مسح ثابتة كل ٢٠ مللي ثانية،
         بنفس ترتيب أي PLC حقيقي: قراءة المدخلات، حل المنطق من أعلى لتحت، كتابة المخرجات.
         اللي بتشوفه في السلم هو حالة الكهربا في الدورة الأخيرة — مش رسم متحرك.
       </p>
@@ -414,7 +414,13 @@
         <li>ملف عادي، SET، RESET.</li>
         <li>مؤقت TON ومؤقت TOF بزمن قابل للتعديل، وعداد CTU بحد وتصفير.</li>
         <li>مناطق I و Q و M، ومؤقتات T وعدادات C.</li>
-        <li>تعليمات حسابية: MOV و ADD و SUB و MUL و DIV على كلمات MW، ومقارنة (CMP) جوه السلم.</li>
+        <li>تعليمات كلمات على MW: MOV و ADD و SUB و MUL و DIV و MOD و NEG و ABS و SQRT.</li>
+        <li>تعليمات بت على MW: SHL و SHR و ROL و ROR و WAND و WOR و WXOR و MASK، وSCALE لتحويل إشارة تناظرية.</li>
+        <li>مقارنة (CMP) جوه السلم على كلمات MW.</li>
+        <li><b>Structured Text</b> بمترجم ومفسّر حقيقيين: البرنامج بيتنفّذ في نفس دورة المسح مع السلم،
+          ونفس الذاكرة (I/Q/M/MW/T/C) ونفس المؤقتات والعدادات. مدعوم فيه: IF/ELSIF/ELSE، CASE، FOR…TO…BY،
+          WHILE، REPEAT…UNTIL، EXIT، بلوكات TON/TOF/CTU/CTD/R_TRIG/F_TRIG/RS/SR، ودوال RST/SET/ABS/MIN/MAX/LIMIT،
+          والأخطاء بتظهر بالعربي برقم السطر.</li>
         <li>ساعة افتراضية: المحرك بيعدّ بخطوات ٢٠ مللي افتراضي، فتقدر توقف وتعمل دورة واحدة أو تسرّع ×٥.</li>
         <li>المحرك شغال في خيط منفصل (Worker)، فالرسم مابيأثرش على توقيت الدورة.</li>
         <li>شاشة مشغّل (HMI) بعناصر مربوطة بالعناوين، بتقرا وتكتب في البرنامج.</li>
@@ -424,10 +430,13 @@
     <div class="card">
       <div class="card-head"><span class="card-title">اللي لسه مش موجود</span></div>
       <ul class="feat-list feat-off">
-        <li>مفيش اتصال بـ Modbus أو أي جهاز حقيقي — الماكينة افتراضية بالكامل.</li>
+        <li>مفيش اتصال بـ Modbus أو OPC UA أو أي جهاز حقيقي — الماكينة افتراضية بالكامل.</li>
         <li>مفيش حسابات ولا مشاركة برامج بين الناس (البرنامج على جهازك بس).</li>
-        <li>مفيش لغات IEC التانية (Function Block / Structured Text) ولا تعليمات عائمة (حساب الكسور).</li>
+        <li>مفيش لغات IEC التانية: Function Block Diagram وSFC وInstruction List (Structured Text موجود وشغال).</li>
+        <li>مفيش أنواع بيانات غير INT وBOOL: مفيش منطقة REAL عائمة، ولا arrays، ولا strings.</li>
+        <li>مفيش PID لسه — جاي في المرحلة الجاية مع محاكاة إشارة 4–20mA.</li>
         <li>مفيش محرر شاشات بالسحب — الشاشة بتتولد من البرنامج، وبناء الشاشات باليد في الطريق.</li>
+        <li>مفيش forcing ولا watch table ولا cross-reference من الواجهة.</li>
       </ul>
     </div>
   </section>
