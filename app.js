@@ -189,7 +189,7 @@
 
   function measureOut(out) {
     if (!out) return { w: GEO.coilW, h: GEO.coilH };
-    if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'RTO' || out.kind === 'CTU') return { w: GEO.blockW, h: GEO.blockH };
+    if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'RTO' || out.kind === 'CTU' || out.kind === 'CTD') return { w: GEO.blockW, h: GEO.blockH };
     if (out.kind === 'RES' || out.kind === 'RTR') return { w: GEO.resW, h: GEO.resH };
     if (Plc.MATH_KINDS.indexOf(out.kind) !== -1) return { w: 156, h: 62 };
     return { w: GEO.coilW, h: GEO.coilH };
@@ -228,6 +228,21 @@
       g += '</g>';
       liveRefs.push({ type: 'contact', id: node.id, node: node });
       return g;
+    }
+    if (node.kind === 'edge') {
+      var cx3 = x + m.w / 2;
+      var ge = '<g class="contact-node edge-node" data-nid="' + esc(node.id) + '">';
+      ge += svgLine(x, cy, cx3 - 11, cy);
+      ge += svgLine(cx3 + 11, cy, x + m.w, cy);
+      ge += '<line x1="' + (cx3 - 11) + '" y1="' + (cy - 11) + '" x2="' + (cx3 - 11) + '" y2="' + (cy + 11) + '" class="contact-bar"/>';
+      ge += '<line x1="' + (cx3 + 11) + '" y1="' + (cy - 11) + '" x2="' + (cx3 + 11) + '" y2="' + (cy + 11) + '" class="contact-bar"/>';
+      ge += '<text x="' + cx3 + '" y="' + (cy + 5) + '" class="edge-mark">' + (node.type === 'N' ? 'N' : 'P') + '</text>';
+      ge += '<text x="' + cx3 + '" y="' + (cy - 17) + '" class="contact-label">' + esc(node.addr) + '</text>';
+      var tge = tagOf(state.program, node.addr);
+      if (tge) ge += '<text x="' + cx3 + '" y="' + (cy + 27) + '" class="tag-label">' + esc(tge) + '</text>';
+      ge += '</g>';
+      liveRefs.push({ type: 'edge', id: node.id, node: node });
+      return ge;
     }
     if (node.kind === 'compare') {
       var cw = m.w, cy2 = cy;
@@ -298,7 +313,7 @@
       liveRefs.push({ type: 'out', id: out.id, out: out });
       return mg;
     }
-    if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'RTO' || out.kind === 'CTU') {
+    if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'RTO' || out.kind === 'CTU' || out.kind === 'CTD') {
       var top = cy - m.h / 2;
       var g = '<g class="block-node" data-oid="' + esc(out.id) + '">';
       g += svgLine(x, cy, x + 8, cy);
@@ -410,7 +425,7 @@
     }
     function walk(nodes) {
       (nodes || []).forEach(function (n) {
-        if (n.kind === 'contact') {
+        if (n.kind === 'contact' || n.kind === 'edge') {
           var p = Plc.parseAddr(n.addr);
           if (!p) return;
           add(n.addr, p.area === 'T' ? 'timer' : p.area === 'C' ? 'counter' : 'bit');
@@ -478,6 +493,9 @@
       if (ref.type === 'contact') {
         var closed = ref.node.type === 'NC' ? !rt.bit(ref.node.addr) : rt.bit(ref.node.addr);
         ref.el.classList.toggle('closed', closed);
+        ref.el.classList.toggle('flow', rt.live(ref.id));
+      } else if (ref.type === 'edge') {
+        ref.el.classList.toggle('closed', rt.bit(ref.node.addr));
         ref.el.classList.toggle('flow', rt.live(ref.id));
       } else if (ref.type === 'group') {
         ref.el.classList.toggle('flow', rt.live(ref.id));
@@ -667,7 +685,8 @@
   /* ============================== المحرر ============================ */
 
   var CONTACT_ADDRS = ['I0.0', 'I0.1', 'I0.2', 'I0.3', 'I0.4', 'I0.5', 'I0.6', 'I0.7',
-    'Q0.0', 'Q0.1', 'Q0.2', 'Q0.3', 'M0', 'M1', 'M2', 'M3', 'T1', 'T2', 'T3', 'C1', 'C2'];
+    'Q0.0', 'Q0.1', 'Q0.2', 'Q0.3', 'M0', 'M1', 'M2', 'M3', 'T1', 'T2', 'T3', 'C1', 'C2',
+    'T1.DN', 'T1.EN', 'T1.TT', 'T2.DN', 'C1.DN'];
   var BIT_ADDRS = ['Q0.0', 'Q0.1', 'Q0.2', 'Q0.3', 'Q0.4', 'M0', 'M1', 'M2', 'M3'];
   var TIMER_ADDRS = ['T1', 'T2', 'T3', 'T4'];
   var COUNTER_ADDRS = ['C1', 'C2', 'C3'];
@@ -718,9 +737,12 @@
       class: 'toggle-type',
       'data-type': node.type,
       text: node.type,
-      title: 'بدّل بين مفتوح ومقفول',
+      title: 'بدّل النوع: مفتوح ← مقفول ← حافة صاعدة P ← حافة هابطة N',
       onclick: function () {
-        node.type = node.type === 'NO' ? 'NC' : 'NO';
+        var cur = node.type;
+        var next = cur === 'NO' ? 'NC' : cur === 'NC' ? 'P' : cur === 'P' ? 'N' : 'NO';
+        if (next === 'P' || next === 'N') { node.kind = 'edge'; node.type = next; }
+        else { node.kind = 'contact'; node.type = next; }
         changed();
         renderEditor();
       }
@@ -815,7 +837,7 @@
 
   function buildOutRow(rung) {
     var row = h('div', { class: 'out-row' });
-    var kinds = [['coil', 'ملف ( )'], ['set', 'SET'], ['reset', 'RESET'], ['TON', 'مؤقت TON'], ['TOF', 'مؤقت TOF'], ['RTO', 'مؤقت حافظ RTO'], ['RTR', 'تصفير RTO'], ['CTU', 'عداد CTU'], ['RES', 'تصفير RES'], ['ONS', 'نبضة ONS'],
+    var kinds = [['coil', 'ملف ( )'], ['set', 'SET'], ['reset', 'RESET'], ['TON', 'مؤقت TON'], ['TOF', 'مؤقت TOF'], ['RTO', 'مؤقت حافظ RTO'], ['RTR', 'تصفير RTO'], ['CTU', 'عداد CTU'], ['CTD', 'عداد تنازلي CTD'], ['RES', 'تصفير RES'], ['ONS', 'نبضة ONS'], ['OSF', 'نبضة هبوط OSF'],
       ['MOV', 'إسناد MOV'], ['ADD', 'جمع ADD'], ['SUB', 'طرح SUB'], ['MUL', 'ضرب MUL'], ['DIV', 'قسمة DIV']];
     var ksel = h('select', {
       onchange: function () {
@@ -829,7 +851,7 @@
     }).join('');
 
     var list = rung.out.kind === 'TON' || rung.out.kind === 'TOF' || rung.out.kind === 'RTO' || rung.out.kind === 'RTR' ? TIMER_ADDRS
-      : rung.out.kind === 'CTU' ? COUNTER_ADDRS
+      : (rung.out.kind === 'CTU' || rung.out.kind === 'CTD') ? COUNTER_ADDRS
       : (rung.out.kind === 'RES' || rung.out.kind === 'RTR') ? RES_ADDRS
       : Plc.MATH_KINDS.indexOf(rung.out.kind) !== -1 ? WORD_ADDRS : BIT_ADDRS;
 
@@ -842,8 +864,8 @@
     row.appendChild(ksel);
     row.appendChild(asel);
 
-    if (rung.out.kind === 'TON' || rung.out.kind === 'TOF' || rung.out.kind === 'RTO' || rung.out.kind === 'CTU') {
-      var isTimer = rung.out.kind !== 'CTU';
+    if (rung.out.kind === 'TON' || rung.out.kind === 'TOF' || rung.out.kind === 'RTO' || rung.out.kind === 'CTU' || rung.out.kind === 'CTD') {
+      var isTimer = rung.out.kind !== 'CTU' && rung.out.kind !== 'CTD';
       var pv = h('input', {
         type: 'number', min: isTimer ? '0.1' : '1', step: isTimer ? '0.1' : '1',
         value: isTimer ? (rung.out.preset || 3000) / 1000 : (rung.out.preset || 5),
@@ -907,8 +929,8 @@
   function defaultAddr(kind) {
     if (Plc.MATH_KINDS.indexOf(kind) !== -1) return 'MW10';
     if (kind === 'TON' || kind === 'TOF' || kind === 'RTO' || kind === 'RTR') return 'T1';
-    if (kind === 'ONS') return 'M0';
-    if (kind === 'CTU') return 'C1';
+    if (kind === 'ONS' || kind === 'OSF') return 'M0';
+    if (kind === 'CTU' || kind === 'CTD') return 'C1';
     if (kind === 'RES') return 'C1';
     return 'Q0.0';
   }

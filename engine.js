@@ -3,12 +3,17 @@
  * المحرك ده مستقل عن الواجهة: بياخد برنامج (شبكة رنقات) وبينفّذه في دورة مسح ثابتة،
  * بنفس الترتيب اللي أي PLC حقيقي بيعمله:
  *
- *   1) قراءة المدخلات (I) — نسخة واحدة في أول الدورة
- *   2) حل المنطق من أعلى لتحت، ومن الشمال لليمين
- *   3) كتابة المخرجات (Q)
- *   4) تحديث الماكينة الافتراضية (اللي بتغيّر المدخلات للدورة الجاية)
+ *   1) قراءة المدخلات (I) في «صورة المدخلات» — نسخة واحدة في أول الدورة
+ *   2) حل المنطق من أعلى لتحت، ومن الشمال لليمين، على الصورة دي
+ *   3) كتابة المخرجات: صورة المخرجات بتنزل على المخارج الفيزيائية مرة واحدة في آخر الدورة
+ *   4) تحديث الماكينة الافتراضية (اللي بتغيّر المدخلات الفيزيائية للدورة الجاية)
  *
- * المدخلات اللي بتتغير أثناء الدورة مابتأثرش على نفس الدورة — زي الـ PLC الحقيقي بالظبط.
+ * المدخلات اللي بتتغير أثناء الدورة مابتأثرش على نفس الدورة، والماكينة مابتشوفش
+ * المخرج غير بعد ما الدورة تخلص — زي الـ PLC الحقيقي بالظبط.
+ *
+ * ملاحظة مقصودة: الملف (coil) بيكتب في صورة المخرجات في نفس اللحظة، فالرنق اللي
+ * بعده بيقرا القيمة الجديدة في نفس الدورة (ده سلوك Rockwell وSiemens). اللي مابيحصلش
+ * جوه الدورة هو إن المخرج الفيزيائي يتغيّر — ده بيتم مرة واحدة في آخر الدورة.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) { module.exports = factory(); }
@@ -23,7 +28,7 @@
   /* العناوين                                                            */
   /* ------------------------------------------------------------------ */
 
-  // I0.0 / Q0.3 / M0.1 / M12 / M0 / T1 / C2
+  // I0.0 / Q0.3 / M0.1 / M12 / M0 / T1 / C2 / T1.DN / T1.EN / T1.TT / C1.DN
   function parseAddr(addr) {
     if (typeof addr !== 'string') return null;
     var a = addr.trim().toUpperCase().replace(/\s+/g, '');
@@ -40,11 +45,14 @@
       if (mi >= AREA_SIZE.M) return null;
       return { area: 'M', index: mi };
     }
-    m = /^([TC])(\d+)$/.exec(a);
+    m = /^([TC])(\d+)(?:\.(DN|EN|TT))?$/.exec(a);
     if (m) {
       var n = parseInt(m[2], 10);
       if (n < 1 || n > 99) return null;
-      return { area: m[1], index: n };
+      var member = m[3] || '';
+      // العدّاد مالوش .EN ولا .TT — ليه .DN بس
+      if (m[1] === 'C' && member && member !== 'DN') return null;
+      return { area: m[1], index: n, member: member };
     }
     return null;
   }
@@ -112,10 +120,17 @@
   function Engine(opts) {
     opts = opts || {};
     this.scanMs = opts.scanMs || 20;
+    // bits.I = المدخلات الفيزيائية (الماكينة بتكتبها)، bits.Q = المخارج الفيزيائية (الماكينة بتقراها)
+    // bits.M = ذاكرة البرنامج (بتعيش بين الدورات زي ما هي)
     this.bits = {
       I: new Uint8Array(AREA_SIZE.I),
       Q: new Uint8Array(AREA_SIZE.Q),
       M: new Uint8Array(AREA_SIZE.M)
+    };
+    // صور الدورة: البرنامج بيقرا ويكتب هنا، والنقل للفيزيائي في أول وآخر الدورة
+    this.images = {
+      I: new Uint8Array(AREA_SIZE.I),
+      Q: new Uint8Array(AREA_SIZE.Q)
     };
     this.words = new Int32Array(AREA_SIZE.MW);
     this.timers = Object.create(null);
@@ -128,6 +143,7 @@
     this.overruns = 0;
     this.divZero = 0;
     this._ons = Object.create(null);
+    this._edge = Object.create(null);
     this.running = false;
     this._handle = null;
     this._last = 0;
@@ -150,8 +166,8 @@
       if (!out) return;
       if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'RTO') {
         self.timer(out.addr, out.kind, out.preset || 0);
-      } else if (out.kind === 'CTU') {
-        self.counter(out.addr, out.preset || 0);
+      } else if (out.kind === 'CTU' || out.kind === 'CTD') {
+        self.counter(out.addr, out.preset || 0, out.kind);
       }
     });
   };
@@ -167,37 +183,59 @@
     return t;
   };
 
-  Engine.prototype.counter = function (addr, preset) {
+  Engine.prototype.counter = function (addr, preset, type) {
     var key = String(addr).toUpperCase();
     var c = this.counters[key];
     if (!c) {
-      c = this.counters[key] = { addr: key, preset: preset || 0, acc: 0, dn: false, prevCu: false };
+      // العدّاد التنازلي بيبدأ محمّل بالـ preset وبيعدّ لتحت
+      c = this.counters[key] = {
+        addr: key, type: type || 'CTU', preset: preset || 0,
+        acc: (type === 'CTD' ? (preset || 0) : 0), dn: (type === 'CTD' && !(preset > 0)), prevCu: false
+      };
     }
+    if (type) c.type = type;
     if (typeof preset === 'number') c.preset = preset;
     return c;
   };
 
   Engine.prototype.reset = function () {
     this._ons = Object.create(null);
+    this._edge = Object.create(null);
     this.bits.I.fill(0);
     this.bits.Q.fill(0);
     this.bits.M.fill(0);
+    this.images.I.fill(0);
+    this.images.Q.fill(0);
     this.words.fill(0);
     var k;
     for (k in this.timers) { this.timers[k].acc = 0; this.timers[k].dn = false; this.timers[k].en = false; }
-    for (k in this.counters) { this.counters[k].acc = 0; this.counters[k].dn = false; this.counters[k].prevCu = false; }
+    for (k in this.counters) {
+      var cc = this.counters[k];
+      cc.acc = cc.type === 'CTD' ? cc.preset : 0;
+      cc.dn = cc.type === 'CTD';
+      cc.prevCu = false;
+    }
     this.scanCount = 0;
     this.clockMs = 0;
   };
 
   /* ---------------------- قراءة/كتابة البتات ------------------------ */
 
+  // القراءة للبرنامج: I و Q من صور الدورة، M من الذاكرة الحيّة
   Engine.prototype.getBit = function (addr) {
     var p = parseAddr(addr);
     if (!p) return false;
-    if (p.area === 'T') { var t = this.timers['T' + p.index]; return !!(t && t.dn); }
+    if (p.area === 'T') {
+      var t = this.timers['T' + p.index];
+      if (!t) return false;
+      if (p.member === 'EN') return !!t.en;
+      if (p.member === 'TT') return !!(t.en && !t.dn);
+      return !!t.dn;
+    }
     if (p.area === 'C') { var c = this.counters['C' + p.index]; return !!(c && c.dn); }
-    return !!this.bits[p.area][p.index];
+    if (p.area === 'I') return !!this.images.I[p.index];
+    if (p.area === 'Q') return !!this.images.Q[p.index];
+    return !!this.bits.M[p.index];
   };
 
   Engine.prototype.setBit = function (addr, v) {
@@ -205,7 +243,17 @@
     if (!p) return;
     if (p.area === 'T') { var t = this.timers['T' + p.index]; if (t) t.dn = !!v; return; }
     if (p.area === 'C') { var c = this.counters['C' + p.index]; if (c) c.dn = !!v; return; }
-    this.bits[p.area][p.index] = v ? 1 : 0;
+    // كتابة البرنامج على Q بتروح لصورة المخرجات، والفيزيائي بيتحدّث في آخر الدورة
+    if (p.area === 'Q') { this.images.Q[p.index] = v ? 1 : 0; return; }
+    if (p.area === 'I') { this.bits.I[p.index] = v ? 1 : 0; return; }
+    this.bits.M[p.index] = v ? 1 : 0;
+  };
+
+  // صورة المخرجات الفيزيائية اللي الماكينة بتقراها
+  Engine.prototype.outputBit = function (addr) {
+    var p = parseAddr(addr);
+    if (!p || p.area !== 'Q') return false;
+    return !!this.bits.Q[p.index];
   };
 
   /* ------------------------- كلمات الذاكرة -------------------------- */
@@ -252,6 +300,10 @@
     // متوسط زمن الدورة الفعلي (مش الزمن الاسمي)
     this.cycleMs = this.cycleMs ? this.cycleMs * 0.85 + dt * 0.15 : dt;
 
+    // ١) صورة المدخلات: نسخة واحدة من المدخلات الفيزيائية. أي تغيير بعد كده
+    // مابيوصلش للبرنامج غير في الدورة الجاية.
+    this.images.I.set(this.bits.I);
+
     var self = this;
     for (var i = 0; i < this.program.rungs.length; i++) {
       var rung = this.program.rungs[i];
@@ -261,6 +313,9 @@
       live.__rung = power;
       this._applyOutput(rung.out, power, dt, live);
     }
+
+    // ٣) كتابة المخرجات: صورة المخرجات بتنزل على المخارج الفيزيائية مرة واحدة
+    this.bits.Q.set(this.images.Q);
 
     this.scanUs = Math.round((now() - t0) * 1000);
     if (this.scanUs > this.scanMs * 1000) this.overruns++;
@@ -293,6 +348,20 @@
       node._closed = closed;
       node._flow = flow;
       return flow;
+    }
+    // تلامس حافة: P = حافة صاعدة، N = حافة هابطة. بيدّي كهربا لدورة واحدة بس.
+    if (node.kind === 'edge') {
+      var eb = this.getBit(node.addr);
+      var ekey = node.id || ('edge_' + node.addr + '_' + (node.type || 'P'));
+      var ewas = !!this._edge[ekey];
+      var epulse = node.type === 'N' ? (ewas && !eb) : (!ewas && eb);
+      this._edge[ekey] = eb;
+      node._closed = epulse;
+      node._bit = eb;
+      var ef = power && epulse;
+      live[node.id] = ef;
+      node._flow = ef;
+      return ef;
     }
     if (node.kind === 'compare') {
       var va = this.operandValue(node.a);
@@ -390,14 +459,31 @@
         this._ons[key] = power;
         break;
       }
+      case 'OSF': {
+        // نبضة واحدة عند الحافة الهابطة
+        var fkey = 'f' + (out.id || out.addr);
+        var fwas = !!this._ons[fkey];
+        this.setBit(out.addr, !power && fwas);
+        this._ons[fkey] = power;
+        break;
+      }
       case 'CTU': {
-        var c = this.counter(out.addr, out.preset || 0);
+        var c = this.counter(out.addr, out.preset || 0, 'CTU');
         c.preset = out.preset || 0;
         if (power && !c.prevCu) {
           c.acc++;
           if (c.acc >= c.preset) c.dn = true;
         }
         c.prevCu = power;
+        break;
+      }
+      case 'CTD': {
+        // عدّاد تنازلي: بيبدأ من الـ preset وبيعدّ لتحت على الحافة الصاعدة
+        var cd = this.counter(out.addr, out.preset || 0, 'CTD');
+        cd.preset = out.preset || 0;
+        if (power && !cd.prevCu) cd.acc--;
+        cd.prevCu = power;
+        cd.dn = cd.acc <= 0;
         break;
       }
       case 'MOV':
@@ -426,7 +512,7 @@
         if (!p) break;
         if (p.area === 'C') {
           var cc = this.counters['C' + p.index];
-          if (cc) { cc.acc = 0; cc.dn = false; }
+          if (cc) { cc.acc = cc.type === 'CTD' ? cc.preset : 0; cc.dn = cc.type === 'CTD' ? cc.acc <= 0 : false; }
         } else if (p.area === 'T') {
           var tt = this.timers['T' + p.index];
           if (tt) { tt.acc = 0; tt.dn = false; }
@@ -468,7 +554,7 @@
 
   /* --------------------------- تحقق -------------------------------- */
 
-  var OUTPUT_KINDS = ['coil', 'set', 'reset', 'TON', 'TOF', 'RTO', 'CTU', 'RES', 'RTR', 'ONS', 'MOV', 'ADD', 'SUB', 'MUL', 'DIV'];
+  var OUTPUT_KINDS = ['coil', 'set', 'reset', 'TON', 'TOF', 'RTO', 'CTU', 'CTD', 'RES', 'RTR', 'ONS', 'OSF', 'MOV', 'ADD', 'SUB', 'MUL', 'DIV'];
   var MATH_KINDS = ['MOV', 'ADD', 'SUB', 'MUL', 'DIV'];
 
   function validate(program) {
@@ -492,10 +578,10 @@
         if (!(out.preset > 0)) errors.push(label + ': المؤقت محتاج زمن أكبر من صفر');
       } else if (out.kind === 'RTR') {
         if (p.area !== 'T') errors.push(label + ': تصفير المؤقت الحافظ لازم يكون على T');
-      } else if (out.kind === 'ONS') {
-        if (p.area === 'I') errors.push(label + ': نبضة ONS بتكتب على مخرج، مش مدخل');
-        if (p.area === 'T' || p.area === 'C') errors.push(label + ': نبضة ONS بتكتب على بت (M أو Q)');
-      } else if (out.kind === 'CTU') {
+      } else if (out.kind === 'ONS' || out.kind === 'OSF') {
+        if (p.area === 'I') errors.push(label + ': نبضة ' + out.kind + ' بتكتب على مخرج، مش مدخل');
+        if (p.area === 'T' || p.area === 'C') errors.push(label + ': نبضة ' + out.kind + ' بتكتب على بت (M أو Q)');
+      } else if (out.kind === 'CTU' || out.kind === 'CTD') {
         if (p.area !== 'C') errors.push(label + ': العداد لازم يكون على C (مثال C1)');
         if (!(out.preset >= 1)) errors.push(label + ': العداد محتاج قيمة أكبر من صفر');
       } else if (out.kind === 'RES') {
@@ -519,6 +605,9 @@
           var p = parseAddr(n.addr);
           if (!p) errors.push(label + ': عنوان غلط (' + n.addr + ')');
           if (n.type !== 'NO' && n.type !== 'NC') errors.push(label + ': نوع التلامس لازم NO أو NC');
+        } else if (n.kind === 'edge') {
+          if (!parseAddr(n.addr)) errors.push(label + ': عنوان غلط (' + n.addr + ')');
+          if (n.type !== 'P' && n.type !== 'N') errors.push(label + ': تلامس الحافة لازم P أو N');
         } else if (n.kind === 'compare') {
           if (!parseOperand(n.a)) errors.push(label + ': معامل المقارنة غلط (' + n.a + ')');
           if (!parseOperand(n.b)) errors.push(label + ': معامل المقارنة غلط (' + n.b + ')');

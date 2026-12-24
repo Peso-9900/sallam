@@ -26,9 +26,7 @@
   function readBit(sim, addr) {
     var p = Plc.parseAddr(addr);
     if (!p) return false;
-    if (p.area === 'T') { var t = sim.engine.timers['T' + p.index]; return !!(t && t.dn); }
-    if (p.area === 'C') { var c = sim.engine.counters['C' + p.index]; return !!(c && c.dn); }
-    return !!sim.engine.bits[p.area][p.index];
+    return !!sim.engine.getBit(addr);
   }
 
   function readWord(sim, addr) {
@@ -134,7 +132,7 @@
     var writesInput = false;
     (program.rungs || []).forEach(function (r) {
       var a = r.out && r.out.addr ? String(r.out.addr).toUpperCase() : '';
-      if (a.indexOf('I') === 0 && ['coil', 'set', 'reset', 'ONS'].indexOf(r.out.kind) !== -1) writesInput = true;
+      if (a.indexOf('I') === 0 && ['coil', 'set', 'reset', 'ONS', 'OSF'].indexOf(r.out.kind) !== -1) writesInput = true;
     });
     out.push({
       id: 'static:no-input-write',

@@ -21,6 +21,12 @@
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   'use strict';
 
+  // الماكينة بتقرا المخارج الفيزيائية (المحرك اللي اتكتب في آخر الدورة)،
+  // ومحرك الاختبارات البسيط (stub) ماعندوش outputBit — بنرجع لـ getBit.
+  function outQ(engine, addr) {
+    return engine.outputBit ? engine.outputBit(addr) : engine.getBit(addr);
+  }
+
   /* ------------------------------ ثوابت ------------------------------ */
   var T_AREA = 0.36;          // م² — مساحة مقطع كل خزان (قطر ~٠.٦٨ م)
   var T_H = 2.4;              // م — أقصى منسوب
@@ -152,14 +158,14 @@
       }
 
       /* -------- أوامر البرنامج -------- */
-      var c1 = engine.getBit('Q0.0');     // P-101
-      var cV101 = engine.getBit('Q0.1');  // تغذية T-101
-      var cV102 = engine.getBit('Q0.2');  // طرد P-101
-      var c2 = engine.getBit('Q0.3');     // P-102
-      var cFill = engine.getBit('Q0.4');  // صمام التعبئة
-      var cConv = engine.getBit('Q0.5');  // سير التعبئة
-      var cHeat = engine.getBit('Q0.6');  // سخان المبادل
-      s.alarmLamp = !!engine.getBit('Q0.7');
+      var c1 = outQ(engine, 'Q0.0');     // P-101
+      var cV101 = outQ(engine, 'Q0.1');  // تغذية T-101
+      var cV102 = outQ(engine, 'Q0.2');  // طرد P-101
+      var c2 = outQ(engine, 'Q0.3');     // P-102
+      var cFill = outQ(engine, 'Q0.4');  // صمام التعبئة
+      var cConv = outQ(engine, 'Q0.5');  // سير التعبئة
+      var cHeat = outQ(engine, 'Q0.6');  // سخان المبادل
+      s.alarmLamp = !!outQ(engine, 'Q0.7');
 
       /* -------- إعادة الضبط -------- */
       if (plant.ins.reset) {

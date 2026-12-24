@@ -23,6 +23,12 @@
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   'use strict';
 
+  // الماكينة بتقرا المخارج الفيزيائية (المحرك اللي اتكتب في آخر الدورة)،
+  // ومحرك الاختبارات البسيط (stub) ماعندوش outputBit — بنرجع لـ getBit.
+  function outQ(engine, addr) {
+    return engine.outputBit ? engine.outputBit(addr) : engine.getBit(addr);
+  }
+
   var TANK_AREA = 0.36;       // م² — مساحة مقطع الخزان (خزان وسيط صغير، قطر ~٠.٦٨ م)
   var TANK_H = 2.4;           // م — أقصى منسوب
   var TANK_L = TANK_AREA * TANK_H * 1000;   // لتر
@@ -119,10 +125,10 @@
       }
 
       // الأوامر من البرنامج
-      var pumpCmd = engine.getBit('Q0.0');
-      var inletCmd = engine.getBit('Q0.1');
-      var outletCmd = engine.getBit('Q0.2');
-      s.beacon = engine.getBit('Q0.3');
+      var pumpCmd = outQ(engine, 'Q0.0');
+      var inletCmd = outQ(engine, 'Q0.1');
+      var outletCmd = outQ(engine, 'Q0.2');
+      s.beacon = outQ(engine, 'Q0.3');
 
       // زرار إعادة الضبط بيصفّر الحمايات لو الظروف بقت سليمة
       if (plant.ins.reset) {

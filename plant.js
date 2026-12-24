@@ -8,6 +8,12 @@
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   'use strict';
 
+  // الماكينة بتقرا المخارج الفيزيائية (المحرك اللي اتكتب في آخر الدورة)،
+  // ومحرك الاختبارات البسيط (stub) ماعندوش outputBit — بنرجع لـ getBit.
+  function outQ(engine, addr) {
+    return engine.outputBit ? engine.outputBit(addr) : engine.getBit(addr);
+  }
+
   var SENSOR_AT = 0.62;      // مكان الحساس على السير (نسبة من الطول)
   var BELT_SPEED = 0.42;     // سرعة السير (نسبة من الطول في الثانية)
   var PART_EVERY = 900;      // كل قد إيه قطعة جديدة تدخل السير (مللي)
@@ -76,10 +82,10 @@
         }
       }
 
-      s.motor = engine.getBit('Q0.0');
-      s.conveyor = engine.getBit('Q0.2');
-      s.fan = engine.getBit('Q0.3');
-      s.lamp = engine.getBit('Q0.1');
+      s.motor = outQ(engine, 'Q0.0');
+      s.conveyor = outQ(engine, 'Q0.2');
+      s.fan = outQ(engine, 'Q0.3');
+      s.lamp = outQ(engine, 'Q0.1');
 
       // الموتور: عجلة تسارع بسيطة عشان يبان حقيقي مش مفتاح
       var target = s.motor ? 1450 : 0;
