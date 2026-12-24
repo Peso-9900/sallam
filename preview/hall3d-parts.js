@@ -30,12 +30,12 @@
   };
 
   var COL = {
-    concrete: 0x9a9c98,
-    concreteDark: 0x7d807c,
-    steel: 0xb9c0c6,
-    steelDark: 0x6d747b,
-    pipe: 0xc3c9ce,
-    pipeDark: 0x8d959c,
+    concrete: 0x74776f,
+    concreteDark: 0x53564f,
+    steel: 0x8e969d,
+    steelDark: 0x474d54,
+    pipe: 0xa6aeb5,
+    pipeDark: 0x6b737a,
     paintBlue: 0x2f5f8a,
     paintGreen: 0x2f6b4f,
     safety: 0xd8a52a,
@@ -45,7 +45,7 @@
     cardboard: 0xa8845a,
     wood: 0x9a7a4e,
     drumBlue: 0x27506e,
-    white: 0xdfe3e6,
+    white: 0xc6ccd1,
     glass: 0xa8c8d8
   };
 
@@ -228,12 +228,12 @@
 
   function floorTex() {
     return canvasTex(512, 512, function (g, w, h) {
-      g.fillStyle = '#9c9e9a';
+      g.fillStyle = '#75786f';
       g.fillRect(0, 0, w, h);
       var R = rnd(7);
       // تفاوت لوني في الخرسانة
       for (var i = 0; i < 2600; i++) {
-        var v = 140 + R() * 40;
+        var v = 96 + R() * 40;
         g.fillStyle = 'rgba(' + Math.round(v) + ',' + Math.round(v + 2) + ',' + Math.round(v - 2) + ',' + (0.05 + R() * 0.12) + ')';
         var s = 6 + R() * 26;
         g.fillRect(R() * w, R() * h, s, s);
@@ -246,7 +246,7 @@
         g.fill();
       }
       // خطوط فواصل الصبة
-      g.strokeStyle = 'rgba(105,107,104,.55)';
+      g.strokeStyle = 'rgba(74,76,70,.65)';
       g.lineWidth = 2;
       g.strokeRect(1, 1, w - 2, h - 2);
     }, 6, 4);
@@ -255,10 +255,10 @@
   function claddingTex() {
     return canvasTex(64, 256, function (g, w, h) {
       var grad = g.createLinearGradient(0, 0, w, 0);
-      grad.addColorStop(0, '#8f979e');
-      grad.addColorStop(0.45, '#b9c1c7');
-      grad.addColorStop(0.55, '#c6ced3');
-      grad.addColorStop(1, '#8a9299');
+      grad.addColorStop(0, '#5d656c');
+      grad.addColorStop(0.45, '#828b92');
+      grad.addColorStop(0.55, '#8f989f');
+      grad.addColorStop(1, '#59616a');
       g.fillStyle = grad;
       g.fillRect(0, 0, w, h);
       g.fillStyle = 'rgba(60,66,72,.35)';

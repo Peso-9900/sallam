@@ -1242,7 +1242,7 @@
         host.innerHTML = '<p class="hint" style="padding:18px">المتصفح مش بيدعم WebGL، فالمشهد ثلاثي الأبعاد مش هيشتغل. تبويب «المشغّل» شغال عادي.</p>';
         return;
       }
-      window.__sallam.hall = hall3d;
+      if (window.__sallam) window.__sallam.hall = hall3d;
     }
     fitStage();
     hall3d.resize();

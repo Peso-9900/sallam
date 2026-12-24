@@ -105,7 +105,7 @@
     }
 
     // كشافات سقف عالية
-    var lampMat = new T.MeshStandardMaterial({ color: 0xfff6e2, emissive: 0xfff1d4, emissiveIntensity: 1.6, roughness: 0.4 });
+    var lampMat = new T.MeshStandardMaterial({ color: 0xfff6e2, emissive: 0xffe9bf, emissiveIntensity: 1.1, roughness: 0.4 });
     for (var lx = 3; lx < W; lx += 5.5) {
       [4.2, 10.8].forEach(function (lz) {
         box(Bm, lx, 6.2, lz, 0.06, 0.5, 0.06, COL.steelDark);
@@ -686,7 +686,7 @@
     else if ('outputEncoding' in renderer && T.sRGBEncoding) renderer.outputEncoding = T.sRGBEncoding;
     if (T.ACESFilmicToneMapping) {
       renderer.toneMapping = T.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.05;
+      renderer.toneMappingExposure = 0.92;
     }
     host.appendChild(renderer.domElement);
     renderer.domElement.style.display = 'block';
@@ -695,11 +695,11 @@
     renderer.domElement.setAttribute('aria-label', 'صالة التعبئة ثلاثية الأبعاد');
 
     var scene = new T.Scene();
-    scene.background = new T.Color(0x2a3036);
-    if (T.Fog) scene.fog = new T.Fog(0x2a3036, 26, 54);
+    scene.background = new T.Color(0x171c21);
+    if (T.Fog) scene.fog = new T.Fog(0x171c21, 30, 70);
 
     var camera = new T.PerspectiveCamera(46, 1, 0.1, 120);
-    var HOME = { pos: new T.Vector3(12.4, 5.2, 13.4), target: new T.Vector3(10.6, 1.35, 5.3) };
+    var HOME = { pos: new T.Vector3(19.2, 4.1, 13.1), target: new T.Vector3(10.2, 1.45, 5.9) };
     camera.position.copy(HOME.pos);
 
     var controls = null;
@@ -717,14 +717,14 @@
     }
 
     // إضاءة: سماوية + شمس صناعية من فوق + ملء
-    scene.add(new T.HemisphereLight(0xeaf1f7, 0x4a4f54, 0.85));
-    var key = new T.DirectionalLight(0xfff3e0, 1.75);
+    scene.add(new T.HemisphereLight(0xdbe6ee, 0x2b3036, 0.42));
+    var key = new T.DirectionalLight(0xfff1d8, 1.15);
     key.position.set(9, 16, 7);
     scene.add(key);
-    var fill = new T.DirectionalLight(0xcfe2f0, 0.45);
+    var fill = new T.DirectionalLight(0xbcd4e4, 0.22);
     fill.position.set(20, 9, 14);
     scene.add(fill);
-    var amb = new T.AmbientLight(0xffffff, 0.18);
+    var amb = new T.AmbientLight(0xffffff, 0.07);
     scene.add(amb);
 
     scene.add(buildShell(host));
