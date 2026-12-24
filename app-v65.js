@@ -849,7 +849,11 @@
   function buildOutRow(rung) {
     var row = h('div', { class: 'out-row' });
     var kinds = [['coil', 'ملف ( )'], ['set', 'SET'], ['reset', 'RESET'], ['TON', 'مؤقت TON'], ['TOF', 'مؤقت TOF'], ['RTO', 'مؤقت حافظ RTO'], ['RTR', 'تصفير RTO'], ['CTU', 'عداد CTU'], ['CTD', 'عداد تنازلي CTD'], ['RES', 'تصفير RES'], ['ONS', 'نبضة ONS'], ['OSF', 'نبضة هبوط OSF'],
-      ['MOV', 'إسناد MOV'], ['ADD', 'جمع ADD'], ['SUB', 'طرح SUB'], ['MUL', 'ضرب MUL'], ['DIV', 'قسمة DIV']];
+      ['MOV', 'إسناد MOV'], ['ADD', 'جمع ADD'], ['SUB', 'طرح SUB'], ['MUL', 'ضرب MUL'], ['DIV', 'قسمة DIV'],
+      ['MOD', 'باقي MOD'], ['NEG', 'سالب NEG'], ['ABS', 'مطلق ABS'], ['SQRT', 'جذر SQRT'],
+      ['SHL', 'إزاحة شمال SHL'], ['SHR', 'إزاحة يمين SHR'], ['ROL', 'دوران شمال ROL'], ['ROR', 'دوران يمين ROR'],
+      ['WAND', 'و منطقي AND'], ['WOR', 'أو منطقي OR'], ['WXOR', 'XOR منطقي'], ['MASK', 'قناع MASK'],
+      ['SCALE', 'تحويل إشارة SCALE']];
     var ksel = h('select', {
       onchange: function () {
         var k = ksel.value;
@@ -947,6 +951,25 @@
   }
 
   // وضع المحرر: سلم ولا Structured Text
+
+  // عرض الكود مع معالجة الاتجاه: كل سطر أساسه LTR، وأي مقطع عربي بيتحاط في
+  // عوازل اتجاهية (LRI…PDI) عشان يترسم صح جوه محرر لاتيني.
+  var AR_RUN = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+(?:[\s،؛؟!.,:()\-]*[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+)*/g;
+
+  function renderCodeView() {
+    var ta = $('#ed-st-code'), view = $('#ed-st-view');
+    if (!ta || !view) return;
+    var lines = ta.value.split('\n');
+    var html = lines.map(function (line) {
+      var esc = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      esc = esc.replace(AR_RUN, function (m) { return '\u2066' + m + '\u2069'; });
+      return '<span dir="ltr">' + esc + '</span>';
+    }).join('\n');
+    view.innerHTML = html;
+    view.scrollTop = ta.scrollTop;
+    view.scrollLeft = ta.scrollLeft;
+  }
+
   function editorMode() {
     if (state.editorMode) return state.editorMode;
     return (state.program && state.program.st) ? 'st' : 'ladder';
@@ -1005,14 +1028,17 @@
     if (mode === 'st') {
       var code = $('#ed-st-code');
       if (code && code.value !== (state.program.st || '')) code.value = state.program.st || '';
+      renderCodeView();
       if (code && !code._wired) {
         code._wired = 1;
         var timer = null;
         code.addEventListener('input', function () {
           clearTimeout(timer);
           var self = this;
+          renderCodeView();
           timer = setTimeout(function () { applyST(self.value, { silent: true }); }, 500);
         });
+        code.addEventListener('scroll', function () { renderCodeView(); });
         code.addEventListener('keydown', function (e) {
           if (e.key === 'Tab') {
             e.preventDefault();

@@ -57,6 +57,13 @@
     return null;
   }
 
+  // تقريب الكلمة لمدى ١٦ بت بإشارة (زي INT في PLC)
+  function toWord(v) {
+    var n = Math.round(Number(v) || 0);
+    n = n & 0xFFFF;
+    return n > 32767 ? n - 65536 : n;
+  }
+
   function isBitArea(addr) {
     var p = parseAddr(addr);
     return !!p && (p.area === 'I' || p.area === 'Q' || p.area === 'M');
@@ -512,6 +519,72 @@
         else this.setWord(out.addr, Math.trunc(this.operandValue(out.a) / den));
         break;
       }
+      case 'MOD': {
+        if (!power) break;
+        var md = this.operandValue(out.b);
+        if (md === 0) { this.setWord(out.addr, 0); this.divZero++; }
+        else this.setWord(out.addr, this.operandValue(out.a) % md);
+        break;
+      }
+      case 'NEG':
+        if (power) this.setWord(out.addr, -this.operandValue(out.a));
+        break;
+      case 'ABS':
+        if (power) this.setWord(out.addr, Math.abs(this.operandValue(out.a)));
+        break;
+      case 'SQRT': {
+        if (!power) break;
+        var sv = this.operandValue(out.a);
+        this.setWord(out.addr, sv > 0 ? Math.round(Math.sqrt(sv)) : 0);
+        break;
+      }
+      case 'SHL':
+        if (power) this.setWord(out.addr, toWord(this.operandValue(out.a) * Math.pow(2, Math.max(0, Math.min(31, this.operandValue(out.b))))));
+        break;
+      case 'SHR':
+        if (power) this.setWord(out.addr, toWord(this.operandValue(out.a) / Math.pow(2, Math.max(0, Math.min(31, this.operandValue(out.b))))));
+        break;
+      case 'ROL': {
+        if (!power) break;
+        var rv = toWord(this.operandValue(out.a)) & 0xFFFF;
+        var rn = Math.max(0, this.operandValue(out.b)) % 16;
+        this.setWord(out.addr, toWord(((rv << rn) | (rv >>> (16 - rn))) & 0xFFFF));
+        break;
+      }
+      case 'ROR': {
+        if (!power) break;
+        var rv2 = toWord(this.operandValue(out.a)) & 0xFFFF;
+        var rn2 = Math.max(0, this.operandValue(out.b)) % 16;
+        this.setWord(out.addr, toWord(((rv2 >>> rn2) | (rv2 << (16 - rn2))) & 0xFFFF));
+        break;
+      }
+      case 'WAND':
+        if (power) this.setWord(out.addr, toWord(this.operandValue(out.a) & this.operandValue(out.b)));
+        break;
+      case 'WOR':
+        if (power) this.setWord(out.addr, toWord(this.operandValue(out.a) | this.operandValue(out.b)));
+        break;
+      case 'WXOR':
+        if (power) this.setWord(out.addr, toWord(this.operandValue(out.a) ^ this.operandValue(out.b)));
+        break;
+      case 'MASK': {
+        // بت الماسك في b: لو ١ بيسيب البت، لو ٠ بيصفّره
+        if (!power) break;
+        this.setWord(out.addr, toWord(this.operandValue(out.a) & this.operandValue(out.b)));
+        break;
+      }
+      case 'SCALE': {
+        // تحويل إشارة تناظرية: a = الخام (٠..٣٢٧٦٧ مثلاً)، b = أعلى المدى الهندسي
+        // الناتج = a / 32767 * b (بنسبة خطية) — الحساب في out.min/out.max لو موجودين
+        if (!power) break;
+        var raw = this.operandValue(out.a);
+        var hi = this.operandValue(out.b) || 0;
+        var lo = typeof out.min === 'number' ? out.min : 0;
+        var rawMax = typeof out.max === 'number' && out.max > 0 ? out.max : 32767;
+        var val = lo + (raw / rawMax) * (hi - lo);
+        this.setWord(out.addr, Math.round(val));
+        break;
+      }
       case 'RES': {
         if (!power) break;
         var p = parseAddr(out.addr);
@@ -560,8 +633,11 @@
 
   /* --------------------------- تحقق -------------------------------- */
 
-  var OUTPUT_KINDS = ['coil', 'set', 'reset', 'TON', 'TOF', 'RTO', 'CTU', 'CTD', 'RES', 'RTR', 'ONS', 'OSF', 'MOV', 'ADD', 'SUB', 'MUL', 'DIV'];
-  var MATH_KINDS = ['MOV', 'ADD', 'SUB', 'MUL', 'DIV'];
+  var OUTPUT_KINDS = ['coil', 'set', 'reset', 'TON', 'TOF', 'RTO', 'CTU', 'CTD', 'RES', 'RTR', 'ONS', 'OSF',
+    'MOV', 'ADD', 'SUB', 'MUL', 'DIV', 'MOD', 'NEG', 'ABS', 'SQRT',
+    'SHL', 'SHR', 'ROL', 'ROR', 'WAND', 'WOR', 'WXOR', 'MASK', 'SCALE'];
+  var MATH_KINDS = ['MOV', 'ADD', 'SUB', 'MUL', 'DIV', 'MOD', 'NEG', 'ABS', 'SQRT',
+    'SHL', 'SHR', 'ROL', 'ROR', 'WAND', 'WOR', 'WXOR', 'MASK', 'SCALE'];
 
   function validate(program) {
     var errors = [];

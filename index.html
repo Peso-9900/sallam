@@ -11,8 +11,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="fonts/fonts.css?v=65">
-<link rel="stylesheet" href="style.css?v=65">
+<link rel="stylesheet" href="fonts/fonts.css?v=68">
+<link rel="stylesheet" href="style-v68.css?v=68">
 <title>سلم — محاكي PLC</title>
 </head>
 <body>
@@ -335,8 +335,11 @@
       <div id="rungs-editor"></div>
       <button class="btn btn-ghost btn-block" id="btn-add-rung">+ رنق جديد</button>
       <div id="ed-st-wrap" hidden>
-        <textarea class="input code-area" id="ed-st-code" spellcheck="false" dir="ltr"
-          aria-label="كود Structured Text" placeholder="(* اكتب كود ST هنا *)&#10;Q0.0 := (I0.0 OR Q0.0) AND NOT I0.1;"></textarea>
+        <div class="code-wrap">
+          <pre class="code-view" id="ed-st-view" aria-hidden="true"></pre>
+          <textarea class="input code-area" id="ed-st-code" spellcheck="false" dir="ltr"
+            aria-label="كود Structured Text" placeholder="(* اكتب كود ST هنا *)&#10;Q0.0 := (I0.0 OR Q0.0) AND NOT I0.1;"></textarea>
+        </div>
         <div class="st-errors" id="ed-st-errors" aria-live="polite"></div>
         <p class="hint">الكود بيتنفّذ في نفس دورة المسح مع السلم — نفس الذاكرة I/Q/M/MW/T/C،
           ونفس المؤقتات والعدادات. الأخطاء بتظهر بالعربي مع رقم السطر.</p>
@@ -477,25 +480,25 @@
   <option value="Q0.0"></option><option value="Q0.1"></option><option value="M0"></option><option value="M1"></option>
 </datalist>
 
-<script src="vendor/three.min.js?v=65"></script>
-<script src="vendor/OrbitControls.js?v=65"></script>
-<script src="vendor/RGBELoader.js?v=65"></script>
-<script src="vendor/GLTFLoader.js?v=65"></script>
-<script src="vendor/SkeletonUtils.js?v=65"></script>
-<script src="engine.js?v=65"></script>
-<script src="plant.js?v=65"></script>
-<script src="process.js?v=65"></script>
-<script src="line.js?v=65"></script>
-<script src="bottling.js?v=65"></script>
-<script src="st.js?v=65"></script>
-<script src="sim.js?v=65"></script>
-<script src="programs-v65.js?v=65"></script>
-<script src="verify.js?v=65"></script>
-<script src="projects.js?v=65"></script>
-<script src="hmi.js?v=65"></script>
-<script src="rt-v66.js?v=66"></script>
-<script src="hall3d-parts-v63.js?v=65"></script>
-<script src="hall3d-v63.js?v=65"></script>
-<script src="app-v65.js?v=65"></script>
+<script src="vendor/three.min.js?v=68"></script>
+<script src="vendor/OrbitControls.js?v=68"></script>
+<script src="vendor/RGBELoader.js?v=68"></script>
+<script src="vendor/GLTFLoader.js?v=68"></script>
+<script src="vendor/SkeletonUtils.js?v=68"></script>
+<script src="engine-v68.js?v=68"></script>
+<script src="plant.js?v=68"></script>
+<script src="process.js?v=68"></script>
+<script src="line.js?v=68"></script>
+<script src="bottling.js?v=68"></script>
+<script src="st.js?v=68"></script>
+<script src="sim.js?v=68"></script>
+<script src="programs-v68.js?v=68"></script>
+<script src="verify.js?v=68"></script>
+<script src="projects.js?v=68"></script>
+<script src="hmi.js?v=68"></script>
+<script src="rt-v68.js?v=68"></script>
+<script src="hall3d-parts-v63.js?v=68"></script>
+<script src="hall3d-v63.js?v=68"></script>
+<script src="app-v68.js?v=68"></script>
 </body>
 </html>

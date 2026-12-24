@@ -1345,6 +1345,18 @@ body.capture .plant3d-canvas { border-radius: 0 !important; }
 .ed-mode { display: flex; gap: 8px; margin: 4px 0 12px; }
 .ed-mode-btn { opacity: .6; }
 .ed-mode-btn.on { opacity: 1; border-color: #f0a92b; color: #ffc44d; }
+.code-wrap { position: relative; }
+.code-view {
+  position: absolute; inset: 0; margin: 0; padding: 12px; overflow: hidden;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px; line-height: 1.7; white-space: pre; color: #dfe7ef;
+  background: #0d1116; border: 1px solid #2a333d; border-radius: 10px;
+  pointer-events: none;
+}
+.code-wrap .code-area {
+  position: relative; z-index: 1; background: transparent; color: transparent;
+  caret-color: #ffc44d;
+}
 .code-area {
   width: 100%; min-height: 340px; direction: ltr; text-align: left;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
