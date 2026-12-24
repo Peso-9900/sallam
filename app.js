@@ -131,7 +131,7 @@
     partEls.forEach(function (el) { el.remove(); });
     partEls.clear();
 
-    ['#prog-select', '#prog-select-2', '#prog-select-3'].forEach(function (q) {
+    ['#prog-select', '#prog-select-2', '#prog-select-3', '#prog-select-4'].forEach(function (q) {
       var el = $(q);
       if (el) el.value = p.id;
     });

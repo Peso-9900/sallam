@@ -719,7 +719,7 @@
     if (T.Fog) scene.fog = new T.Fog(0x171c21, 30, 70);
 
     var camera = new T.PerspectiveCamera(46, 1, 0.1, 120);
-    var HOME = { pos: new T.Vector3(12.1, 2.55, 9.35), target: new T.Vector3(9.3, 1.1, 5.35) };
+    var HOME = { pos: new T.Vector3(13.3, 3.1, 10.6), target: new T.Vector3(9.4, 1.15, 5.5) };
     camera.position.copy(HOME.pos);
 
     var controls = null;
