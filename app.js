@@ -765,7 +765,7 @@
     nodes.forEach(function (node, i) {
       var slot = h('div', { class: 'slot' });
 
-      if (node.kind === 'contact') {
+      if (node.kind === 'contact' || node.kind === 'edge') {
         slot.appendChild(contactRow(node, function () {
           nodes.splice(i, 1);
           changed(); renderEditor();
@@ -775,7 +775,7 @@
           nodes.splice(i, 1);
           changed(); renderEditor();
         }));
-      } else {
+      } else if (node.kind === 'group' && node.branches) {
         var gbox = h('div', { class: 'group-ed' });
         gbox.appendChild(h('div', { class: 'group-ed-label', text: 'تفريع متوازي (OR)' }));
         node.branches.forEach(function (branch, bi) {
@@ -807,6 +807,8 @@
           onclick: function () { node.branches.push([makeContact()]); changed(); renderEditor(); }
         }));
         slot.appendChild(gbox);
+      } else {
+        slot.appendChild(h('div', { class: 'hint', text: 'عنصر مش معروف في الرنق ده — اتحذف من العرض' }));
       }
 
       var acts = h('div', { class: 'slot-actions' }, [
