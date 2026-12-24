@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1113">
+<meta name="description" content="سلم — محاكي PLC عربي في المتصفح: منطق سلم بيتنفّذ فعلاً، ماكينة افتراضية، ومؤقتات وعدادات.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="سلم">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="fonts/fonts.css?v=63">
+<link rel="stylesheet" href="style.css?v=63">
+<title>سلم — محاكي PLC</title>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+      <rect x="1" y="1" width="38" height="38" rx="10" fill="#1b1f25" stroke="#2c333c"/>
+      <path d="M11 9v22M29 9v22" stroke="#f0a92b" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M11 20h6M23 20h6" stroke="#f0a92b" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M17 15v10M23 15v10" stroke="#f0a92b" stroke-width="2.4" stroke-linecap="round"/>
+    </svg>
+    <div class="brand-text">
+      <span class="brand-name">سَلَّم</span>
+      <span class="brand-sub">محاكي PLC في المتصفح</span>
+    </div>
+  </div>
+  <div class="clock-cluster">
+    <button class="clock-btn" id="btn-pause" type="button" title="إيقاف وتشغيل ساعة المحاكاة">إيقاف مؤقت</button>
+    <button class="clock-btn" id="btn-step" type="button" title="دورة مسح واحدة">خطوة</button>
+    <select class="speed-select" id="speed-select" aria-label="سرعة المحاكاة"></select>
+    <span class="clock-read" id="clock-text">0.0ث</span>
+    <span class="scan-pill" id="scan-pill">
+      <span class="scan-led" id="scan-led"></span>
+      <span id="scan-text">—</span>
+    </span>
+  </div>
+</header>
+
+<main id="view">
+
+  <!-- ================= المشغّل ================= -->
+  <section class="tab-panel" id="panel-plant">
+    <div class="prog-strip">
+      <label class="prog-label" for="prog-select">البرنامج</label>
+      <select id="prog-select" class="prog-select"></select>
+      <button class="btn btn-ghost btn-sm" id="prog-restart" title="صفّر الماكينة وابدأ من الأول">تصفير</button>
+    </div>
+    <div class="uses-line" id="uses-line"></div>
+
+    <!-- محطة الضخ: قراءات العملية -->
+    <div class="card process-card" id="process-card" hidden>
+      <div class="card-head">
+        <span class="card-title">العملية</span>
+        <span class="card-note" id="proc-state">—</span>
+      </div>
+      <div class="proc-row">
+        <span class="proc-lbl">المنسوب</span>
+        <div class="proc-bar"><i id="proc-level-fill"></i></div>
+        <b class="proc-val" id="proc-level">0%</b>
+      </div>
+      <div class="proc-grid">
+        <div class="proc-cell"><span>الضغط</span><b id="proc-press">0.0 بار</b></div>
+        <div class="proc-cell"><span>السحب</span><b id="proc-flow">0.0 لتر/ث</b></div>
+        <div class="proc-cell"><span>حرارة الموتور</span><b id="proc-temp">28°</b></div>
+        <div class="proc-cell"><span>اللترات المسحوبة</span><b id="proc-litres">0</b></div>
+      </div>
+      <div class="proc-chips" id="proc-chips"></div>
+    </div>
+
+    <!-- لوحة خط الإنتاج: حالة كل مرحلة + حالة الخط -->
+    <div class="card line-card" id="line-card" hidden>
+      <div class="card-head">
+        <span class="card-title">خط الإنتاج</span>
+        <span class="card-note" id="line-state">—</span>
+      </div>
+
+      <div class="line-summary">
+        <div class="line-stat"><span>الخط</span><b id="line-run">واقف</b></div>
+        <div class="line-stat"><span>السريان</span><b id="line-flow">0 لتر/ث</b></div>
+        <div class="line-stat"><span>العبوات</span><b id="line-bottles">0 / 0</b></div>
+        <div class="line-stat"><span>الحماية</span><b id="line-trips">سليمة</b></div>
+      </div>
+
+      <div class="line-stages">
+        <div class="line-stage" id="st-t1">
+          <div class="ls-head"><span class="ls-name">T-101 خزان التغذية</span><span class="ls-lamp" data-lamp="t1"></span></div>
+          <div class="ls-bar"><i id="st-t1-bar"></i></div>
+          <div class="ls-vals"><b id="st-t1-pct">0%</b><span id="st-t1-temp">25°</span></div>
+        </div>
+        <div class="line-stage" id="st-p1">
+          <div class="ls-head"><span class="ls-name">P-101 مضخة التغذية</span><span class="ls-lamp" data-lamp="p1"></span></div>
+          <div class="ls-vals"><b id="st-p1-flow">0 لتر/ث</b><span id="st-p1-press">0.0 بار</span></div>
+        </div>
+        <div class="line-stage" id="st-hx">
+          <div class="ls-head"><span class="ls-name">HX-101 مبادل حراري</span><span class="ls-lamp" data-lamp="hx"></span></div>
+          <div class="ls-vals"><b id="st-hx-temp">25°</b><span id="st-hx-out">خروج —</span></div>
+        </div>
+        <div class="line-stage" id="st-t2">
+          <div class="ls-head"><span class="ls-name">T-102 خزان المنتج</span><span class="ls-lamp" data-lamp="t2"></span></div>
+          <div class="ls-bar"><i id="st-t2-bar"></i></div>
+          <div class="ls-vals"><b id="st-t2-pct">0%</b><span id="st-t2-temp">25°</span></div>
+        </div>
+        <div class="line-stage" id="st-p2">
+          <div class="ls-head"><span class="ls-name">P-102 مضخة النقل</span><span class="ls-lamp" data-lamp="p2"></span></div>
+          <div class="ls-vals"><b id="st-p2-flow">0 لتر/ث</b><span id="st-p2-press">0.0 بار</span></div>
+        </div>
+        <div class="line-stage" id="st-fill">
+          <div class="ls-head"><span class="ls-name">التعبئة والسير</span><span class="ls-lamp" data-lamp="fill"></span></div>
+          <div class="ls-vals"><b id="st-fill-state">مقفول</b><span id="st-fill-count">0 عبوة</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="machine">
+
+      <!-- الموتور -->
+      <div class="card motor-card" id="motor-card">
+        <div class="card-head">
+          <span class="card-title" id="motor-title">الموتور</span>
+          <span class="state-chip" id="motor-chip">واقف</span>
+        </div>
+        <div class="motor-stage">
+          <svg class="motor" viewBox="0 0 120 120" aria-hidden="true">
+            <circle cx="60" cy="60" r="52" fill="#12151a" stroke="#2c333c" stroke-width="2"/>
+            <circle cx="60" cy="60" r="38" fill="none" stroke="#232a32" stroke-width="1.5"/>
+            <g id="motor-rotor" class="rotor">
+              <circle cx="60" cy="60" r="30" fill="none" stroke="#39424d" stroke-width="1.5" stroke-dasharray="6 6"/>
+              <rect x="56" y="26" width="8" height="68" rx="4" fill="#4a5561"/>
+              <rect x="26" y="56" width="68" height="8" rx="4" fill="#4a5561"/>
+              <circle cx="60" cy="60" r="7" fill="#6b7684"/>
+            </g>
+            <circle cx="60" cy="60" r="3.5" fill="#f0a92b" opacity="0"/>
+          </svg>
+          <div class="motor-read">
+            <span class="big-num" id="motor-rpm">0</span>
+            <span class="unit">لفة/دقيقة</span>
+            <span class="motor-tag" id="motor-tag">الكونتاكتور مفتوح</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- أزرار المشغّل -->
+      <div class="card controls-card">
+        <div class="card-head"><span class="card-title">لوحة المشغّل</span></div>
+        <div class="btn-grid">
+          <button class="btn btn-start" id="btn-start" data-press="start">
+            <span class="btn-dot"></span> تشغيل
+          </button>
+          <button class="btn btn-stop" id="btn-stop" data-press="stop">
+            <span class="btn-dot"></span> إيقاف
+          </button>
+          <button class="btn btn-mid" id="btn-reset" data-press="reset">إعادة ضبط</button>
+          <button class="btn btn-over" id="btn-overload" aria-pressed="false">
+            أوفرلود
+            <span class="mini-state" id="overload-state">سليم</span>
+          </button>
+        </div>
+        <p class="hint">لمسة واحدة كفاية — الزرار بيشتغل لحظة ما تدوس وتسيب.</p>
+      </div>
+
+      <!-- السلم المصغّر -->
+      <div class="card ladder-card">
+        <div class="card-head">
+          <span class="card-title">السلم — مباشر</span>
+          <button class="btn btn-ghost btn-sm" id="goto-ladder">تكبير</button>
+        </div>
+        <div class="ladder-scroll" id="ladder-mini"></div>
+      </div>
+      <!-- السير -->
+      <div class="card conveyor-card">
+        <div class="card-head">
+          <span class="card-title">السير</span>
+          <span class="state-chip" id="conv-chip">واقف</span>
+        </div>
+        <div class="conveyor" id="conveyor">
+          <div class="belt" id="belt"></div>
+          <div class="sensor" id="sensor">
+            <span class="sensor-beam" id="sensor-beam"></span>
+            <span class="sensor-label">حساس I0.3</span>
+          </div>
+          <div class="parts-layer" id="parts-layer"></div>
+        </div>
+      </div>
+
+      <!-- اللمبة والمروحة -->
+      <div class="card io-card">
+        <div class="card-head"><span class="card-title">المخرجات</span></div>
+        <div class="dev-row">
+          <div class="device" id="dev-lamp">
+            <div class="lamp-bulb"></div>
+            <span class="dev-name" id="dev-lamp-name">اللمبة</span>
+            <span class="dev-addr">Q0.1</span>
+          </div>
+          <div class="device" id="dev-fan">
+            <svg class="fan" viewBox="0 0 60 60" aria-hidden="true">
+              <g id="fan-blades">
+                <circle cx="30" cy="30" r="26" fill="none" stroke="#2c333c" stroke-width="1.5"/>
+                <path d="M30 30 L30 8 A22 22 0 0 1 48 19 Z" fill="#3d4650"/>
+                <path d="M30 30 L52 30 A22 22 0 0 1 41 48 Z" fill="#3d4650"/>
+                <path d="M30 30 L30 52 A22 22 0 0 1 12 41 Z" fill="#3d4650"/>
+                <path d="M30 30 L8 30 A22 22 0 0 1 19 12 Z" fill="#3d4650"/>
+                <circle cx="30" cy="30" r="5" fill="#6b7684"/>
+              </g>
+            </svg>
+            <span class="dev-name" id="dev-fan-name">المروحة</span>
+            <span class="dev-addr">Q0.3</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- حالة المدخلات والمخرجات -->
+      <div class="card bits-card">
+        <div class="card-head">
+          <span class="card-title">حالة الإدخال/الإخراج</span>
+          <span class="card-note">مباشر من دورة المسح</span>
+        </div>
+        <div class="bits-grid" id="bits-grid"></div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ================= المصنع 3D ================= -->
+  <section class="tab-panel" id="panel-plant3d" hidden>
+    <div class="prog-strip">
+      <label class="prog-label" for="prog-select-4">البرنامج</label>
+      <select id="prog-select-4" class="prog-select"></select>
+      <button class="btn btn-ghost btn-sm" id="plant3d-reset-view" type="button">رجّع الكاميرا</button>
+    </div>
+    <div class="card card-3d">
+      <div class="plant3d-host" id="plant3d-host">
+        <div class="p3d-overlay">
+          <span class="p3d-chip" id="p3d-belt">السير واقف</span>
+          <span class="p3d-chip" id="p3d-fill">تعبئة ٠٪</span>
+          <span class="p3d-chip" id="p3d-tank">الخزان ٠٪</span>
+          <span class="p3d-chip" id="p3d-count">أزاز ٠</span>
+        </div>
+        <div class="p3d-hint">اسحب بالفينجر للف الكاميرا، وبإصبعين للتقريب</div>
+        <div class="p3d-offer" id="p3d-offer" hidden>
+          <p class="p3d-offer-text">المشهد ده بيشتغل على مشروع «خط التعبئة الكامل» — والبرنامج المفتوح دلوقتي مش هو. مفيش حاجة اتغيّرت.</p>
+          <div class="p3d-offer-actions">
+            <button class="btn btn-amber btn-sm" id="p3d-open-demo" type="button">افتح مشروع خط التعبئة</button>
+            <button class="btn btn-ghost btn-sm" id="p3d-keep" type="button">سيبني على برنامجي</button>
+          </div>
+        </div>
+      </div>
+      <div class="p3d-controls">
+        <button class="btn btn-start btn-sm" id="p3d-start" type="button"><span class="btn-dot"></span> تشغيل</button>
+        <button class="btn btn-stop btn-sm" id="p3d-stop" type="button"><span class="btn-dot"></span> إيقاف</button>
+        <button class="btn btn-ghost btn-sm" id="p3d-reset" type="button">إعادة ضبط</button>
+        <button class="btn btn-ghost btn-sm" id="p3d-overload" type="button">أوفرلود</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">المشهد بيتحرك من إيه</span></div>
+      <p class="prog-note">
+        كل حركة في الصالة جاية من البرنامج: السير بيمشي لما <b>Q0.0</b> يشتغل، والفوهة بتنزل والصمام بيفتح
+        مع <b>Q0.1</b>، ورأس التغطية ينزل مع <b>Q0.2</b>، ومضخة التغذية بتلف مع <b>Q0.3</b>، واللمبة مع <b>Q0.4</b>،
+        والشموس مع <b>Q0.5</b>. وفي المقابل الماكينة بترجّع للبرنامج: حساس وجود الأزازة <b>I0.3</b>، وحساس الامتلاء
+        <b>I0.4</b>، وحد التغطية <b>I0.5</b>، وحساس الخزان الواطي <b>I0.6</b>، ومنسوب الخزان كرقم في <b>MW10</b>.
+        مفيش حاجة متحركة بالإيد.
+      </p>
+    </div>
+  </section>
+
+  <!-- ================= السلم ================= -->
+  <section class="tab-panel" id="panel-ladder" hidden>
+    <div class="prog-strip">
+      <label class="prog-label" for="prog-select-2">البرنامج</label>
+      <select id="prog-select-2" class="prog-select"></select>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title" id="ladder-title">—</span>
+      </div>
+      <p class="prog-desc" id="ladder-desc"></p>
+      <div class="ladder-scroll ladder-big" id="ladder-full"></div>
+      <div class="legend">
+        <span><i class="lg lg-no"></i> تلامس مفتوح (NO)</span>
+        <span><i class="lg lg-nc"></i> تلامس مقفول (NC)</span>
+        <span><i class="lg lg-coil"></i> ملف / كويل</span>
+        <span><i class="lg lg-flow"></i> الكهربا واصلة</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">إيه اللي بيحصل</span></div>
+      <p class="prog-note" id="ladder-note"></p>
+    </div>
+  </section>
+
+  <!-- ================= شاشة المشغّل ================= -->
+  <section class="tab-panel" id="panel-hmi" hidden>
+    <div class="prog-strip">
+      <label class="prog-label" for="prog-select-3">البرنامج</label>
+      <select id="prog-select-3" class="prog-select"></select>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title" id="hmi-name">شاشة المشغّل</span>
+        <span class="card-note" id="hmi-bind"></span>
+      </div>
+      <div class="hmi-host" id="hmi-host"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">إزاي الشاشة بتكلّم البرنامج</span></div>
+      <p class="prog-note">
+        أزرار الشاشة مابتوصّلش كهربا مباشرة. كل زرار بيكتب في عنوان: لو مربوط بمدخل (زي I0.0)
+        بيتعامل زي زرار على اللوحة، ولو مربوط ببت ذاكرة (زي M20) بيكتب فيه والبرنامج هو اللي
+        بيقراه في الدورة الجاية. اللمبات والأرقام بتقرا من آخر دورة مسح — مفيش قيمة بتتحسب هنا.
+      </p>
+    </div>
+  </section>
+
+  <!-- ================= المحرر ================= -->
+  <section class="tab-panel" id="panel-editor" hidden>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">تعديل البرنامج</span>
+        <span class="card-note" id="editor-status">محفوظ</span>
+      </div>
+      <div class="editor-meta">
+        <input class="input" id="ed-name" placeholder="اسم البرنامج" aria-label="اسم البرنامج">
+        <textarea class="input" id="ed-desc" rows="2" placeholder="وصف قصير" aria-label="وصف البرنامج"></textarea>
+      </div>
+      <div id="rungs-editor"></div>
+      <button class="btn btn-ghost btn-block" id="btn-add-rung">+ رنق جديد</button>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">حفظ وتحميل</span></div>
+      <div class="save-grid">
+        <button class="btn btn-amber" id="btn-save">حفظ في المتصفح</button>
+        <button class="btn btn-ghost" id="btn-export">تصدير ملف</button>
+        <button class="btn btn-ghost" id="btn-import">تحميل ملف</button>
+        <button class="btn btn-ghost" id="btn-restore">رجوع للنسخة الأصلية</button>
+      </div>
+      <input type="file" id="file-input" accept="application/json,.json" hidden>
+      <p class="hint" id="save-hint">التعديلات بتتحفظ على الجهاز ده بس. مفيش سيرفر ومفيش حساب.</p>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">أسماء العناوين</span>
+        <span class="card-note">الاسم بيظهر في السلم وفي حالة الإدخال/الإخراج</span>
+      </div>
+      <div class="tags-grid" id="tags-editor"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">العناوين المتاحة</span></div>
+      <div class="addr-help" id="addr-help"></div>
+    </div>
+  </section>
+
+  <!-- ================= التحقق ================= -->
+  <section class="tab-panel" id="panel-verify" hidden>
+    <div class="prog-strip">
+      <label class="prog-label" for="proj-select">المشروع</label>
+      <select id="proj-select" class="prog-select"></select>
+      <button class="btn btn-amber btn-sm" id="btn-verify" type="button">اختبر برنامجي</button>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title" id="proj-name">—</span>
+        <span class="card-note" id="verify-summary"></span>
+      </div>
+      <p class="prog-desc" id="proj-brief"></p>
+      <ol class="proj-steps" id="proj-steps"></ol>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">نتيجة الفحص</span></div>
+      <div class="verify-results" id="verify-results">
+        <p class="hint">دوس «اختبر برنامجي» — المحقق بيشغّل برنامجك على سيناريو حقيقي ويحكم على اللي المخرجات عملته، مش على شكل الكود.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= عن المحاكي ================= -->
+  <section class="tab-panel" id="panel-about" hidden>
+    <div class="card">
+      <div class="card-head"><span class="card-title">إيه ده</span></div>
+      <p class="prog-note">
+        محاكي منطق سلم بيشتغل في المتصفح. البرنامج بيتنفّذ في دورة مسح ثابتة كل ٢٠ مللي ثانية،
+        بنفس ترتيب أي PLC حقيقي: قراءة المدخلات، حل المنطق من أعلى لتحت، كتابة المخرجات.
+        اللي بتشوفه في السلم هو حالة الكهربا في الدورة الأخيرة — مش رسم متحرك.
+      </p>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">خريطة الإدخال/الإخراج</span></div>
+      <div class="io-map" id="io-map"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">اللي بيعمله المحرك</span></div>
+      <ul class="feat-list">
+        <li>دورة مسح ثابتة ٢٠ مللي، بترتيب قراءة ← حل ← كتابة.</li>
+        <li>تلامس NO و NC، توصيل على التوالي، وتفريعات متوازية (OR).</li>
+        <li>ملف عادي، SET، RESET.</li>
+        <li>مؤقت TON ومؤقت TOF بزمن قابل للتعديل، وعداد CTU بحد وتصفير.</li>
+        <li>مناطق I و Q و M، ومؤقتات T وعدادات C.</li>
+        <li>تعليمات حسابية: MOV و ADD و SUB و MUL و DIV على كلمات MW، ومقارنة (CMP) جوه السلم.</li>
+        <li>ساعة افتراضية: المحرك بيعدّ بخطوات ٢٠ مللي افتراضي، فتقدر توقف وتعمل دورة واحدة أو تسرّع ×٥.</li>
+        <li>المحرك شغال في خيط منفصل (Worker)، فالرسم مابيأثرش على توقيت الدورة.</li>
+        <li>شاشة مشغّل (HMI) بعناصر مربوطة بالعناوين، بتقرا وتكتب في البرنامج.</li>
+        <li>حفظ في المتصفح، وتصدير/تحميل البرنامج كملف JSON.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">اللي لسه مش موجود</span></div>
+      <ul class="feat-list feat-off">
+        <li>مفيش اتصال بـ Modbus أو أي جهاز حقيقي — الماكينة افتراضية بالكامل.</li>
+        <li>مفيش حسابات ولا مشاركة برامج بين الناس (البرنامج على جهازك بس).</li>
+        <li>مفيش لغات IEC التانية (Function Block / Structured Text) ولا تعليمات عائمة (حساب الكسور).</li>
+        <li>مفيش محرر شاشات بالسحب — الشاشة بتتولد من البرنامج، وبناء الشاشات باليد في الطريق.</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<nav class="tabbar" role="tablist">
+  <button class="tab active" data-tab="plant" role="tab">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h10M12 16v4"/></svg>
+    المشغّل
+  </button>
+  <button class="tab" data-tab="ladder" role="tab">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14M21 5v14M3 12h6M15 12h6M9 8v8M15 8v8"/></svg>
+    السلم
+  </button>
+  <button class="tab" data-tab="plant3d" role="tab">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l8 4.6v9.6l-8 4.6-8-4.6V7.2z"/><path d="M12 12l8-4.6M12 12v9.4M12 12L4 7.4"/></svg>
+    المصنع
+  </button>
+  <button class="tab" data-tab="hmi" role="tab">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M7 20h10M12 17v3M7 9h5M7 12.5h3"/></svg>
+    الشاشة
+  </button>
+  <button class="tab" data-tab="editor" role="tab">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L20 8l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>
+    المحرر
+  </button>
+  <button class="tab" data-tab="verify" role="tab">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>
+    التحقق
+  </button>
+  <button class="tab" data-tab="about" role="tab">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
+    عن
+  </button>
+</nav>
+
+<div class="toast" id="toast" hidden></div>
+
+<datalist id="operand-list">
+  <option value="MW0"></option><option value="MW1"></option><option value="MW2"></option>
+  <option value="MW3"></option><option value="MW4"></option><option value="MW5"></option>
+  <option value="MW6"></option><option value="MW7"></option><option value="MW8"></option>
+  <option value="MW9"></option><option value="MW10"></option><option value="MW11"></option>
+  <option value="MW12"></option><option value="MW13"></option><option value="MW14"></option>
+  <option value="MW15"></option>
+  <option value="C1"></option><option value="C2"></option><option value="C3"></option>
+  <option value="T1"></option><option value="T2"></option><option value="T3"></option>
+  <option value="I0.0"></option><option value="I0.1"></option><option value="I0.3"></option>
+  <option value="Q0.0"></option><option value="Q0.1"></option><option value="M0"></option><option value="M1"></option>
+</datalist>
+
+<script src="vendor/three.min.js?v=63"></script>
+<script src="vendor/OrbitControls.js?v=63"></script>
+<script src="vendor/RGBELoader.js?v=63"></script>
+<script src="vendor/GLTFLoader.js?v=63"></script>
+<script src="vendor/SkeletonUtils.js?v=63"></script>
+<script src="engine.js?v=63"></script>
+<script src="plant.js?v=63"></script>
+<script src="process.js?v=63"></script>
+<script src="line.js?v=63"></script>
+<script src="bottling.js?v=63"></script>
+<script src="sim.js?v=63"></script>
+<script src="programs.js?v=63"></script>
+<script src="verify.js?v=63"></script>
+<script src="projects.js?v=63"></script>
+<script src="hmi.js?v=63"></script>
+<script src="rt.js?v=63"></script>
+<script src="hall3d-parts-v63.js?v=63"></script>
+<script src="hall3d-v63.js?v=63"></script>
+<script src="app.js?v=63"></script>
+</body>
+</html>
