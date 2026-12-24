@@ -462,6 +462,12 @@
       var mdRe = /\bMD(\d+)\b/gi, mdM;
       while ((mdM = mdRe.exec(program.st))) add('MD' + parseInt(mdM[1], 10), 'real');
     }
+    // كلمات البرنامج المعلنة في uses بتتعرض في اللوحة (MW21، MW30… إلخ)
+    (program.uses || []).forEach(function (u) {
+      var up = String(u).toUpperCase();
+      if (/^MW\d+$/.test(up)) add(up, 'word');
+      else if (/^MD\d+$/.test(up)) add(up, 'real');
+    });
     return list;
   }
 
