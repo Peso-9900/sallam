@@ -1696,6 +1696,7 @@
       card.addEventListener('click', function (e) {
         if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
         selRungIdx = idx;
+        clearSel();
         $$('.rung-ed').forEach(function (c) { c.classList.remove('rung-sel'); });
         card.classList.add('rung-sel');
       });
