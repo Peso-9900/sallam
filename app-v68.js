@@ -1860,11 +1860,163 @@
 
   /* ============================== الشاشة ============================ */
 
+  /* ===== محرر الشاشة: سحب وإفلات + ربط ===== */
+  var hmiEdit = false;
+  var hmiSel = null;
+
+  function hmiScreen() {
+    if (!state.program.hmi) {
+      state.program.hmi = PlcHMI.defaultScreen(state.program);
+      state.program.hmi.id = 'custom';
+    }
+    return state.program.hmi;
+  }
+
+  function hmiSave() {
+    state.program.hmi = hmiScreen();
+    state.program.hmi.id = 'custom';
+    saveStore();
+    var bindEl = $('#hmi-bind');
+    if (bindEl) bindEl.textContent = 'محفوظة مع البرنامج';
+  }
+
+  function hmiAdd(type) {
+    var scr = hmiScreen();
+    var n = scr.elements.length;
+    var base = { id: 'c' + Date.now().toString(36), x: 60 + (n % 5) * 24, y: 120 + (n % 7) * 26 };
+    var node;
+    if (type === 'button') node = Object.assign(base, { type: 'button', w: 180, h: 96, label: 'زرار', bind: 'M0.0' });
+    else if (type === 'lamp') node = Object.assign(base, { type: 'lamp', w: 120, h: 74, label: 'لمبة', bind: 'Q0.0', color: 'green' });
+    else if (type === 'numeric') node = Object.assign(base, { type: 'numeric', w: 180, h: 66, label: 'قيمة', bind: 'MW10' });
+    else if (type === 'bar') node = Object.assign(base, { type: 'bar', w: 240, h: 60, label: 'نسبة', bind: 'MW10', min: 0, max: 100 });
+    else node = Object.assign(base, { type: 'text', w: 240, h: 34, text: 'نص', size: 16, color: '#e8eef6' });
+    scr.elements.push(node);
+    hmiSel = node.id;
+    hmiSave();
+    renderHMI();
+  }
+
+  function hmiDelete(id) {
+    var scr = hmiScreen();
+    scr.elements = scr.elements.filter(function (e) { return e.id !== id; });
+    if (hmiSel === id) hmiSel = null;
+    hmiSave();
+    renderHMI();
+  }
+
+  function hmiRenderEditor(host, screen) {
+    host.innerHTML = '';
+    var frame = h('div', { class: 'hmi-frame' });
+    var scr = h('div', { class: 'hmi-screen hmi-edit-screen' });
+    scr.style.width = screen.w + 'px';
+    scr.style.height = screen.h + 'px';
+    frame.appendChild(scr);
+    host.appendChild(frame);
+    var scale = host.clientWidth / screen.w;
+    if (!isFinite(scale) || scale <= 0) scale = 1;
+    scr.style.transform = 'scale(' + scale + ')';
+    scr.style.transformOrigin = 'top left';
+    frame.style.height = (screen.h * scale) + 'px';
+    frame.style.overflow = 'hidden';
+
+    screen.elements.forEach(function (node) {
+      var box = h('div', {
+        class: 'hmi-edit-box' + (hmiSel === node.id ? ' sel' : ''),
+        style: 'left:' + node.x + 'px;top:' + node.y + 'px;width:' + (node.w || 120) + 'px;height:' + (node.h || 50) + 'px'
+      });
+      box.appendChild(h('span', { class: 'hmi-edit-type', text: node.type }));
+      box.appendChild(h('span', { class: 'hmi-edit-bind', text: node.bind || node.text || '' }));
+      box.addEventListener('pointerdown', function (ev) {
+        hmiSel = node.id;
+        var startX = ev.clientX, startY = ev.clientY;
+        var ox = node.x, oy = node.y;
+        box.setPointerCapture(ev.pointerId);
+        function move(e2) {
+          node.x = Math.max(0, Math.round(ox + (e2.clientX - startX) / scale));
+          node.y = Math.max(0, Math.round(oy + (e2.clientY - startY) / scale));
+          box.style.left = node.x + 'px';
+          box.style.top = node.y + 'px';
+        }
+        function up() {
+          box.removeEventListener('pointermove', move);
+          box.removeEventListener('pointerup', up);
+          hmiSave();
+          renderHMI();
+        }
+        box.addEventListener('pointermove', move);
+        box.addEventListener('pointerup', up);
+        ev.preventDefault();
+      });
+      scr.appendChild(box);
+    });
+  }
+
+  function hmiRenderInspector() {
+    var box = $('#hmi-inspector');
+    if (!box) return;
+    if (!hmiEdit) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = '';
+    var scr = hmiScreen();
+    var node = scr.elements.filter(function (e) { return e.id === hmiSel; })[0];
+    if (!node) {
+      box.appendChild(h('p', { class: 'an-hint', text: 'اضغط على عنصر في الشاشة عشان تعدّل ربطه، أو ضيف عنصر جديد من الشريط فوق.' }));
+      return;
+    }
+    box.appendChild(h('span', { class: 'hmi-insp-title', text: 'العنصر: ' + node.type }));
+    function field(label, key, opts) {
+      opts = opts || {};
+      var inp = h('input', {
+        class: 'input', value: node[key] == null ? '' : String(node[key]), dir: opts.ltr ? 'ltr' : 'auto',
+        placeholder: opts.placeholder || ''
+      });
+      inp.addEventListener('input', function () {
+        var v = inp.value;
+        node[key] = opts.num ? (parseFloat(v) || 0) : v;
+        hmiSave();
+      });
+      box.appendChild(h('label', { class: 'hmi-field' }, [h('span', { text: label }), inp]));
+      return inp;
+    }
+    if (node.type === 'text') field('النص', 'text');
+    else field('الاسم', 'label');
+    if (node.type !== 'text') field('العنوان (bind)', 'bind', { ltr: true, placeholder: 'M0.0' });
+    if (node.type === 'bar') { field('أقل قيمة', 'min', { num: true, ltr: true }); field('أكبر قيمة', 'max', { num: true, ltr: true }); }
+    box.appendChild(h('button', {
+      class: 'btn btn-ghost btn-sm', text: 'احذف العنصر', type: 'button',
+      onclick: function () { hmiDelete(node.id); }
+    }));
+  }
+
+  function wireHMIEditor() {
+    var btn = $('#hmi-edit');
+    if (btn) btn.addEventListener('click', function () {
+      hmiEdit = !hmiEdit;
+      btn.textContent = hmiEdit ? 'معاينة' : 'وضع التحرير';
+      btn.classList.toggle('on', hmiEdit);
+      var pal = $('#hmi-palette'), note = $('#hmi-edit-note');
+      if (pal) pal.hidden = !hmiEdit;
+      if (note) note.hidden = !hmiEdit;
+      renderHMI();
+    });
+    var pal = $('#hmi-palette');
+    if (pal) pal.addEventListener('click', function (ev) {
+      var t = ev.target && ev.target.getAttribute('data-add');
+      if (t) hmiAdd(t);
+    });
+  }
+
   function renderHMI() {
     var host = $('#hmi-host');
     if (!host || !state.program) return;
     var screen = state.program.hmi || PlcHMI.defaultScreen(state.program);
-    hmiView = PlcHMI.render(host, screen, rt);
+    if (hmiEdit) {
+      hmiRenderEditor(host, screen);
+      hmiRenderInspector();
+    } else {
+      hmiView = PlcHMI.render(host, screen, rt);
+      hmiRenderInspector();
+    }
     var nameEl = $('#hmi-name');
     if (nameEl) nameEl.textContent = screen.name || 'شاشة المشغّل';
     var bindEl = $('#hmi-bind');
@@ -1960,6 +2112,7 @@
     wireClock();
     initAnalog();
     mbInit();
+    wireHMIEditor();
 
     // كل صورة حالة بترسم، بس مش أكتر من ~٢٠ مرة في الثانية
     rt.onSnap(function () {

@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fonts/fonts.css?v=68">
-<link rel="stylesheet" href="style-v74.css?v=86">
+<link rel="stylesheet" href="style-v75.css?v=88">
 <title>سلم — محاكي PLC</title>
 </head>
 <body>
@@ -370,7 +370,19 @@
         <span class="card-title" id="hmi-name">شاشة المشغّل</span>
         <span class="card-note" id="hmi-bind"></span>
       </div>
+      <div class="hmi-toolbar">
+        <button class="btn btn-ghost btn-sm" id="hmi-edit" type="button">وضع التحرير</button>
+        <span class="hmi-palette" id="hmi-palette" hidden>
+          <button class="btn btn-sm" data-add="button" type="button">+ زرار</button>
+          <button class="btn btn-sm" data-add="lamp" type="button">+ لمبة</button>
+          <button class="btn btn-sm" data-add="numeric" type="button">+ رقم</button>
+          <button class="btn btn-sm" data-add="bar" type="button">+ شريط</button>
+          <button class="btn btn-sm" data-add="text" type="button">+ نص</button>
+        </span>
+        <span class="hmi-edit-note" id="hmi-edit-note" hidden>اسحب العنصر بأي مكان، واضغط عليه تعدّل ربطه</span>
+      </div>
       <div class="hmi-host" id="hmi-host"></div>
+      <div class="hmi-inspector" id="hmi-inspector" hidden></div>
     </div>
     <div class="card">
       <div class="card-head"><span class="card-title">إزاي الشاشة بتكلّم البرنامج</span></div>
@@ -482,6 +494,8 @@
         <li>تعليمات كلمات على MW: MOV و ADD و SUB و MUL و DIV و MOD و NEG و ABS و SQRT.</li>
         <li>تعليمات بت على MW: SHL و SHR و ROL و ROR و WAND و WOR و WXOR و MASK، وSCALE لتحويل إشارة تناظرية.</li>
         <li>مقارنة (CMP) جوه السلم على كلمات MW.</li>
+        <li><b>محرر شاشات بالسحب</b>: تضيف زرار/لمبة/رقم/شريط/نص، تسحبهم بأي مكان، تربط كل عنصر بعنوان،
+          والشاشة بتتحفظ مع البرنامج نفسه — وبترجع زي ما هي بعد إعادة تحميل الصفحة.</li>
         <li><b>محاكي Modbus TCP</b>: خريطة سجلات حقيقية (coils على M وQ، وholding registers على MW)،
           ولوحة ماستر بتقرا وتكتب بـ function codes 01/03/05/06 وبترجّع الرد بالـhex — والقيمة بتتغيّر في البرنامج.
           ده <b>محاكي جوه الصفحة</b>، مش اتصال شبكة بجهاز.</li>
@@ -516,7 +530,7 @@
         <li>مفيش حسابات ولا مشاركة برامج بين الناس (البرنامج على جهازك بس).</li>
         <li>مفيش لغات IEC التانية: Function Block Diagram وSFC وInstruction List (Structured Text موجود وشغال).</li>
         <li>مفيش أنواع مركّبة (UDT/STRUCT) ولا مصفوفات متعددة الأبعاد — المصفوفات أحادية البعد والنصوص موجودة.</li>
-        <li>مفيش محرر شاشات بالسحب — الشاشة بتتولد من البرنامج، وبناء الشاشات باليد في الطريق.</li>
+        <li>محرر الشاشة بيبني أزرار ولمبات وأرقام وشرايط ونصوص بس — مفيش رسومات ولا صور ولا شاشات متعددة لكل برنامج.</li>
 
       </ul>
     </div>
@@ -581,16 +595,16 @@
 <script src="line.js?v=68"></script>
 <script src="bottling-v68.js?v=80"></script>
 <script src="st-v68.js?v=80"></script>
-<script src="sim-v87.js?v=87"></script>
+<script src="sim-v87.js?v=88"></script>
 <script src="programs-v68.js?v=80"></script>
 <script src="xref.js?v=85"></script>
 <script src="modbus.js?v=86"></script>
 <script src="verify.js?v=68"></script>
 <script src="projects.js?v=68"></script>
 <script src="hmi.js?v=68"></script>
-<script src="rt-v87.js?v=87"></script>
+<script src="rt-v88.js?v=88"></script>
 <script src="hall3d-parts-v63.js?v=68"></script>
 <script src="hall3d-v63.js?v=68"></script>
-<script src="app-v68.js?v=87"></script>
+<script src="app-v68.js?v=88"></script>
 </body>
 </html>
