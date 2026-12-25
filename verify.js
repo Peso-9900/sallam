@@ -55,9 +55,23 @@
 
     function check(spec, value) {
       if (typeof spec.acc === 'number') return value === spec.acc;
+      if (typeof spec.gt === 'number') return Number(value) > spec.gt;
+      if (typeof spec.lt === 'number') return Number(value) < spec.lt;
+      if (typeof spec.gte === 'number') return Number(value) >= spec.gte;
+      if (typeof spec.lte === 'number') return Number(value) <= spec.lte;
       if (typeof spec.eq === 'boolean') return value === spec.eq;
       if (typeof spec.eq === 'number') return value === spec.eq;
       return false;
+    }
+
+    // نص المتوقع للعرض: "true" أو ">70" أو "<2" ...
+    function expectedLabel(spec) {
+      if (typeof spec.acc === 'number') return spec.acc;
+      if (typeof spec.gt === 'number') return '>' + spec.gt;
+      if (typeof spec.lt === 'number') return '<' + spec.lt;
+      if (typeof spec.gte === 'number') return '≥' + spec.gte;
+      if (typeof spec.lte === 'number') return '≤' + spec.lte;
+      return spec.eq;
     }
 
     var t = 0;
@@ -71,6 +85,7 @@
           if (!!st.overload !== !!sim.plant.ins.overload) sim.toggleOverload();
         }
         if (st.write) sim.writeBit(st.write.addr, st.write.v);
+        if (st.writeWord) sim.writeWord(st.writeWord.addr, st.writeWord.v);
       });
 
       sim.stepOnce();
@@ -90,7 +105,7 @@
         }
         r.ok = check(r.spec, v);
         r.actual = v;
-        r.expected = r.spec.eq;
+        r.expected = expectedLabel(r.spec);
       });
 
       // فحوصات الفترة
@@ -106,7 +121,7 @@
     windows.forEach(function (w) {
       results.push({
         id: w.id, title: w.title, ok: w.ok, kind: 'window',
-        actual: w.actual, expected: w.spec.eq, at: w.at
+        actual: w.actual, expected: expectedLabel(w.spec), at: w.at
       });
     });
 
