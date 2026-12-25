@@ -138,6 +138,8 @@
     if (errs.length && !opts.quiet) toast(errs[0], true);
 
     rt.load(compileProgram(p));
+    hist = []; histIdx = -1; selRungIdx = -1;
+    pushHist();
     partEls.forEach(function (el) { el.remove(); });
     partEls.clear();
 
