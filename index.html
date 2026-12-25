@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fonts/fonts.css?v=68">
-<link rel="stylesheet" href="style-v90.css?v=120">
+<link rel="stylesheet" href="style-v91.css?v=122">
 <title>سلم — محاكي PLC</title>
 </head>
 <body>
@@ -489,11 +489,13 @@
       <select id="proj-select" class="prog-select"></select>
       <button class="btn btn-amber btn-sm" id="btn-verify" type="button">اختبر برنامجي</button>
       <button class="btn btn-ghost btn-sm" id="btn-load-ref" type="button">حمّل الحل المرجعي</button>
+      <button class="btn btn-ghost btn-sm" id="btn-dl-ref" type="button">نزّل الحل</button>
     </div>
     <div class="card">
       <div class="card-head">
         <span class="card-title" id="proj-name">—</span>
         <span class="stage-chip" id="proj-stage" hidden></span>
+        <span class="card-note" id="proj-progress"></span>
         <span class="card-note" id="verify-summary"></span>
       </div>
       <p class="prog-desc" id="proj-brief"></p>
@@ -645,13 +647,13 @@
 <script src="modbus.js?v=86"></script>
 <script src="fbd.js?v=120"></script>
 <script src="sfc.js?v=120"></script>
-<script src="verify.js?v=121"></script>
-<script src="projects.js?v=121"></script>
+<script src="verify.js?v=122"></script>
+<script src="projects.js?v=122"></script>
 <script src="hmi.js?v=68"></script>
 <script src="rt-v120.js?v=120"></script>
 <script src="hall3d-parts-v63.js?v=68"></script>
 <script src="hall3d-v63.js?v=68"></script>
-<script src="app-v68.js?v=120"></script>
+<script src="app-v68.js?v=122"></script>
 <div class="dlg-back" id="opdlg" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="opdlg-title">
     <div class="dlg-head">

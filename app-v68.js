@@ -2709,6 +2709,8 @@
       if (btn) btn.addEventListener('click', runVerify);
       var refBtn = $('#btn-load-ref');
       if (refBtn) refBtn.addEventListener('click', loadRefSolution);
+      var dlBtn = $('#btn-dl-ref');
+      if (dlBtn) dlBtn.addEventListener('click', downloadRefSolution);
     }
     showProject();
   }
@@ -2722,6 +2724,7 @@
       if (p.stage) { chip.hidden = false; chip.textContent = 'المرحلة ' + p.stage; }
       else chip.hidden = true;
     }
+    renderProgress();
     $('#proj-brief').textContent = p.brief || '';
     var steps = $('#proj-steps');
     steps.innerHTML = '';
@@ -2753,6 +2756,72 @@
     toast('الحل المرجعي اتحمّل — تقدر ترجّع بـCtrl+Z');
   }
 
+  // الحل المرجعي كملف يتنزّل ويتفتح في المحرر
+  function refProgramFor(p) {
+    if (!p || !p.refProgram) return null;
+    return (window.PlcPrograms || []).filter(function (x) { return x.id === p.refProgram; })[0] || null;
+  }
+
+  function downloadRefSolution() {
+    var p = currentProject();
+    var seed = refProgramFor(p);
+    if (!seed) { toast('المشروع ده مفيش له حل مرجعي', true); return; }
+    var prog = JSON.parse(JSON.stringify(seed));
+    prog.id = (p.id || 'project') + '-solution';
+    prog.name = (p.name || 'حل') + ' — الحل المرجعي';
+    var payload = { format: 'sallam-program', version: 2, program: prog, project: p.id, stage: p.stage || 0 };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'sallam-' + (p.id || 'project') + '-solution.json';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast('نزّل الحل: ' + a.download);
+  }
+
+  /* ===== تقدّم المتعلم: المشاريع اللي عدّت محفوظة على الجهاز ===== */
+  var PROGRESS_KEY = 'sallam.progress.v1';
+
+  function readProgress() {
+    try {
+      var raw = window.localStorage ? window.localStorage.getItem(PROGRESS_KEY) : null;
+      var obj = raw ? JSON.parse(raw) : {};
+      return obj && typeof obj === 'object' ? obj : {};
+    } catch (e) { return {}; }
+  }
+
+  function writeProgress(all) {
+    try { window.localStorage.setItem(PROGRESS_KEY, JSON.stringify(all)); } catch (e) {}
+  }
+
+  function markProgress(p, res) {
+    if (!p || !p.id || !res) return;
+    var all = readProgress();
+    var prev = all[p.id] || null;
+    var rec = { passed: res.passed, total: res.total, at: Date.now(), done: !!(prev && prev.done) };
+    if (res.ok) rec.done = true;
+    if (prev && prev.passed > rec.passed && !rec.done) { rec.passed = prev.passed; rec.total = prev.total; }
+    all[p.id] = rec;
+    writeProgress(all);
+    renderProgress();
+  }
+
+  function renderProgress() {
+    var list = window.PlcProjects || [];
+    var all = readProgress();
+    var done = list.filter(function (x) { return all[x.id] && all[x.id].done; }).length;
+    var el = $('#proj-progress');
+    if (el) el.textContent = done ? 'خلصت ' + done + ' من ' + list.length + ' مراحل' : '';
+    var chip = $('#proj-stage');
+    var p = currentProject();
+    if (chip && p && p.stage) {
+      var isDone = !!(all[p.id] && all[p.id].done);
+      chip.className = 'stage-chip' + (isDone ? ' stage-done' : '');
+      chip.textContent = 'المرحلة ' + p.stage + (isDone ? ' ✓' : '');
+    }
+  }
+
   function clearResults() {
     $('#verify-summary').textContent = '';
     $('#verify-results').innerHTML =
@@ -2777,6 +2846,7 @@
     var sum = $('#verify-summary');
     sum.textContent = res.passed + ' من ' + res.total + (res.ok ? ' — كله تمام' : ' — فيه ' + res.failed + ' فشل');
     sum.className = 'card-note ' + (res.ok ? 'vsum-ok' : 'vsum-bad');
+    markProgress(p, res);
 
     var host = $('#verify-results');
     host.innerHTML = '';

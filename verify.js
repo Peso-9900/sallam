@@ -86,6 +86,8 @@
         }
         if (st.write) sim.writeBit(st.write.addr, st.write.v);
         if (st.writeWord) sim.writeWord(st.writeWord.addr, st.writeWord.v);
+        // تغيير حالة المعدة مباشرة (مثال: ننزّل منسوب الخزان عشان نجرب إعادة التعبئة)
+        if (st.plant) { try { Object.assign(sim.plant.state, st.plant); } catch (e) {} }
       });
 
       sim.stepOnce();
