@@ -33,7 +33,7 @@
           var req = { fc: fc, addr: addr };
           if (fc === 1 || fc === 2 || fc === 3 || fc === 4) req.count = third;
           else req.value = third === 0xFF00 ? 1 : third;
-          var res = window.PlcModbus.exec(req, window.PlcModbusIo);
+          var res = window.PlcModbus.exec(req, window.PlcModbusIo());
           var pdu = res.bytes || [fc | 0x80, 1];
           var out = [(f[0] << 8) | f[1], 0, 0, 0, 0, 0, unit];
           out = [f[0], f[1], 0, 0, 0, pdu.length + 1, unit].concat(pdu);
