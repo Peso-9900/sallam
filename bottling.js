@@ -107,6 +107,28 @@
       engine.setWord('MW10', Math.round(plant.state.tankPct));
       engine.setWord('MW11', Math.round(plant.state.fillPct));
       // إشارة تناظرية خام زي مدخل AI حقيقي: ٠..٢٧٦٤٨ (٤..٢٠ مللي أمبير بعد التحويل)
+      // لو مولّد الإشارة شغال، هو اللي بيحدد القراءة (زي ما بتعمل بـ calibrator على المدخل)
+      var gen = engine.analog;
+      if (gen && gen.on) {
+        var mA = Number(gen.mA);
+        if (!isFinite(mA)) mA = 4;
+        if (gen.fault === 'wire') mA = 0;                 // قطع سلك: تحت المدى
+        else if (gen.fault === 'over') mA = 22;           // فوق المدى
+        var raw = (mA - 4) / 16 * 27648;
+        if (gen.fault === 'freeze' && typeof plant._frozenRaw === 'number') {
+          raw = plant._frozenRaw;
+        } else {
+          // تشويش ثابت لكل دورة (بذرة من رقم الدورة) — نفس المدخلات = نفس النتيجة
+          var noise = Number(gen.noise) || 0;
+          if (noise > 0) {
+            var seed = (engine.scanCount * 2654435761) % 1000;
+            raw += (seed / 1000 - 0.5) * 2 * (noise / 100) * 27648;
+          }
+          plant._frozenRaw = raw;
+        }
+        engine.setWord('MW20', Math.max(0, Math.round(raw)));
+        return;
+      }
       engine.setWord('MW20', Math.round(plant.state.tankPct / 100 * 27648));
     };
 

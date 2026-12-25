@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fonts/fonts.css?v=68">
-<link rel="stylesheet" href="style-v69.css?v=69">
+<link rel="stylesheet" href="style-v70.css?v=78">
 <title>سلم — محاكي PLC</title>
 </head>
 <body>
@@ -223,6 +223,41 @@
         <div class="bits-grid" id="bits-grid"></div>
       </div>
 
+      <!-- مولّد الإشارة التناظرية: ٤–٢٠ مللي أمبير + تشويش + أعطال -->
+      <div class="card analog-card">
+        <div class="card-head">
+          <span class="card-title">مولّد الإشارة التناظرية</span>
+          <span class="card-note">مدخل AI — MW20 (٠..٢٧٦٤٨)</span>
+        </div>
+        <div class="analog-body">
+          <label class="an-toggle">
+            <input type="checkbox" id="an-on">
+            <span>المولّد شغال — يستبدل إشارة الخزان الحقيقية</span>
+          </label>
+          <div class="an-row">
+            <span class="an-lbl">الإشارة</span>
+            <input type="range" id="an-ma" min="4" max="20" step="0.1" value="12">
+            <span class="an-val" id="an-ma-val">12.0 mA</span>
+          </div>
+          <div class="an-row">
+            <span class="an-lbl">تشويش</span>
+            <input type="range" id="an-noise" min="0" max="5" step="0.1" value="0">
+            <span class="an-val" id="an-noise-val">0.0 %</span>
+          </div>
+          <div class="an-row">
+            <span class="an-lbl">عطل</span>
+            <select id="an-fault">
+              <option value="none">سليم</option>
+              <option value="wire">قطع سلك (٠ mA)</option>
+              <option value="over">فوق المدى (٢٢ mA)</option>
+              <option value="freeze">إشارة متجمدة</option>
+            </select>
+            <span class="an-val" id="an-raw">MW20 = 13824</span>
+          </div>
+          <p class="an-hint">شغّل المولّد واضبط الإشارة، وشوف برنامج <b>st-analog</b> أو حلقة <b>PID</b> بتقرا إيه — كأنك بتحقن إشارة بـcalibrator على مدخل الوحدة.</p>
+        </div>
+      </div>
+
     </div>
   </section>
 
@@ -417,6 +452,8 @@
         <li>تعليمات كلمات على MW: MOV و ADD و SUB و MUL و DIV و MOD و NEG و ABS و SQRT.</li>
         <li>تعليمات بت على MW: SHL و SHR و ROL و ROR و WAND و WOR و WXOR و MASK، وSCALE لتحويل إشارة تناظرية.</li>
         <li>مقارنة (CMP) جوه السلم على كلمات MW.</li>
+        <li><b>مولّد إشارة تناظرية</b> في تبويب المشغل: تحقن ٤–٢٠ مللي أمبير على المدخل، تزوّد تشويش،
+          وتعمل عطل (قطع سلك، فوق المدى، إشارة متجمدة) — وتشوف البرنامج والحلقة بيقراوا إيه، زي calibrator على مدخل حقيقي.</li>
         <li><b>مصفوفات ونصوص</b> في Structured Text: ARRAY[0..N] OF INT/REAL بفهرسة وحدود متفحّصة،
           وSTRING مع LEN وCONCAT — وبرنامج جاهز بيسجّل آخر ٨ أزازة في مصفوفة (سجل إزاحة) على نفس خط التعبئة.</li>
         <li><b>منطقة أرقام عائمة REAL</b> (MD0–MD63) بحساب عشري حقيقي وقسمة عشرية، مع تحويلات INT/REAL،
@@ -511,7 +548,7 @@
 <script src="verify.js?v=68"></script>
 <script src="projects.js?v=68"></script>
 <script src="hmi.js?v=68"></script>
-<script src="rt-v77.js?v=77"></script>
+<script src="rt-v78.js?v=78"></script>
 <script src="hall3d-parts-v63.js?v=68"></script>
 <script src="hall3d-v63.js?v=68"></script>
 <script src="app-v68.js?v=76"></script>

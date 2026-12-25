@@ -502,6 +502,39 @@
 
   /* ========================== حلقة الواجهة ========================== */
 
+  /* ===== مولّد الإشارة التناظرية ===== */
+  var anCfg = { on: false, mA: 12, noise: 0, fault: 'none' };
+
+  function anPush() {
+    var onEl = $('#an-on'), maEl = $('#an-ma'), noEl = $('#an-noise'), faEl = $('#an-fault');
+    anCfg.on = !!(onEl && onEl.checked);
+    anCfg.mA = maEl ? parseFloat(maEl.value) : 12;
+    anCfg.noise = noEl ? parseFloat(noEl.value) : 0;
+    anCfg.fault = faEl ? faEl.value : 'none';
+    var maVal = $('#an-ma-val'), noVal = $('#an-noise-val');
+    if (maVal) maVal.textContent = anCfg.mA.toFixed(1) + ' mA';
+    if (noVal) noVal.textContent = anCfg.noise.toFixed(1) + ' %';
+    if (rt.setAnalog) rt.setAnalog(anCfg);
+  }
+
+  function initAnalog() {
+    ['#an-on', '#an-ma', '#an-noise', '#an-fault'].forEach(function (sel) {
+      var el = $(sel);
+      if (!el) return;
+      el.addEventListener('input', anPush);
+      el.addEventListener('change', anPush);
+    });
+    anPush();
+  }
+
+  function tickAnalog(snap) {
+    var rawEl = $('#an-raw');
+    if (!rawEl || !snap) return;
+    var raw = typeof snap.rawAnalog === 'number' ? snap.rawAnalog : 0;
+    var mA = 4 + raw / 27648 * 16;
+    rawEl.textContent = 'MW20 = ' + raw + '  (' + mA.toFixed(1) + ' mA)';
+  }
+
   function tickUI() {
     if (!state.program) return;
     var s = rt.snap;
@@ -1723,6 +1756,7 @@
 
     selectProgram(state.activeId);
     wireClock();
+    initAnalog();
 
     // كل صورة حالة بترسم، بس مش أكتر من ~٢٠ مرة في الثانية
     rt.onSnap(function () {
@@ -1730,6 +1764,7 @@
       if (t - lastUI < 45) return;
       lastUI = t;
       tickUI();
+      tickAnalog(rt.snap);
     });
     setInterval(tickUI, 300);
     requestAnimationFrame(rafLoop);

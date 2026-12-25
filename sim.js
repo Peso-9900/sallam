@@ -49,6 +49,7 @@
       budget: 0,
       program: null,
       engine: new Plc.Engine({ scanMs: stepMs }),
+      analog: { on: false, mA: 12, noise: 0, fault: 'none' },
       plantKind: opts.plantKind || 'conveyor',
       plant: null,
       errors: [],
@@ -147,6 +148,14 @@
         case 'overload': sim.toggleOverload(); return true;
         case 'bit': sim.writeBit(m.addr, !!m.v); return true;
         case 'word': sim.writeWord(m.addr, m.v); return true;
+        case 'analog':
+          sim.analog = {
+            on: !!(m.cfg && m.cfg.on),
+            mA: Number(m.cfg && m.cfg.mA) || 4,
+            noise: Number(m.cfg && m.cfg.noise) || 0,
+            fault: (m.cfg && m.cfg.fault) || 'none'
+          };
+          return true;
         case 'step': sim.stepOnce(); return true;
         case 'valve':
           if (sim.plant.override) {
@@ -179,6 +188,7 @@
 
     // دورة مسح واحدة بالترتيب الحقيقي: قراءة المدخلات ← الحل ← كتابة المخرجات ← تحديث الماكينة
     sim.stepOnce = function () {
+      sim.engine.analog = sim.analog;
       sim.plant.readInputs(sim.engine);
       sim.engine.scan(stepMs);
       sim.plant.update(sim.engine, stepMs);
@@ -268,6 +278,8 @@
         counters: counters,
         live: live,
         rungLive: rungLive,
+        analog: sim.analog,
+        rawAnalog: e.getWord ? e.getWord('MW20') : 0,
         plantKind: sim.plantKind,
         bottling: (sim.plantKind === 'bottling' && sim.plant.snapshot) ? sim.plant.snapshot() : null,
         line: (sim.plantKind === 'line' && sim.plant.lineSnapshot) ? sim.plant.lineSnapshot() : null,
