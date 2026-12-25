@@ -1461,6 +1461,8 @@
       inputs[f.key] = inp;
       errs[f.key] = err;
     });
+    var tdesc = (state.program.tagDesc || {})[String(out.addr || '').toUpperCase()] || '';
+    body.appendChild(h('div', { class: 'dlg-hint', text: 'وصف الوسم: ' + (tdesc || '—') }));
     body.appendChild(h('div', { class: 'dlg-hint', text: 'التعليق: ' + (rung.comment || '—') }));
 
     function collect() {
@@ -1557,7 +1559,14 @@
     row.appendChild(ksel);
     row.appendChild(asel);
 
-    if (rung.out.kind === 'TON' || rung.out.kind === 'TOF' || rung.out.kind === 'RTO' || rung.out.kind === 'CTU' || rung.out.kind === 'CTD') {
+    var isBlockKind = ['TON', 'TOF', 'RTO', 'RTR', 'CTU', 'CTD', 'PID'].indexOf(rung.out.kind) !== -1 || Plc.MATH_KINDS.indexOf(rung.out.kind) !== -1;
+    if (isBlockKind) {
+      row.appendChild(h('button', {
+        class: 'mini-btn dlg-open', type: 'button', text: 'المعاملات',
+        onclick: function () { openOperandDialog(rung); }
+      }));
+    }
+    if (!isBlockKind && (rung.out.kind === 'TON' || rung.out.kind === 'TOF' || rung.out.kind === 'RTO' || rung.out.kind === 'CTU' || rung.out.kind === 'CTD')) {
       var isTimer = rung.out.kind !== 'CTU' && rung.out.kind !== 'CTD';
       var pv = h('input', {
         type: 'number', min: isTimer ? '0.1' : '1', step: isTimer ? '0.1' : '1',
@@ -1572,7 +1581,7 @@
       row.appendChild(pv);
     }
 
-    if (Plc.MATH_KINDS.indexOf(rung.out.kind) !== -1) {
+    if (!isBlockKind && Plc.MATH_KINDS.indexOf(rung.out.kind) !== -1) {
       row.appendChild(h('span', { class: 'lbl', text: rung.out.kind === 'MOV' ? 'من' : 'أ' }));
       row.appendChild(operandInput(rung.out, 'a'));
       if (rung.out.kind !== 'MOV') {
@@ -1581,7 +1590,7 @@
       }
     }
 
-    if (rung.out.kind === 'PID') {
+    if (!isBlockKind && rung.out.kind === 'PID') {
       [['PV', 'pv', 'MW10'], ['SP', 'sp', 'MW13']].forEach(function (f) {
         row.appendChild(h('span', { class: 'lbl', text: f[0] }));
         var oi = h('input', {
@@ -1645,7 +1654,62 @@
     row.appendChild(opSel);
     row.appendChild(bIn);
     row.appendChild(h('button', { class: 'icon-btn danger', text: '✕', title: 'حذف', onclick: onDelete }));
+    row.addEventListener('dblclick', function (e) {
+      if (e.target && /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)) return;
+      openCompareDialog(node);
+    });
     return row;
+  }
+
+  function openCompareDialog(node) {
+    var body = $('#opdlg-body');
+    var title = $('#opdlg-title');
+    if (!body) return;
+    title.textContent = 'معاملات المقارنة';
+    body.innerHTML = '';
+    var wrapA = h('div', { class: 'dlg-row' });
+    wrapA.appendChild(h('label', { class: 'dlg-lab', text: 'المعامل الأول' }));
+    var aIn = h('input', { class: 'input', dir: 'ltr', value: String(node.a == null ? 'MW0' : node.a) });
+    wrapA.appendChild(aIn);
+    wrapA.appendChild(h('span', { class: 'dlg-hint', text: 'MW أو رقم' }));
+    var eA = h('span', { class: 'dlg-err', text: '' });
+    wrapA.appendChild(eA);
+    body.appendChild(wrapA);
+    var wrapOp = h('div', { class: 'dlg-row' });
+    wrapOp.appendChild(h('label', { class: 'dlg-lab', text: 'المقارنة' }));
+    var opSel = h('select', { class: 'input' });
+    opSel.innerHTML = ['==', '<>', '>', '>=', '<', '<='].map(function (o) {
+      return '<option value="' + o + '"' + (o === node.op ? ' selected' : '') + '>' + o + '</option>';
+    }).join('');
+    wrapOp.appendChild(opSel);
+    body.appendChild(wrapOp);
+    var wrapB = h('div', { class: 'dlg-row' });
+    wrapB.appendChild(h('label', { class: 'dlg-lab', text: 'المعامل الثاني' }));
+    var bIn = h('input', { class: 'input', dir: 'ltr', value: String(node.b == null ? 0 : node.b) });
+    wrapB.appendChild(bIn);
+    wrapB.appendChild(h('span', { class: 'dlg-hint', text: 'MW أو رقم' }));
+    var eB = h('span', { class: 'dlg-err', text: '' });
+    wrapB.appendChild(eB);
+    body.appendChild(wrapB);
+    var back = $('#opdlg');
+    back.hidden = false;
+    function close() { back.hidden = true; }
+    $('#opdlg-ok').onclick = function () {
+      var a = aIn.value.trim().toUpperCase(), b = bIn.value.trim().toUpperCase();
+      var bad = false;
+      eA.textContent = ''; eB.textContent = '';
+      if (!a) { eA.textContent = 'فاضي'; bad = true; }
+      if (!b) { eB.textContent = 'فاضي'; bad = true; }
+      if (bad) return;
+      node.a = /^-?[0-9]+$/.test(a) ? parseInt(a, 10) : a;
+      node.b = /^-?[0-9]+$/.test(b) ? parseInt(b, 10) : b;
+      node.op = opSel.value;
+      close();
+      changed(); renderEditor();
+      toast('المقارنة اتطبتقت');
+    };
+    $('#opdlg-cancel').onclick = close;
+    $('#opdlg-x').onclick = close;
   }
 
   function defaultAddr(kind) {
@@ -2078,9 +2142,21 @@
           saveStore();
         }
       });
+      var desc = h('input', {
+        class: 'input tag-desc',
+        value: (state.program.tagDesc || {})[key] || '',
+        placeholder: 'وصف الوسم (اختياري)',
+        oninput: function () {
+          state.program.tagDesc = state.program.tagDesc || {};
+          var dv = desc.value.trim();
+          if (dv) state.program.tagDesc[key] = dv; else delete state.program.tagDesc[key];
+          saveStore();
+        }
+      });
       host.appendChild(h('div', { class: 'tag-row' }, [
         h('code', { class: 'tag-addr', text: key }),
-        inp
+        inp,
+        desc
       ]));
     });
   }
