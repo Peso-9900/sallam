@@ -970,10 +970,16 @@
   }
 
   /* ===== تاريخ التعديل: تراجع/إعادة ===== */
-  var hist = [], histIdx = -1, rungClip = null, selRungIdx = -1;
+  var hist = [], histIdx = -1, rungClip = null, selRungIdx = -1, suppressHist = false;
+
+  function updateHistBtns() {
+    var u = $('#btn-undo'), r = $('#btn-redo');
+    if (u) u.disabled = histIdx <= 0;
+    if (r) r.disabled = histIdx >= hist.length - 1;
+  }
 
   function pushHist() {
-    if (!state.program) return;
+    if (suppressHist || !state.program) return;
     var snap;
     try { snap = JSON.stringify(state.program); } catch (e) { return; }
     if (histIdx >= 0 && hist[histIdx] === snap) return;
@@ -981,14 +987,17 @@
     hist.push(snap);
     if (hist.length > 120) hist.shift();
     histIdx = hist.length - 1;
-    var u = $('#btn-undo'), r = $('#btn-redo');
-    if (u) u.disabled = histIdx <= 0;
-    if (r) r.disabled = histIdx >= hist.length - 1;
+    updateHistBtns();
   }
 
   function applySnap(snap) {
     var p;
     try { p = JSON.parse(snap); } catch (e) { return; }
+    suppressHist = true;
+    try { applySnapInner(p); } finally { suppressHist = false; updateHistBtns(); }
+  }
+
+  function applySnapInner(p) {
     var cur = state.program;
     ['name', 'desc', 'rungs', 'tags', 'lang', 'st', 'fbd', 'sfc', 'plant', 'note'].forEach(function (k) {
       if (k in p) cur[k] = p[k]; else delete cur[k];
@@ -1004,6 +1013,7 @@
     if (histIdx <= 0) { toast('مفيش حاجة أتراجع عنها', true); return; }
     histIdx--;
     applySnap(hist[histIdx]);
+    updateHistBtns();
     toast('تراجع');
   }
 
@@ -1011,6 +1021,7 @@
     if (histIdx >= hist.length - 1) { toast('مفيش حاجة تتكرر', true); return; }
     histIdx++;
     applySnap(hist[histIdx]);
+    updateHistBtns();
     toast('إعادة');
   }
 
