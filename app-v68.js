@@ -1503,6 +1503,40 @@
       inputs[f.key] = inp;
       errs[f.key] = err;
     });
+    if (out.kind === 'PID' && window.PlcAutotune && window.PlcSim) {
+      var atRow = h('div', { class: 'dlg-row' });
+      var atBtn = h('button', { class: 'btn btn-sm', type: 'button', text: 'ضبط تلقائي (Relay + ZN)' });
+      var atOut = h('span', { class: 'dlg-hint', text: 'بيشغّل الحلقة بريلاي على المعدة الحقيقية ويقيس Ku وTu، وبعدين يحسب Kp/Ki/Kd.' });
+      atBtn.addEventListener('click', function () {
+        atBtn.disabled = true;
+        atOut.textContent = 'بيشتغل…';
+        setTimeout(function () {
+          try {
+            var prog = compileProgram(state.program);
+            var r = window.PlcAutotune.relay(prog, window.PlcSim.createSim, { totalMs: 60000 });
+            if (!r.ok) { atOut.textContent = 'ماحصلش: ' + r.error; atBtn.disabled = false; return; }
+            out.kp = r.kp; out.ki = r.ki; out.kd = r.kd;
+            if (inputs.kp) inputs.kp.value = String(r.kp);
+            if (inputs.ki) inputs.ki.value = String(r.ki);
+            if (inputs.kd) inputs.kd.value = String(r.kd);
+            var tuned = JSON.parse(JSON.stringify(state.program));
+            window.PlcAutotune.apply(tuned, r);
+            var v = window.PlcAutotune.verifyLoop(tuned, window.PlcSim.createSim, { totalMs: 90000, spTarget: r.spTarget });
+            atOut.textContent = 'Ku=' + r.ku.toFixed(1) + ' · Tu=' + r.tu.toFixed(2) + 'ث · Kp=' + r.kp +
+              ' · Ki=' + r.ki + ' · Kd=' + r.kd + ' — بعد التطبيق: PV=' + v.pvFinal + ' عند SP=' + v.sp +
+              (v.ok ? ' (ثابت جوه ±' + Math.round(v.maxDev) + ')' : ' (لسه مش مستقر)');
+            changed();
+          } catch (e) { atOut.textContent = 'خطأ: ' + e.message; }
+          atBtn.disabled = false;
+        }, 30);
+      });
+      atRow.appendChild(atBtn);
+      body.appendChild(atRow);
+      var hintRow = h('div', { class: 'dlg-row' });
+      hintRow.appendChild(atOut);
+      body.appendChild(hintRow);
+    }
+
     var tdesc = (state.program.tagDesc || {})[String(out.addr || '').toUpperCase()] || '';
     body.appendChild(h('div', { class: 'dlg-hint', text: 'وصف الوسم: ' + (tdesc || '—') }));
     body.appendChild(h('div', { class: 'dlg-hint', text: 'التعليق: ' + (rung.comment || '—') }));
