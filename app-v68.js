@@ -1693,6 +1693,60 @@
     return row;
   }
 
+  function openCompareDialog(node) {
+    var body = $('#opdlg-body');
+    var title = $('#opdlg-title');
+    if (!body) return;
+    title.textContent = 'معاملات المقارنة';
+    body.innerHTML = '';
+    var wrapA = h('div', { class: 'dlg-row' });
+    wrapA.appendChild(h('label', { class: 'dlg-lab', text: 'المعامل الأول' }));
+    var aIn = h('input', { class: 'input', dir: 'ltr', value: String(node.a == null ? 'MW0' : node.a) });
+    wrapA.appendChild(aIn);
+    wrapA.appendChild(h('span', { class: 'dlg-hint', text: 'MW0 إلى MW15 أو رقم' }));
+    var eA = h('span', { class: 'dlg-err', text: '' });
+    wrapA.appendChild(eA);
+    body.appendChild(wrapA);
+    var wrapOp = h('div', { class: 'dlg-row' });
+    wrapOp.appendChild(h('label', { class: 'dlg-lab', text: 'المقارنة' }));
+    var opSel = h('select', { class: 'input' });
+    opSel.innerHTML = ['==', '<>', '>', '>=', '<', '<='].map(function (o) {
+      return '<option value="' + o + '"' + (o === node.op ? ' selected' : '') + '>' + o + '</option>';
+    }).join('');
+    wrapOp.appendChild(opSel);
+    body.appendChild(wrapOp);
+    var wrapB = h('div', { class: 'dlg-row' });
+    wrapB.appendChild(h('label', { class: 'dlg-lab', text: 'المعامل الثاني' }));
+    var bIn = h('input', { class: 'input', dir: 'ltr', value: String(node.b == null ? 0 : node.b) });
+    wrapB.appendChild(bIn);
+    wrapB.appendChild(h('span', { class: 'dlg-hint', text: 'MW0 إلى MW15 أو رقم' }));
+    var eB = h('span', { class: 'dlg-err', text: '' });
+    wrapB.appendChild(eB);
+    body.appendChild(wrapB);
+    var back = $('#opdlg');
+    back.hidden = false;
+    function close() { back.hidden = true; }
+    $('#opdlg-ok').onclick = function () {
+      var a = aIn.value.trim().toUpperCase(), b = bIn.value.trim().toUpperCase();
+      var okOperand = /^(MW(1[0-5]|[0-9])|-?[0-9]+)$/;
+      var bad = false;
+      eA.textContent = ''; eB.textContent = '';
+      if (!a) { eA.textContent = 'فاضي'; bad = true; }
+      else if (!okOperand.test(a)) { eA.textContent = 'لازم MW0..MW15 أو رقم'; bad = true; }
+      if (!b) { eB.textContent = 'فاضي'; bad = true; }
+      else if (!okOperand.test(b)) { eB.textContent = 'لازم MW0..MW15 أو رقم'; bad = true; }
+      if (bad) return;
+      node.a = /^-?[0-9]+$/.test(a) ? parseInt(a, 10) : a;
+      node.b = /^-?[0-9]+$/.test(b) ? parseInt(b, 10) : b;
+      node.op = opSel.value;
+      close();
+      changed(); renderEditor();
+      toast('المقارنة اتطبتقت');
+    };
+    $('#opdlg-cancel').onclick = close;
+    $('#opdlg-x').onclick = close;
+  }
+
   function defaultAddr(kind) {
     if (kind === 'PID') return 'MW12';
     if (Plc.MATH_KINDS.indexOf(kind) !== -1) return 'MW10';
