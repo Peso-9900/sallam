@@ -1097,15 +1097,37 @@
     if (info.el) info.el.classList.add('sel');
   }
 
+  var pendingEl = 'NO';
+
+  function nodeForType(t) {
+    if (t === 'NC') return { id: Plc.newId('c'), kind: 'contact', addr: 'I0.0', type: 'NC' };
+    if (t === 'P' || t === 'N') return { id: Plc.newId('c'), kind: 'edge', addr: 'I0.0', type: t };
+    if (t === 'OR') return makeGroup();
+    if (t === 'CMP') return makeCompare();
+    return makeContact();
+  }
+
+  function setPendingEl(t) {
+    pendingEl = t;
+    var st = $('#pal-state');
+    if (st) {
+      st.hidden = false;
+      st.textContent = 'وضع الإدراج: ' + ({ NO: 'تلامس مفتوح', NC: 'تلامس مقفول', P: 'حافة صاعدة', N: 'حافة هابطة', OR: 'تفريع OR', CMP: 'مقارنة' }[t] || t) + ' — اضغط على أي + في الرنق';
+    }
+    $$('.pal-btn').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-el') === t); });
+    $$('.ins-slot').forEach(function (b) { b.classList.add('armed'); });
+  }
+
   function insertBar(nodes, i) {
-    return h('button', {
-      class: 'ins-slot', type: 'button', text: '+', title: 'إدراج تلامس هنا',
+    var bar = h('button', {
+      class: 'ins-slot armed', type: 'button', text: '+', title: 'إدراج هنا',
       onclick: function (e) {
         e.stopPropagation();
-        nodes.splice(i, 0, makeContact());
+        nodes.splice(i, 0, nodeForType(pendingEl));
         changed(); renderEditor();
       }
     });
+    return bar;
   }
 
   function cloneNode(n) {
@@ -1835,6 +1857,9 @@
     if (ml && !ml._w) { ml._w = 1; ml.addEventListener('click', function () { setEditorMode('ladder'); }); }
     if (ms && !ms._w) { ms._w = 1; ms.addEventListener('click', function () { setEditorMode('st'); }); }
 
+    $$('.pal-btn').forEach(function (b) {
+      b.addEventListener('click', function () { setPendingEl(b.getAttribute('data-el')); });
+    });
     var bu = $('#btn-undo'), br = $('#btn-redo');
     if (bu) bu.addEventListener('click', undoEdit);
     if (br) br.addEventListener('click', redoEdit);
