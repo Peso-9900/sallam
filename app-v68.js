@@ -970,7 +970,7 @@
   }
 
   /* ===== تاريخ التعديل: تراجع/إعادة ===== */
-  var hist = [], histIdx = -1, rungClip = null, selRungIdx = -1, suppressHist = false;
+  var hist = [], histIdx = -1, rungClip = null, nodeClip = null, selRungIdx = -1, suppressHist = false;
 
   function updateHistBtns() {
     var u = $('#btn-undo'), r = $('#btn-redo');
@@ -1106,6 +1106,15 @@
         changed(); renderEditor();
       }
     });
+  }
+
+  function cloneNode(n) {
+    var c = JSON.parse(JSON.stringify(n));
+    (function reid(x) {
+      x.id = Plc.newId(x.kind === 'group' ? 'g' : 'c');
+      if (x.branches) x.branches.forEach(function (br) { br.forEach(reid); });
+    })(c);
+    return c;
   }
 
   function cloneRung(rung) {
@@ -1838,11 +1847,25 @@
         if (k === 'z') { e.preventDefault(); if (e.shiftKey) redoEdit(); else undoEdit(); }
         else if (k === 'y') { e.preventDefault(); redoEdit(); }
         else if (k === 'c') {
-          if (selRungIdx >= 0 && state.program.rungs[selRungIdx]) {
+          if (selEl && selEl.nodes && selEl.nodes[selEl.index]) {
+            nodeClip = JSON.stringify(selEl.nodes[selEl.index]);
+            rungClip = null;
+            toast('العنصر اتنسخ');
+          } else if (selRungIdx >= 0 && state.program.rungs[selRungIdx]) {
             rungClip = JSON.stringify(state.program.rungs[selRungIdx]);
+            nodeClip = null;
             toast('الرنق اتنسخ');
           }
         } else if (k === 'v') {
+          if (nodeClip) {
+            e.preventDefault();
+            var target = selEl && selEl.nodes ? selEl.nodes : (selRungIdx >= 0 ? state.program.rungs[selRungIdx].nodes : state.program.rungs[0].nodes);
+            var atE = selEl && selEl.nodes ? selEl.index + 1 : target.length;
+            target.splice(atE, 0, cloneNode(JSON.parse(nodeClip)));
+            changed(); renderEditor();
+            toast('العنصر اتلزق');
+            return;
+          }
           if (!rungClip) return;
           e.preventDefault();
           var copy = cloneRung(JSON.parse(rungClip));
@@ -1851,6 +1874,18 @@
           selRungIdx = at;
           changed(); renderEditor();
           toast('الرنق اتلزق');
+        } else if (k === 'd') {
+          e.preventDefault();
+          if (selEl && selEl.nodes && selEl.nodes[selEl.index]) {
+            selEl.nodes.splice(selEl.index + 1, 0, cloneNode(selEl.nodes[selEl.index]));
+            changed(); renderEditor();
+            toast('العنصر اتكرر');
+          } else if (selRungIdx >= 0 && state.program.rungs[selRungIdx]) {
+            state.program.rungs.splice(selRungIdx + 1, 0, cloneRung(state.program.rungs[selRungIdx]));
+            selRungIdx = selRungIdx + 1;
+            changed(); renderEditor();
+            toast('الرنق اتكرر');
+          }
         }
       });
     }
