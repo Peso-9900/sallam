@@ -89,8 +89,17 @@
     if (stored && Array.isArray(stored.programs) && stored.programs.length) {
       state.programs = stored.programs;
       seeds.forEach(function (s) {
-        var exists = state.programs.some(function (p) { return p.id === s.id; });
-        if (!exists) state.programs.push(clean(s));
+        var mine = state.programs.filter(function (p) { return p.id === s.id; })[0];
+        if (!mine) { state.programs.push(clean(s)); return; }
+        if (s.tags) {
+          mine.tags = mine.tags || {};
+          Object.keys(s.tags).forEach(function (k) {
+            if (!mine.tags[k]) mine.tags[k] = s.tags[k];
+          });
+        }
+        if (!mine.desc && s.desc) mine.desc = s.desc;
+        if (!mine.note && s.note) mine.note = s.note;
+        if ((!mine.uses || !mine.uses.length) && s.uses) mine.uses = s.uses.slice();
       });
       state.activeId = stored.active;
     } else {
