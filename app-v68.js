@@ -1065,10 +1065,48 @@
     saveStore();
   }
 
+  function addrOk(v, isOut) {
+    var a = String(v || '').trim().toUpperCase();
+    if (!a) return false;
+    if (/^(I|Q|M)[0-3]\.[0-7]$/.test(a)) return isOut ? !/^I/.test(a) : true;
+    if (/^(T|C)[1-4](\.[A-Z]{2})?$/.test(a)) return true;
+    if (/^MW(1[0-5]|[0-9])$/.test(a)) return true;
+    return false;
+  }
+
+  function refreshAddrList() {
+    var dl = $('#addr-list');
+    if (!dl) return;
+    var set = {};
+    try {
+      collectAddrs(state.program).forEach(function (x) { set[String(x.addr).toUpperCase()] = 1; });
+    } catch (e) {}
+    ['I0.0', 'I0.1', 'I0.2', 'I0.3', 'I0.4', 'Q0.0', 'Q0.1', 'Q0.2', 'Q0.3', 'M0.0', 'M0.1', 'M1.0', 'T1', 'C1', 'MW10', 'MW13'].forEach(function (a) { set[a] = 1; });
+    dl.innerHTML = Object.keys(set).sort().map(function (a) { return '<option value="' + a + '"></option>'; }).join('');
+  }
+
+  function addrInput(value, isOut, onCommit) {
+    var inp = h('input', { class: 'input addr-in', dir: 'ltr', list: 'addr-list', value: value || '', placeholder: isOut ? 'Q0.1' : 'I0.0' });
+    var err = h('span', { class: 'addr-err', text: '' });
+    function check() {
+      var ok = addrOk(inp.value, isOut);
+      inp.classList.toggle('bad', !ok);
+      err.textContent = ok ? '' : 'عنوان مش معروف';
+      return ok;
+    }
+    inp.addEventListener('input', check);
+    inp.addEventListener('change', function () {
+      check();
+      onCommit(inp.value.trim().toUpperCase());
+    });
+    check();
+    return h('span', { class: 'addr-wrap' }, [inp, err]);
+  }
+
   function contactRow(node, onDelete) {
     var row = h('div', { class: 'contact-row' });
-    var s = sel(CONTACT_ADDRS, node.addr, function () {
-      node.addr = s.value;
+    var s = addrInput(node.addr, false, function (v) {
+      node.addr = v;
       changed();
     });
     var tg = h('button', {
@@ -1295,19 +1333,7 @@
             }));
           }
           bd.appendChild(head);
-          branch.forEach(function (cn, ci) {
-            bd.appendChild(insertBar(branch, ci));
-            var crow = contactRow(cn, function () {
-              branch.splice(ci, 1);
-              changed(); renderEditor();
-            });
-            crow.addEventListener('pointerdown', function (e) {
-              if (e.target && /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)) return;
-              startPtrDrag({ type: 'move', nodes: branch, index: ci }, e);
-            });
-            bd.appendChild(crow);
-          });
-          bd.appendChild(insertBar(branch, branch.length));
+          buildSlots(branch, rung, bd);
           bd.appendChild(h('button', {
             class: 'mini-btn', text: '+ تلامس في الفرع',
             onclick: function () { branch.push(makeContact()); changed(); renderEditor(); }
@@ -1380,8 +1406,8 @@
       : (rung.out.kind === 'RES' || rung.out.kind === 'RTR') ? RES_ADDRS
       : (Plc.MATH_KINDS.indexOf(rung.out.kind) !== -1 || rung.out.kind === 'PID') ? WORD_ADDRS : BIT_ADDRS;
 
-    var asel = sel(list, rung.out.addr, function () {
-      rung.out.addr = asel.value;
+    var asel = addrInput(rung.out.addr, true, function (v) {
+      rung.out.addr = v;
       changed(); renderEditor();
     });
 
@@ -1879,6 +1905,7 @@
     });
 
     renderTags();
+    refreshAddrList();
 
     liveRefs.slice(refStart).forEach(function (r) { r._pv = true; });
     valueRefs.slice(valStart).forEach(function (r) { r._pv = true; });

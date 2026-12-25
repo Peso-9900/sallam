@@ -1,6 +1,6 @@
 /* سَلَّم — Service Worker
    التطبيق كله بيتخزّن على الجهاز، فبيشتغل من غير نت بعد أول فتحة. */
-const VERSION = 'sallam-v110';
+const VERSION = 'sallam-v111';
 const ASSETS = [
   './',
   './index.html',
@@ -8,7 +8,7 @@ const ASSETS = [
   './icons/icon-192.png',
   './icons/icon.svg',
   './fonts/fonts.css',
-  './style-v84.css',
+  './style-v85.css',
   './vendor/three.min.js',
   './vendor/OrbitControls.js',
   './vendor/RGBELoader.js',
@@ -21,7 +21,7 @@ const ASSETS = [
   './bottling-v68.js',
   './st-v68.js',
   './sim-v87.js',
-  './worker-v110.js',
+  './worker-v111.js',
   './programs-v68.js',
   './xref.js',
   './modbus.js',
@@ -30,7 +30,7 @@ const ASSETS = [
   './verify.js',
   './projects.js',
   './hmi.js',
-  './rt-v110.js',
+  './rt-v111.js',
   './hall3d-parts-v63.js',
   './hall3d-v63.js',
   './app-v68.js',
