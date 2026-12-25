@@ -46,6 +46,7 @@
     var samples = [];
     var relayState = hi;
     var lastSwitch = 0;
+    var switchTimes = [];
     var minHalf = opts.minHalfPeriodMs || 400;
 
     for (var t = 0; t <= totalMs; t += stepMs) {
@@ -65,7 +66,7 @@
         if (pv < sp - hyst) want = hi;
         else if (pv > sp + hyst) want = lo;
         // أقل مدة بين تبديلتين: من غيرها الريلاي بيترعش كل دورة وبيقرا ضوضاء مش ديناميكا
-        if (want !== relayState && (t - lastSwitch) >= minHalf) { relayState = want; lastSwitch = t; }
+        if (want !== relayState && (t - lastSwitch) >= minHalf) { relayState = want; lastSwitch = t; switchTimes.push(t); }
         engine.setWord(outAddr, Math.round(relayState));
       }
       sim.stepOnce();
@@ -73,25 +74,21 @@
     }
     if (samples.length < 50) return { ok: false, error: 'مفيش عيّنات كفاية' };
 
-    // نلاقي القمم (max/min) في الـ PV ونحسب السعة والدورة
-    var peaks = [], troughs = [];
-    for (var i = 2; i < samples.length - 2; i++) {
-      var a = samples[i - 1].pv, b = samples[i].pv, c = samples[i + 1].pv;
-      if (b > a && b >= c) peaks.push(samples[i]);
-      if (b < a && b <= c) troughs.push(samples[i]);
-    }
-    if (peaks.length < 2 || troughs.length < 2) {
-      return { ok: false, error: 'الحلقة ماحصلتش اهتزاز واضح — جرّب مدى أكبر للريلاي أو وقت أطول' };
-    }
-    var lastPeaks = peaks.slice(-3), lastTroughs = troughs.slice(-3);
-    var amp = 0, cnt = 0;
-    var n = Math.min(lastPeaks.length, lastTroughs.length);
-    for (var k = 0; k < n; k++) { amp += Math.abs(lastPeaks[k].pv - lastTroughs[k].pv) / 2; cnt++; }
-    amp = amp / Math.max(1, cnt);
-    var periods = [];
-    for (var p = 1; p < lastPeaks.length; p++) periods.push(lastPeaks[p].t - lastPeaks[p - 1].t);
-    var tu = periods.length ? periods.reduce(function (x, y) { return x + y; }, 0) / periods.length / 1000 : 0;
-    if (!(amp > 0.05) || !(tu > 0.2)) {
+    // تحليل بالاعتماد على لحظات تبديل الريلاي نفسها (أدق من قمم الضوضاء):
+    // الدورة = ضعف متوسط الزمن بين تبديلتين، والسعة = نصف مدى الـPV في آخر دورتين
+    var switches = switchTimes.slice(-5);
+    if (switches.length < 3) return { ok: false, error: 'الريلاي مابدّلش كفاية — جرّب وقت أطول أو مدى أكبر' };
+    var halfs = [];
+    for (var q = 1; q < switches.length; q++) halfs.push(switches[q] - switches[q - 1]);
+    var halfAvg = halfs.reduce(function (x, y) { return x + y; }, 0) / halfs.length;
+    var tu = (2 * halfAvg) / 1000;
+    var winStart = switches[0];
+    var tail = samples.filter(function (smp) { return smp.t >= winStart; });
+    if (tail.length < 10) return { ok: false, error: 'مفيش عيّنات كفاية بعد التبديلات' };
+    var maxPv = Math.max.apply(null, tail.map(function (x) { return x.pv; }));
+    var minPv = Math.min.apply(null, tail.map(function (x) { return x.pv; }));
+    var amp = (maxPv - minPv) / 2;
+    if (!(amp > 0.2) || !(tu > 0.2)) {
       return { ok: false, error: 'الاهتزاز ضعيف أو مش منتظم (a=' + amp.toFixed(2) + '، Tu=' + tu.toFixed(2) + 'ث)' };
     }
     var ku = (4 * d) / (Math.PI * amp);
@@ -104,7 +101,7 @@
       ok: true, method: 'relay (Ziegler–Nichols)',
       ku: ku, tu: tu, amp: amp, relayStep: d, spTarget: opts.spTarget,
       kp: round(kp), ki: round(ki), kd: round(kd),
-      cycles: lastPeaks.length, samples: samples.length
+      cycles: switches.length, samples: samples.length
     };
   }
 
