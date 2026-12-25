@@ -1256,6 +1256,7 @@
   function editorMode() {
     if (state.editorMode) return state.editorMode;
     if (state.program && state.program.lang === 'FBD') return 'fbd';
+    if (state.program && state.program.lang === 'SFC') return 'sfc';
     return (state.program && state.program.st) ? 'st' : 'ladder';
   }
 
@@ -1264,6 +1265,10 @@
     if (c.lang === 'FBD' && c.fbd && window.PlcFBD) {
       var res = window.PlcFBD.toLadder(c.fbd);
       c.rungs = res.rungs;
+    }
+    if (c.lang === 'SFC' && c.sfc && window.PlcSFC) {
+      var sres = window.PlcSFC.toLadder(c.sfc);
+      c.rungs = sres.rungs;
     }
     return c;
   }
@@ -1380,6 +1385,113 @@
     });
   }
 
+  /* ===== SFC ===== */
+  function sfcProgram() {
+    if (!state.program.sfc) {
+      state.program.sfc = window.PlcSFC ? window.PlcSFC.empty()
+        : { start: 'I0.0', steps: [{ id: 's1', name: 'الخطوة ١', bit: 'M10.0', initial: true, actions: [], next: '' }], transitions: [] };
+    }
+    if (!state.program.sfc.start) state.program.sfc.start = 'I0.0';
+    return state.program.sfc;
+  }
+
+  function parseActions(str) {
+    return String(str || '').split(',').map(function (x) {
+      var t = x.trim().toUpperCase();
+      if (!t) return null;
+      var parts = t.split(':');
+      return { addr: parts[0].trim(), type: (parts[1] || 'N').trim() };
+    }).filter(Boolean);
+  }
+
+  function fmtActions(list) {
+    return (list || []).map(function (a) { return a.addr + ':' + (a.type || 'N'); }).join(', ');
+  }
+
+  function sfcSync() {
+    var prog = sfcProgram();
+    prog.transitions = [];
+    prog.steps.forEach(function (st, i) {
+      st.initial = i === 0;
+      if (i < prog.steps.length - 1) {
+        prog.transitions.push({ id: 't' + (i + 1), cond: String(st.next || '').trim().toUpperCase() });
+      }
+    });
+  }
+
+  function applySFC() {
+    var prog = sfcProgram();
+    sfcSync();
+    var box = $('#ed-sfc-errors');
+    var res = window.PlcSFC ? window.PlcSFC.toLadder(prog) : { errors: ['محرك SFC مش محمّل'], rungs: [] };
+    if (box) {
+      box.innerHTML = '';
+      res.errors.slice(0, 6).forEach(function (m) { box.appendChild(h('div', { class: 'st-err', text: m })); });
+      if (!res.errors.length) box.appendChild(h('div', { class: 'st-ok', text: 'التسلسل سليم — ' + res.rungs.length + ' رنق بيتنفّذوا مع دورة المسح.' }));
+    }
+    state.program.lang = 'SFC';
+    state.program.st = '';
+    state.program.rungs = res.rungs;
+    Plc.indexNodes(state.program);
+    rt.load(compileProgram(state.program));
+    saveStore();
+  }
+
+  function sfcField(label, value, placeholder, onchange, extra) {
+    var box = h('div', { class: 'fbd-field' });
+    box.appendChild(h('span', { class: 'fbd-lab', text: label }));
+    var inp = h('input', Object.assign({ class: 'input', dir: 'ltr', value: value || '', placeholder: placeholder }, extra || {}));
+    inp.addEventListener('change', function () { onchange(inp.value); });
+    box.appendChild(inp);
+    return box;
+  }
+
+  function renderSFC() {
+    var host = $('#sfc-steps');
+    if (!host) return;
+    var prog = sfcProgram();
+    host.innerHTML = '';
+    prog.steps.forEach(function (st, i) {
+      var row = h('div', { class: 'sfc-step', dir: 'ltr' });
+      row.appendChild(h('span', { class: 'sfc-num', text: String(i + 1) }));
+
+      row.appendChild(sfcField('بيت الخطوة', st.bit, 'M10.0', function (v) { st.bit = v.trim().toUpperCase(); applySFC(); renderSFC(); }));
+
+      var nameBox = h('div', { class: 'fbd-field' });
+      nameBox.appendChild(h('span', { class: 'fbd-lab', text: 'اسم الخطوة' }));
+      var nameInp = h('input', { class: 'input sfc-name', value: st.name || '', placeholder: 'استنى أزازة' });
+      nameInp.addEventListener('change', function () { st.name = nameInp.value; applySFC(); });
+      nameBox.appendChild(nameInp);
+      row.appendChild(nameBox);
+
+      row.appendChild(sfcField('الأفعال', fmtActions(st.actions), 'Q0.1:N, Q0.0:S', function (v) { st.actions = parseActions(v); applySFC(); }));
+
+      if (i < prog.steps.length - 1) {
+        row.appendChild(sfcField('الانتقال للخطوة ' + (i + 2), st.next, 'I0.3', function (v) { st.next = v.trim().toUpperCase(); applySFC(); renderSFC(); }));
+      } else {
+        row.appendChild(h('span', { class: 'sfc-last', text: 'آخر خطوة' }));
+      }
+
+      row.appendChild(h('button', {
+        class: 'icon-btn danger', text: '✕', title: 'حذف الخطوة', type: 'button',
+        onclick: function () { prog.steps.splice(i, 1); applySFC(); renderSFC(); }
+      }));
+      host.appendChild(row);
+    });
+
+    if (!prog.steps.length) {
+      host.appendChild(h('p', { class: 'hint', text: 'مفيش خطوات. ضيف خطوة، أو ابدأ من مثال: ' }));
+      host.appendChild(h('button', {
+        class: 'btn btn-ghost btn-sm', text: 'مثال تعبئة — ٣ خطوات', type: 'button',
+        onclick: function () {
+          state.program.sfc = window.PlcSFC.exampleFill();
+          state.program.sfc.steps.forEach(function (st, i) { if (i < 2) st.next = state.program.sfc.transitions[i].cond; });
+          applySFC(); renderSFC();
+        }
+      }));
+    }
+  }
+
   function renderEditor() {
     if (!state.program) return;
     // نفضّي مراجع المعاينة القديمة قبل ما نعيد بناء المحرر
@@ -1392,8 +1504,11 @@
     $('#ed-desc').value = state.program.desc || '';
     fitDesc();
     var mode = editorMode();
-    var ladderBtn = $('#ed-mode-ladder'), stBtn = $('#ed-mode-st'), fbdBtn = $('#ed-mode-fbd');
-    var stWrap = $('#ed-st-wrap'), fbdWrap = $('#ed-fbd-wrap'), rungsHost = $('#rungs-editor'), addRung = $('#btn-add-rung');
+    var ladderBtn = $('#ed-mode-ladder'), stBtn = $('#ed-mode-st'), fbdBtn = $('#ed-mode-fbd'), sfcBtn = $('#ed-mode-sfc');
+    var stWrap = $('#ed-st-wrap'), fbdWrap = $('#ed-fbd-wrap'), sfcWrap = $('#ed-sfc-wrap'), rungsHost = $('#rungs-editor'), addRung = $('#btn-add-rung');
+    if (sfcBtn) sfcBtn.classList.toggle('on', mode === 'sfc');
+    if (sfcWrap) sfcWrap.hidden = mode !== 'sfc';
+    if (mode === 'sfc') renderSFC();
     if (ladderBtn) ladderBtn.classList.toggle('on', mode === 'ladder');
     if (stBtn) stBtn.classList.toggle('on', mode === 'st');
     if (fbdBtn) fbdBtn.classList.toggle('on', mode === 'fbd');
@@ -1523,6 +1638,22 @@
       state.program.lang = 'FBD';
       applyFBD();
       renderEditor();
+    });
+    var msfc = $('#ed-mode-sfc');
+    if (msfc) msfc.addEventListener('click', function () {
+      state.editorMode = 'sfc';
+      state.program.lang = 'SFC';
+      state.program.st = '';
+      sfcProgram();
+      applySFC();
+      renderEditor();
+    });
+    var addStep = $('#btn-add-step');
+    if (addStep) addStep.addEventListener('click', function () {
+      var prog = sfcProgram();
+      var n = prog.steps.length;
+      prog.steps.push({ id: 's' + (n + 1), name: 'خطوة ' + (n + 1), bit: 'M1.' + n, actions: [], next: '' });
+      applySFC(); renderSFC();
     });
     var addBlock = $('#btn-add-block');
     if (addBlock) addBlock.addEventListener('click', function () {

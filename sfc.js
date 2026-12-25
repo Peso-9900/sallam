@@ -21,7 +21,7 @@
     return {
       start: 'I0.0',
       steps: [
-        { id: 's1', name: 'الخطوة ١', bit: 'M10.0', initial: true, actions: [] }
+        { id: 's1', name: 'الخطوة ١', bit: 'M1.0', initial: true, actions: [] }
       ],
       transitions: []
     };
@@ -92,9 +92,9 @@
     return {
       start: 'I0.0',
       steps: [
-        { id: 's1', name: 'استنى أزازة', bit: 'M10.0', initial: true, actions: [] },
-        { id: 's2', name: 'افتح الصمام', bit: 'M10.1', actions: [{ addr: 'Q0.1', type: 'N' }] },
-        { id: 's3', name: 'اقفل وامشي', bit: 'M10.2', actions: [{ addr: 'Q0.0', type: 'N' }] }
+        { id: 's1', name: 'استنى أزازة', bit: 'M1.0', initial: true, actions: [{ addr: 'Q0.0', type: 'S' }] },
+        { id: 's2', name: 'افتح الصمام', bit: 'M1.1', actions: [{ addr: 'Q0.0', type: 'R' }, { addr: 'Q0.1', type: 'N' }] },
+        { id: 's3', name: 'اقفل وامشي', bit: 'M1.2', actions: [{ addr: 'Q0.0', type: 'S' }] }
       ],
       transitions: [
         { id: 't1', cond: 'I0.3' },

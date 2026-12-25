@@ -8,7 +8,7 @@ function ok(n, c, x) { if (c) { pass++; console.log('  ✓ ' + n); } else { fail
 const seq = SFC.exampleFill();
 const ladder = SFC.toLadder(seq);
 ok('التسلسل بيتحول من غير أخطاء', ladder.errors.length === 0, ladder.errors);
-ok('٥ رنقات: ٣ خطوات + فعلين', ladder.rungs.length === 5, ladder.rungs.length);
+ok('٧ رنقات: ٣ خطوات + ٤ أفعال', ladder.rungs.length === 7, ladder.rungs.length);
 
 const prog = { id: 't', name: 't', rungs: ladder.rungs, uses: [], tags: {} };
 const sim = PlcSim.createSim({ stepMs: 20 });
@@ -17,24 +17,26 @@ sim.setRunning(false);
 const bit = a => sim.engine.getBit(a);
 
 sim.stepOnce();
-ok('قبل التشغيل: مفيش خطوة شغالة', bit('M10.0') === false && bit('M10.1') === false);
+ok('قبل التشغيل: مفيش خطوة شغالة', bit('M1.0') === false && bit('M1.1') === false);
 
-sim.command({ t: 'force', addr: 'I0.0', v: 1 }); sim.stepOnce();
-ok('زرار التشغيل بيفعّل الخطوة ١', bit('M10.0') === true);
+sim.command({ t: 'force', addr: 'I0.0', v: 1 }); sim.stepOnce(); sim.stepOnce();
+ok('زرار التشغيل بيفعّل الخطوة ١', bit('M1.0') === true);
+ok('الخطوة ١ بتشغّل سير النقل Q0.0', bit('Q0.0') === true);
 sim.command({ t: 'force', addr: 'I0.0', v: 0 }); sim.stepOnce();
-ok('الخطوة ١ بتفضل شغالة بعد ما تسيب الزرار', bit('M10.0') === true);
+ok('الخطوة ١ بتفضل شغالة بعد ما تسيب الزرار', bit('M1.0') === true);
 
 sim.command({ t: 'force', addr: 'I0.3', v: 1 }); sim.stepOnce(); sim.stepOnce();
-ok('الانتقال ١ بينقل للخطوة ٢', bit('M10.1') === true && bit('M10.0') === false);
+ok('الانتقال ١ بينقل للخطوة ٢', bit('M1.1') === true && bit('M1.0') === false);
+ok('السير بيقف في الخطوة ٢', bit('Q0.0') === false);
 ok('فعل الخطوة ٢ بيفتح صمام التعبئة Q0.1', bit('Q0.1') === true);
 
 sim.command({ t: 'force', addr: 'I0.4', v: 1 }); sim.stepOnce(); sim.stepOnce();
-ok('الانتقال ٢ بينقل للخطوة ٣', bit('M10.2') === true && bit('M10.1') === false);
+ok('الانتقال ٢ بينقل للخطوة ٣', bit('M1.2') === true && bit('M1.1') === false);
 ok('صمام التعبئة بيتقفل في الخطوة ٣', bit('Q0.1') === false);
 ok('سير النقل بيشتغل في الخطوة ٣', bit('Q0.0') === true);
 
 ok('تسلسل من غير خطوات بيرجع خطأ', SFC.toLadder({ steps: [] }).errors.length > 0);
-ok('خطوتين ابتدائيين بيرجع خطأ', SFC.toLadder({ start: 'I0.0', steps: [{ bit: 'M10.0', initial: true }, { bit: 'M10.1', initial: true }], transitions: [{ cond: 'I0.3' }] }).errors.length > 0);
+ok('خطوتين ابتدائيين بيرجع خطأ', SFC.toLadder({ start: 'I0.0', steps: [{ bit: 'M1.0', initial: true }, { bit: 'M1.1', initial: true }], transitions: [{ cond: 'I0.3' }] }).errors.length > 0);
 
 console.log('\n' + (fail ? 'فشل: ' + fail : 'نجح: ' + pass));
 process.exit(fail ? 1 : 0);
