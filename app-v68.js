@@ -874,6 +874,7 @@
     $('#editor-status').style.color = errs.length ? '#ff8b8e' : '';
     renderLadders();
     renderBits();
+    renderIoTable();
     $('#ladder-title').textContent = state.program.name;
     $('#ladder-desc').textContent = state.program.desc || '';
     $('#ladder-note').textContent = state.program.note || '';
