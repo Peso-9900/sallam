@@ -151,7 +151,7 @@
 
     renderLadders();
     renderBits();
-    renderTags();
+    renderIoTable();
     applyPlantLabels(p);
     if (state.tab === 'editor') renderEditor();
     if (state.tab === 'hmi') renderHMI();
@@ -567,8 +567,8 @@
     return 'bit';
   }
 
-  function renderTags() {
-    var box = $('#tags-table');
+  function renderIoTable() {
+    var box = $('#io-tags');
     if (!box || !state.program) return;
     var prog = state.program;
     var watch = watchList();
@@ -595,39 +595,39 @@
       var kind = kindOfAddr(addr);
       var name = (prog.tags && prog.tags[addr]) || '';
       var pinned = watch.indexOf(addr) >= 0;
-      var row = h('div', { class: 'tag-row' + (pinned ? ' pinned' : '') });
+      var row = h('div', { class: 'io-row' + (pinned ? ' pinned' : '') });
       row.appendChild(h('button', {
-        class: 'tag-star' + (pinned ? ' on' : ''), text: pinned ? '★' : '☆', title: 'ثبّت في المراقبة',
+        class: 'io-star' + (pinned ? ' on' : ''), text: pinned ? '★' : '☆', title: 'ثبّت في المراقبة',
         onclick: function () { watchToggle(addr); }
       }));
-      row.appendChild(h('span', { class: 'tag-name', text: name || '—' }));
-      row.appendChild(h('span', { class: 'tag-addr', text: addr }));
-      var val = h('span', { class: 'tag-val', text: tagValueText(addr, kind) });
+      row.appendChild(h('span', { class: 'io-name', text: name || '—' }));
+      row.appendChild(h('span', { class: 'io-addr', text: addr }));
+      var val = h('span', { class: 'io-val', text: tagValueText(addr, kind) });
       row.appendChild(val);
       if (/^I\d+\.[0-7]$/.test(addr)) {
-        var fWrap = h('span', { class: 'tag-force' });
+        var fWrap = h('span', { class: 'io-force' });
         [['١', 1], ['٠', 0], ['تلقائي', null]].forEach(function (p) {
           fWrap.appendChild(h('button', {
-            class: 'tag-fbtn', text: p[0], title: 'فرض ' + addr,
+            class: 'io-fbtn', text: p[0], title: 'فرض ' + addr,
             onclick: function () { if (rt.setForce) rt.setForce(addr, p[1]); }
           }));
         });
         row.appendChild(fWrap);
       }
       box.appendChild(row);
-      tagRows.push({ el: row, addr: addr, kind: kind, valEl: val, forceWrap: row.querySelector('.tag-force') });
+      tagRows.push({ el: row, addr: addr, kind: kind, valEl: val, forceWrap: row.querySelector('.io-force') });
     });
-    if (!rows.length) box.appendChild(h('div', { class: 'tag-empty', text: 'البرنامج مش بيستخدم عناوين.' }));
+    if (!rows.length) box.appendChild(h('div', { class: 'io-empty', text: 'البرنامج مش بيستخدم عناوين.' }));
   }
 
-  function tickTags(snap) {
+  function tickIoTable(snap) {
     if (!tagRows.length || !snap) return;
     var forces = snap.forces || {};
     tagRows.forEach(function (r) {
       if (r.valEl) r.valEl.textContent = tagValueText(r.addr, r.kind);
       if (r.forceWrap) {
         var f = forces[r.addr];
-        var btns = r.forceWrap.querySelectorAll('.tag-fbtn');
+        var btns = r.forceWrap.querySelectorAll('.io-fbtn');
         if (btns.length === 3) {
           btns[0].classList.toggle('on', f === 1);
           btns[1].classList.toggle('on', f === 0);
@@ -1868,7 +1868,7 @@
       lastUI = t;
       tickUI();
       tickAnalog(rt.snap);
-      tickTags(rt.snap);
+      tickIoTable(rt.snap);
     });
     setInterval(tickUI, 300);
     requestAnimationFrame(rafLoop);

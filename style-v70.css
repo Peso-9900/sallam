@@ -1384,18 +1384,19 @@ body.capture .plant3d-canvas { border-radius: 0 !important; }
 .an-val { font-size: 12px; color: #e7edf4; min-width: 96px; text-align: left; direction: ltr; font-variant-numeric: tabular-nums; }
 .an-hint { margin: 2px 0 0; font-size: 12px; color: #7d8794; line-height: 1.7; }
 
-/* ===== tags table ===== */
-.tags-card { margin-top: 12px; }
-.tags-table { display: flex; flex-direction: column; gap: 4px; }
-.tag-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; background: #14191f; }
-.tag-row.pinned { background: #1a2028; box-shadow: inset 2px 0 0 #f5a524; }
-.tag-row.forced { background: #241d12; }
-.tag-star { background: none; border: 0; color: #5c6673; font-size: 14px; cursor: pointer; padding: 0 2px; }
-.tag-star.on { color: #f5a524; }
-.tag-name { flex: 1; font-size: 12px; color: #c8d2dd; }
-.tag-addr { font-size: 11px; color: #7d8794; direction: ltr; min-width: 46px; }
-.tag-val { font-size: 12px; color: #e7edf4; min-width: 54px; text-align: left; direction: ltr; font-variant-numeric: tabular-nums; }
-.tag-force { display: flex; gap: 3px; }
-.tag-fbtn { background: #1d242c; border: 1px solid #2c333c; color: #9aa5b1; font-size: 11px; border-radius: 4px; padding: 2px 6px; cursor: pointer; font-family: inherit; }
-.tag-fbtn.on { background: #f5a524; border-color: #f5a524; color: #16191d; }
-.tag-empty { font-size: 12px; color: #7d8794; }
+
+/* ===== io tag table ===== */
+.io-card { margin-top: 12px; }
+.io-table { display: flex; flex-direction: column; gap: 4px; }
+.io-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; background: #14191f; }
+.io-row.pinned { background: #1a2028; box-shadow: inset 2px 0 0 #f5a524; }
+.io-row.forced { background: #241d12; }
+.io-star { background: none; border: 0; color: #5c6673; font-size: 14px; cursor: pointer; padding: 0 2px; }
+.io-star.on { color: #f5a524; }
+.io-name { flex: 1; font-size: 12px; color: #c8d2dd; }
+.io-addr { font-size: 11px; color: #7d8794; direction: ltr; min-width: 46px; }
+.io-val { font-size: 12px; color: #e7edf4; min-width: 54px; text-align: left; direction: ltr; font-variant-numeric: tabular-nums; }
+.io-force { display: flex; gap: 3px; }
+.io-fbtn { background: #1d242c; border: 1px solid #2c333c; color: #9aa5b1; font-size: 11px; border-radius: 4px; padding: 2px 6px; cursor: pointer; font-family: inherit; }
+.io-fbtn.on { background: #f5a524; border-color: #f5a524; color: #16191d; }
+.io-empty { font-size: 12px; color: #7d8794; }
