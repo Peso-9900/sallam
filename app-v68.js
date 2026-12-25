@@ -693,6 +693,9 @@
   /* ===== محاكي Modbus ===== */
   var mbMapRows = [];
 
+  // الواجهة بتاعة الاتصال الحقيقي بتستخدم نفس ربط الذاكرة (قناة الاختبار الداخلية)
+  window.PlcModbusIo = function () { return mbIo(); };
+
   function mbIo() {
     return {
       getBit: function (a) { return rt.bit(a) ? 1 : 0; },

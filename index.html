@@ -253,6 +253,39 @@
         <div class="mb-map" id="mb-map"></div>
       </div>
 
+      <!-- اتصال حقيقي: Modbus TCP عبر جسر WebSocket، أو RTU عبر Web Serial -->
+      <div class="card mb-card">
+        <div class="card-head">
+          <span class="card-title">اتصال حقيقي — Modbus TCP / RTU</span>
+          <span class="card-note" id="mbr-state">غير متصل</span>
+        </div>
+        <p class="an-hint">المتصفح مابيفتحش TCP خام، فالطرق الحقيقية اتنين:
+          <b>جسر WebSocket</b> على جهازك بيوصّل TCP للجهاز (سطر أوامر واحد، والسكربت في <code>bridge/</code>)،
+          أو <b>Web Serial</b> على محوّل USB-RS485 من غير أي جسر. الإطارات هنا Modbus حقيقية — MBAP+PDU للـTCP،
+          وRTU بCRC للـسيريال.</p>
+        <div class="mb-client">
+          <select id="mbr-mode" class="input">
+            <option value="loop">اختبار الإطارات داخل الصفحة (مش جهاز)</option>
+            <option value="ws">جسر WebSocket → جهاز Modbus TCP</option>
+            <option value="serial">Web Serial → USB-RS485 (RTU)</option>
+          </select>
+          <input id="mbr-url" class="input" value="ws://127.0.0.1:8765" title="عنوان الجسر">
+          <input id="mbr-unit" class="input mb-num" type="number" min="0" value="1" title="Unit / Slave id">
+          <button class="btn btn-sm" id="mbr-connect" type="button">اتصال</button>
+          <button class="btn btn-ghost btn-sm" id="mbr-close" type="button">فصل</button>
+        </div>
+        <div class="mb-client">
+          <select id="mbr-fc" class="input"></select>
+          <input id="mbr-addr" class="input mb-num" type="number" min="0" value="0" title="العنوان">
+          <input id="mbr-val" class="input mb-num" type="number" min="0" value="1" title="العدد أو القيمة">
+          <button class="btn btn-sm" id="mbr-read" type="button">قراءة</button>
+          <button class="btn btn-sm" id="mbr-write" type="button">كتابة</button>
+        </div>
+        <div class="mb-resp" id="mbr-out">—</div>
+        <pre class="mb-resp" id="mbr-hex" style="white-space:pre-wrap;direction:ltr;text-align:left;margin-top:6px"></pre>
+        <p class="an-hint" id="mbr-hint"></p>
+      </div>
+
       <!-- مولّد الإشارة التناظرية: ٤–٢٠ مللي أمبير + تشويش + أعطال -->
       <div class="card analog-card">
         <div class="card-head">
@@ -562,6 +595,9 @@
           ونفس الذاكرة (I/Q/M/MW/T/C) ونفس المؤقتات والعدادات. مدعوم فيه: IF/ELSIF/ELSE، CASE، FOR…TO…BY،
           WHILE، REPEAT…UNTIL، EXIT، بلوكات TON/TOF/CTU/CTD/R_TRIG/F_TRIG/RS/SR، ودوال RST/SET/ABS/MIN/MAX/LIMIT،
           والأخطاء بتظهر بالعربي برقم السطر.</li>
+        <li><b>Modbus حقيقي</b>: إطارات Modbus TCP (MBAP+PDU) وModbus RTU بCRC محسوبة في الصفحة،
+          على قناتين حقيقيتين: جسر WebSocket بيوصّل TCP لجهاز على الشبكة، أو Web Serial على USB-RS485 من غير جسر.
+          والحالة مابتقولش «متصل» غير لما القناة تفتح فعلاً وترد.</li>
         <li><b>مسار تعليمي ٧ مراحل</b>: من قفل التشغيل الذاتي لحد خط التعبئة الكامل، كل مشروع ببرنامج مرجعي
           تحمّله في المحرر أو تنزّله كملف JSON، والفحص بيشغّل برنامجك على سيناريو حقيقي ويقيس سلوك المخارج
           (مش شكل الكود). المشروع اللي بيعدّي بيتحفظ على جهازك، وشارة المرحلة بتبقى ✓.</li>
@@ -574,8 +610,9 @@
     <div class="card">
       <div class="card-head"><span class="card-title">اللي لسه مش موجود</span></div>
       <ul class="feat-list feat-off">
-        <li>مفيش اتصال شبكة حقيقي: محاكي Modbus بيشتغل جوه الصفحة على خريطة سجلات، مش socket لجهاز،
-          ومفيش OPC UA ولا أي جهاز فعلي — الماكينة افتراضية بالكامل.</li>
+        <li>المتصفح مابيفتحش TCP خام: الاتصال بجهاز Modbus TCP حقيقي محتاج جسر صغير تشغّله بنفسك
+          (<code>bridge/sallam-modbus-bridge.js</code>)، وModbus RTU محتاج محوّل USB-RS485 وWeb Serial.
+          مفيش OPC UA، ومفيش اتصال مباشر من غير واحد من الاتنين.</li>
         <li>مفيش حسابات ولا مشاركة برامج بين الناس (البرنامج على جهازك بس).</li>
         <li>مفيش Instruction List (السلم وStructured Text وFBD وSFC موجودين وشغالين).</li>
         <li>مفيش أنواع مركّبة (UDT/STRUCT) ولا مصفوفات متعددة الأبعاد — المصفوفات أحادية البعد والنصوص موجودة.</li>
@@ -647,6 +684,7 @@
 <script src="sim-v87.js?v=120"></script>
 <script src="programs-v68.js?v=124"></script>
 <script src="xref.js?v=85"></script>
+<script src="modbus-real.js?v=125"></script>
 <script src="modbus.js?v=86"></script>
 <script src="fbd.js?v=120"></script>
 <script src="sfc.js?v=120"></script>
@@ -656,7 +694,8 @@
 <script src="rt-v120.js?v=120"></script>
 <script src="hall3d-parts-v63.js?v=68"></script>
 <script src="hall3d-v63.js?v=68"></script>
-<script src="app-v68.js?v=124"></script>
+<script src="app-v68.js?v=125"></script>
+<script src="modbus-real-ui.js?v=125"></script>
 <div class="dlg-back" id="opdlg" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="opdlg-title">
     <div class="dlg-head">
