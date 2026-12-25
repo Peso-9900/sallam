@@ -1,6 +1,6 @@
 /* سَلَّم — Service Worker
    التطبيق كله بيتخزّن على الجهاز، فبيشتغل من غير نت بعد أول فتحة. */
-const VERSION = 'sallam-v136';
+const VERSION = 'sallam-v137';
 const ASSETS = [
   './',
   './index.html',
@@ -21,7 +21,7 @@ const ASSETS = [
   './bottling-v68.js',
   './st-v68.js',
   './sim-v87.js',
-  './worker-v120.js',
+  './worker-v137.js',
   './programs-v68.js',
   './xref.js',
   './modbus.js',

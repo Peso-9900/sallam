@@ -55,7 +55,7 @@
     var workerOk = false;
     if (typeof Worker !== 'undefined' && !opts.forceInline) {
       try {
-        var w = new Worker(opts.workerUrl || 'worker-v120.js');
+        var w = new Worker(opts.workerUrl || 'worker-v137.js');
         w.onmessage = function (ev) {
           var d = ev.data || {};
           if (d.t === 'ready') {

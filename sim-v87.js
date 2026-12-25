@@ -335,6 +335,10 @@
           fan: s.fan ? 1 : 0, lamp: s.lamp ? 1 : 0,
           ins: { start: pl.ins.start ? 1 : 0, stop: pl.ins.stop ? 1 : 0, overload: pl.ins.overload ? 1 : 0, reset: pl.ins.reset ? 1 : 0, sensor: pl.ins.sensor ? 1 : 0 },
           overloadTrips: s.overloadTrips,
+          estop: !!s.estop,
+          outOpen: (s.outOpen || []).slice(),
+          outShort: (s.outShort || []).slice(),
+          faultEvents: s.faultEvents || 0,
           timeMs: pl.timeMs
         }
       };
