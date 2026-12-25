@@ -258,6 +258,8 @@
           if (pw && !(up in wordsUsed)) wordsUsed[up] = 1;
         };
         (sim.program.uses || []).forEach(addWord);
+        // خريطة Modbus بتعرض MW0..MW15، فلازم يكونوا في اللقطة
+        for (var mw = 0; mw < 16; mw++) addWord('MW' + mw);
         if (sim.program.st) {
           var mwRe = /\bMW(\d+)\b/gi, mwM;
           while ((mwM = mwRe.exec(sim.program.st))) addWord('MW' + mwM[1]);
