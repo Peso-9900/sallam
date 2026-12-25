@@ -1119,29 +1119,49 @@
   }
 
   var dragCtx = null;
+  var EL_LABEL = { NO: 'تلامس مفتوح', NC: 'تلامس مقفول', P: 'حافة صاعدة', N: 'حافة هابطة', OR: 'تفريع OR', CMP: 'مقارنة' };
 
-  function wireDropTarget(bar, nodes, i) {
-    bar.addEventListener('dragover', function (e) {
-      if (!dragCtx) return;
-      e.preventDefault();
-      bar.classList.add('drop-hover');
-    });
-    bar.addEventListener('dragleave', function () { bar.classList.remove('drop-hover'); });
-    bar.addEventListener('drop', function (e) {
-      e.preventDefault();
-      bar.classList.remove('drop-hover');
-      if (!dragCtx) return;
-      if (dragCtx.type === 'el') {
-        nodes.splice(i, 0, nodeForType(dragCtx.elType));
-      } else if (dragCtx.type === 'move' && dragCtx.nodes && dragCtx.nodes[dragCtx.index]) {
-        var node = dragCtx.nodes[dragCtx.index];
-        dragCtx.nodes.splice(dragCtx.index, 1);
-        var to = (dragCtx.nodes === nodes && dragCtx.index < i) ? i - 1 : i;
-        nodes.splice(to, 0, node);
-      }
-      dragCtx = null;
-      changed(); renderEditor();
-    });
+  function applyDrop(nodes, i) {
+    if (!dragCtx) return false;
+    if (dragCtx.type === 'el') {
+      nodes.splice(i, 0, nodeForType(dragCtx.elType));
+    } else if (dragCtx.type === 'move' && dragCtx.nodes && dragCtx.nodes[dragCtx.index]) {
+      var node = dragCtx.nodes[dragCtx.index];
+      dragCtx.nodes.splice(dragCtx.index, 1);
+      var to = (dragCtx.nodes === nodes && dragCtx.index < i) ? i - 1 : i;
+      nodes.splice(to, 0, node);
+    } else { return false; }
+    dragCtx = null;
+    changed(); renderEditor();
+    return true;
+  }
+
+  /* سحب بالمؤشر — بيشتغل بالماوس واللمس، مش محتاج HTML5 drag */
+  function startPtrDrag(ctx, ev) {
+    ev.preventDefault();
+    dragCtx = ctx;
+    var ghost = h('div', { class: 'drag-ghost', text: EL_LABEL[ctx.elType] || (ctx.type === 'move' ? 'نقل عنصر' : 'عنصر') });
+    document.body.appendChild(ghost);
+    function place(x, y) { ghost.style.left = (x + 12) + 'px'; ghost.style.top = (y + 8) + 'px'; }
+    place(ev.clientX, ev.clientY);
+    function onMove(e2) {
+      place(e2.clientX, e2.clientY);
+      var el = document.elementFromPoint(e2.clientX, e2.clientY);
+      var over = el && el.closest ? el.closest('.ins-slot') : null;
+      $$('.ins-slot').forEach(function (b) { b.classList.toggle('drop-hover', b === over); });
+    }
+    function onUp(e2) {
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      ghost.remove();
+      var el = document.elementFromPoint(e2.clientX, e2.clientY);
+      var bar = el && el.closest ? el.closest('.ins-slot') : null;
+      $$('.ins-slot').forEach(function (b) { b.classList.remove('drop-hover'); });
+      if (bar && bar._doDrop) bar._doDrop();
+      else dragCtx = null;
+    }
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
   }
 
   function insertBar(nodes, i) {
@@ -1153,7 +1173,10 @@
         changed(); renderEditor();
       }
     });
-    wireDropTarget(bar, nodes, i);
+    bar._doDrop = function () { return applyDrop(nodes, i); };
+    bar.addEventListener('dragover', function (e) { if (dragCtx) { e.preventDefault(); bar.classList.add('drop-hover'); } });
+    bar.addEventListener('dragleave', function () { bar.classList.remove('drop-hover'); });
+    bar.addEventListener('drop', function (e) { e.preventDefault(); bar.classList.remove('drop-hover'); bar._doDrop(); });
     return bar;
   }
 
@@ -1185,11 +1208,9 @@
       var slot = h('div', { class: 'slot' });
       var grip = h('span', { class: 'drag-grip', text: '\u2807', title: 'اسحب العنصر لنقله' });
       grip.setAttribute('draggable', 'true');
-      grip.addEventListener('dragstart', function (e) {
-        dragCtx = { type: 'move', nodes: nodes, index: i };
-        try { e.dataTransfer.setData('text/plain', 'move'); e.dataTransfer.effectAllowed = 'move'; } catch (err) {}
+      grip.addEventListener('pointerdown', function (e) {
+        startPtrDrag({ type: 'move', nodes: nodes, index: i }, e);
       });
-      grip.addEventListener('dragend', function () { dragCtx = null; });
       slot.appendChild(grip);
       slot.addEventListener('click', function (e) {
         if (e.target && /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)) return;
@@ -1895,12 +1916,9 @@
 
     $$('.pal-btn').forEach(function (b) {
       b.addEventListener('click', function () { setPendingEl(b.getAttribute('data-el')); });
-      b.setAttribute('draggable', 'true');
-      b.addEventListener('dragstart', function (e) {
-        dragCtx = { type: 'el', elType: b.getAttribute('data-el') };
-        try { e.dataTransfer.setData('text/plain', b.getAttribute('data-el')); e.dataTransfer.effectAllowed = 'copy'; } catch (err) {}
+      b.addEventListener('pointerdown', function (e) {
+        startPtrDrag({ type: 'el', elType: b.getAttribute('data-el') }, e);
       });
-      b.addEventListener('dragend', function () { dragCtx = null; });
     });
     var bu = $('#btn-undo'), br = $('#btn-redo');
     if (bu) bu.addEventListener('click', undoEdit);
