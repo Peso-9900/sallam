@@ -241,6 +241,19 @@
       }
 
       var words = {};
+      // كلمات برنامج ST و"uses" لازم تبان في اللوحة زي كلمات السلم
+      if (sim.program) {
+        var addWord = function (addr) {
+          var up = String(addr).toUpperCase();
+          var pw = Plc.parseWord(up);
+          if (pw && !(up in wordsUsed)) wordsUsed[up] = 1;
+        };
+        (sim.program.uses || []).forEach(addWord);
+        if (sim.program.st) {
+          var mwRe = /\bMW(\d+)\b/gi, mwM;
+          while ((mwM = mwRe.exec(sim.program.st))) addWord('MW' + mwM[1]);
+        }
+      }
       for (var w in wordsUsed) {
         var wp = Plc.parseWord(w);
         if (wp) words[w] = e.words[wp.index];
