@@ -352,6 +352,19 @@
     return g2;
   }
 
+  function rungAddrs(rung) {
+    var out = [];
+    (function walk(nodes) {
+      (nodes || []).forEach(function (n) {
+        if (!n) return;
+        if (n.addr) out.push(String(n.addr).toUpperCase());
+        if (n.branches) n.branches.forEach(walk);
+      });
+    })(rung.nodes);
+    if (rung.out && rung.out.addr) out.push(String(rung.out.addr).toUpperCase());
+    return out;
+  }
+
   function renderLadder(container, program) {
     if (!container || !program) return;
     var html = '';
@@ -378,8 +391,17 @@
       svg += body.svg;
       svg += '</svg>';
 
+      var descLine = '';
+      try {
+        var seenD = {};
+        rungAddrs(rung).forEach(function (a) {
+          var d = (program.tagDesc || {})[a];
+          if (d && !seenD[a]) { seenD[a] = 1; descLine += (descLine ? ' · ' : '') + a + ' — ' + d; }
+        });
+      } catch (e) {}
       html += '<div class="rung">' +
         '<div class="rung-comment"><span class="rung-no">' + (idx + 1) + '</span><span>' + esc(rung.comment || '') + '</span></div>' +
+        (descLine ? '<div class="rung-desc">' + esc(descLine) + '</div>' : '') +
         svg + '</div>';
     });
 
@@ -1496,6 +1518,19 @@
       var r = collect();
       if (r.bad) return;
       var v = r.vals;
+      if (v.addr) {
+        var want = null, msg = '';
+        if (out.kind === 'TON' || out.kind === 'TOF' || out.kind === 'RTO' || out.kind === 'RTR') { want = /^T[1-4]$/; msg = 'المؤقت لازم يكون T1 إلى T4'; }
+        else if (out.kind === 'CTU' || out.kind === 'CTD') { want = /^C[1-3]$/; msg = 'العداد لازم يكون C1 إلى C3'; }
+        else if (out.kind === 'RES') { want = /^(C[1-3]|T[1-4]|M[0-3]|Q[0-3]\.[0-7])$/; msg = 'التصفير بيتكتب على C أو T أو M أو Q'; }
+        else if (out.kind === 'PID' || Plc.MATH_KINDS.indexOf(out.kind) !== -1) { want = /^MW(1[0-5]|[0-9])$/; msg = 'ناتج الحساب أو PID لازم يكون MW0 إلى MW15'; }
+        else { want = /^(Q|M)[0-3]\.[0-7]$/; msg = 'الملف بيتكتب على Q أو M (مثال Q0.1)'; }
+        if (want && !want.test(v.addr)) {
+          if (inputs.addr) inputs.addr.classList.add('bad');
+          if (errs.addr) errs.addr.textContent = msg;
+          return;
+        }
+      }
       Object.keys(v).forEach(function (k) {
         if (k === 'preset') {
           out.preset = (out.kind === 'CTU' || out.kind === 'CTD') ? Math.round(v[k]) : Math.round(v[k] * 1000);
@@ -1643,73 +1678,19 @@
 
   function compareRow(node, onDelete) {
     var row = h('div', { class: 'contact-row cmp-row' });
-    var aIn = operandInput(node, 'a');
-    var opSel = h('select', { class: 'op-sel', onchange: function () { node.op = opSel.value; changed(); } });
-    opSel.innerHTML = ['==', '<>', '>', '>=', '<', '<='].map(function (o) {
-      return '<option value="' + o + '"' + (o === node.op ? ' selected' : '') + '>' + o + '</option>';
-    }).join('');
-    var bIn = operandInput(node, 'b');
+    var summary = h('span', { class: 'cmp-sum', dir: 'ltr', text: String(node.a) + ' ' + node.op + ' ' + String(node.b) });
     row.appendChild(h('span', { class: 'lbl', text: 'لو' }));
-    row.appendChild(aIn);
-    row.appendChild(opSel);
-    row.appendChild(bIn);
+    row.appendChild(summary);
+    row.appendChild(h('button', {
+      class: 'mini-btn dlg-open', type: 'button', text: 'المعاملات',
+      onclick: function () { openCompareDialog(node); }
+    }));
     row.appendChild(h('button', { class: 'icon-btn danger', text: '✕', title: 'حذف', onclick: onDelete }));
     row.addEventListener('dblclick', function (e) {
       if (e.target && /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)) return;
       openCompareDialog(node);
     });
     return row;
-  }
-
-  function openCompareDialog(node) {
-    var body = $('#opdlg-body');
-    var title = $('#opdlg-title');
-    if (!body) return;
-    title.textContent = 'معاملات المقارنة';
-    body.innerHTML = '';
-    var wrapA = h('div', { class: 'dlg-row' });
-    wrapA.appendChild(h('label', { class: 'dlg-lab', text: 'المعامل الأول' }));
-    var aIn = h('input', { class: 'input', dir: 'ltr', value: String(node.a == null ? 'MW0' : node.a) });
-    wrapA.appendChild(aIn);
-    wrapA.appendChild(h('span', { class: 'dlg-hint', text: 'MW أو رقم' }));
-    var eA = h('span', { class: 'dlg-err', text: '' });
-    wrapA.appendChild(eA);
-    body.appendChild(wrapA);
-    var wrapOp = h('div', { class: 'dlg-row' });
-    wrapOp.appendChild(h('label', { class: 'dlg-lab', text: 'المقارنة' }));
-    var opSel = h('select', { class: 'input' });
-    opSel.innerHTML = ['==', '<>', '>', '>=', '<', '<='].map(function (o) {
-      return '<option value="' + o + '"' + (o === node.op ? ' selected' : '') + '>' + o + '</option>';
-    }).join('');
-    wrapOp.appendChild(opSel);
-    body.appendChild(wrapOp);
-    var wrapB = h('div', { class: 'dlg-row' });
-    wrapB.appendChild(h('label', { class: 'dlg-lab', text: 'المعامل الثاني' }));
-    var bIn = h('input', { class: 'input', dir: 'ltr', value: String(node.b == null ? 0 : node.b) });
-    wrapB.appendChild(bIn);
-    wrapB.appendChild(h('span', { class: 'dlg-hint', text: 'MW أو رقم' }));
-    var eB = h('span', { class: 'dlg-err', text: '' });
-    wrapB.appendChild(eB);
-    body.appendChild(wrapB);
-    var back = $('#opdlg');
-    back.hidden = false;
-    function close() { back.hidden = true; }
-    $('#opdlg-ok').onclick = function () {
-      var a = aIn.value.trim().toUpperCase(), b = bIn.value.trim().toUpperCase();
-      var bad = false;
-      eA.textContent = ''; eB.textContent = '';
-      if (!a) { eA.textContent = 'فاضي'; bad = true; }
-      if (!b) { eB.textContent = 'فاضي'; bad = true; }
-      if (bad) return;
-      node.a = /^-?[0-9]+$/.test(a) ? parseInt(a, 10) : a;
-      node.b = /^-?[0-9]+$/.test(b) ? parseInt(b, 10) : b;
-      node.op = opSel.value;
-      close();
-      changed(); renderEditor();
-      toast('المقارنة اتطبتقت');
-    };
-    $('#opdlg-cancel').onclick = close;
-    $('#opdlg-x').onclick = close;
   }
 
   function defaultAddr(kind) {
