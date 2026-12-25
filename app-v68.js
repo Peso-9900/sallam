@@ -1023,9 +1023,53 @@
     return { id: Plc.newId('g'), kind: 'group', branches: [[makeContact()]] };
   }
 
+  /* ===== تحديد عنصر وإدراج في مكانه (أساس التحرير) ===== */
+  var selEl = null;
+
+  function clearSel() {
+    if (selEl && selEl.el) selEl.el.classList.remove('sel');
+    selEl = null;
+  }
+
+  function selectEl(info) {
+    if (selEl && selEl.el === info.el) return;
+    clearSel();
+    selEl = info;
+    if (info.el) info.el.classList.add('sel');
+  }
+
+  function insertBar(nodes, i) {
+    return h('button', {
+      class: 'ins-slot', type: 'button', text: '+', title: 'إدراج تلامس هنا',
+      onclick: function (e) {
+        e.stopPropagation();
+        nodes.splice(i, 0, makeContact());
+        changed(); renderEditor();
+      }
+    });
+  }
+
+  function cloneRung(rung) {
+    var copy = JSON.parse(JSON.stringify(rung));
+    copy.id = Plc.newId('r');
+    (function reid(ns) {
+      (ns || []).forEach(function (n) {
+        n.id = Plc.newId(n.kind === 'group' ? 'g' : 'c');
+        if (n.branches) n.branches.forEach(reid);
+      });
+    })(copy.nodes);
+    if (copy.out) copy.out.id = Plc.newId('o');
+    return copy;
+  }
+
   function buildSlots(nodes, rung, container) {
     nodes.forEach(function (node, i) {
+      container.appendChild(insertBar(nodes, i));
       var slot = h('div', { class: 'slot' });
+      slot.addEventListener('click', function (e) {
+        if (e.target && /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)) return;
+        selectEl({ nodes: nodes, index: i, el: slot });
+      });
 
       if (node.kind === 'contact' || node.kind === 'edge') {
         slot.appendChild(contactRow(node, function () {
@@ -1091,6 +1135,8 @@
       container.appendChild(slot);
     });
 
+    container.appendChild(insertBar(nodes, nodes.length));
+
     if (!nodes.length) {
       container.appendChild(h('button', {
         class: 'mini-btn', text: '+ أول تلامس في الرنق',
@@ -1101,6 +1147,10 @@
 
   function buildOutRow(rung) {
     var row = h('div', { class: 'out-row' });
+    row.addEventListener('click', function (e) {
+      if (e.target && /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)) return;
+      selectEl({ out: true, rung: rung, el: row });
+    });
     var kinds = [['coil', 'ملف ( )'], ['set', 'SET'], ['reset', 'RESET'], ['TON', 'مؤقت TON'], ['TOF', 'مؤقت TOF'], ['RTO', 'مؤقت حافظ RTO'], ['RTR', 'تصفير RTO'], ['CTU', 'عداد CTU'], ['CTD', 'عداد تنازلي CTD'], ['RES', 'تصفير RES'], ['ONS', 'نبضة ONS'], ['OSF', 'نبضة هبوط OSF'],
       ['MOV', 'إسناد MOV'], ['ADD', 'جمع ADD'], ['SUB', 'طرح SUB'], ['MUL', 'ضرب MUL'], ['DIV', 'قسمة DIV'],
       ['MOD', 'باقي MOD'], ['NEG', 'سالب NEG'], ['ABS', 'مطلق ABS'], ['SQRT', 'جذر SQRT'],
@@ -1561,6 +1611,42 @@
         h('span', { class: 'rung-ed-num', text: String(idx + 1) }),
         cmt,
         h('button', {
+          class: 'mini-btn', text: '↑', title: 'طلّع الرنق فوق',
+          onclick: function () {
+            if (idx === 0) return;
+            var rs = state.program.rungs;
+            var t = rs[idx - 1]; rs[idx - 1] = rs[idx]; rs[idx] = t;
+            changed(); renderEditor();
+          }
+        }),
+        h('button', {
+          class: 'mini-btn', text: '↓', title: 'نزّل الرنق تحت',
+          onclick: function () {
+            var rs = state.program.rungs;
+            if (idx >= rs.length - 1) return;
+            var t = rs[idx + 1]; rs[idx + 1] = rs[idx]; rs[idx] = t;
+            changed(); renderEditor();
+          }
+        }),
+        h('button', {
+          class: 'mini-btn', text: '＋ فوق', title: 'رنق جديد فوق ده',
+          onclick: function () {
+            state.program.rungs.splice(idx, 0, {
+              id: Plc.newId('r'), comment: '', nodes: [makeContact()],
+              out: { id: Plc.newId('o'), kind: 'coil', addr: 'Q0.0' }
+            });
+            changed(); renderEditor();
+          }
+        }),
+        h('button', {
+          class: 'mini-btn', text: '⧉', title: 'تكرار الرنق',
+          onclick: function () {
+            state.program.rungs.splice(idx + 1, 0, cloneRung(rung));
+            changed(); renderEditor();
+            toast('الرنق اتكرر');
+          }
+        }),
+        h('button', {
           class: 'icon-btn danger', text: '✕', title: 'حذف الرنق',
           onclick: function () {
             if (state.program.rungs.length <= 1) { toast('البرنامج لازم يكون فيه رنق واحد على الأقل', true); return; }
@@ -1674,6 +1760,23 @@
     });
     if (ml && !ml._w) { ml._w = 1; ml.addEventListener('click', function () { setEditorMode('ladder'); }); }
     if (ms && !ms._w) { ms._w = 1; ms.addEventListener('click', function () { setEditorMode('st'); }); }
+
+    if (!document._delWired) {
+      document._delWired = 1;
+      document.addEventListener('keydown', function (e) {
+        if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+        if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+        if (!selEl) return;
+        e.preventDefault();
+        if (selEl.out) { toast('المخرج بيتغيّر من القايمة، مينفعش يتمسح', true); return; }
+        if (selEl.nodes && selEl.nodes[selEl.index]) {
+          selEl.nodes.splice(selEl.index, 1);
+          clearSel();
+          changed(); renderEditor();
+          toast('العنصر اتحذف');
+        }
+      });
+    }
 
     $('#btn-add-rung').addEventListener('click', function () {
       state.program.rungs.push({
