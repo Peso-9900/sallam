@@ -967,6 +967,51 @@
     return s;
   }
 
+  /* ===== تاريخ التعديل: تراجع/إعادة ===== */
+  var hist = [], histIdx = -1, rungClip = null, selRungIdx = -1;
+
+  function pushHist() {
+    if (!state.program) return;
+    var snap;
+    try { snap = JSON.stringify(state.program); } catch (e) { return; }
+    if (histIdx >= 0 && hist[histIdx] === snap) return;
+    hist = hist.slice(0, histIdx + 1);
+    hist.push(snap);
+    if (hist.length > 120) hist.shift();
+    histIdx = hist.length - 1;
+    var u = $('#btn-undo'), r = $('#btn-redo');
+    if (u) u.disabled = histIdx <= 0;
+    if (r) r.disabled = histIdx >= hist.length - 1;
+  }
+
+  function applySnap(snap) {
+    var p;
+    try { p = JSON.parse(snap); } catch (e) { return; }
+    var cur = state.program;
+    ['name', 'desc', 'rungs', 'tags', 'lang', 'st', 'fbd', 'sfc', 'plant', 'note'].forEach(function (k) {
+      if (k in p) cur[k] = p[k]; else delete cur[k];
+    });
+    Plc.indexNodes(cur);
+    rt.load(compileProgram(cur));
+    saveStore();
+    renderEditor();
+    renderLadders();
+  }
+
+  function undoEdit() {
+    if (histIdx <= 0) { toast('مفيش حاجة أتراجع عنها', true); return; }
+    histIdx--;
+    applySnap(hist[histIdx]);
+    toast('تراجع');
+  }
+
+  function redoEdit() {
+    if (histIdx >= hist.length - 1) { toast('مفيش حاجة تتكرر', true); return; }
+    histIdx++;
+    applySnap(hist[histIdx]);
+    toast('إعادة');
+  }
+
   function changed() {
     Plc.indexNodes(state.program);
     var errs = Plc.validate(state.program);
@@ -979,6 +1024,7 @@
     $('#ladder-desc').textContent = state.program.desc || '';
     $('#ladder-note').textContent = state.program.note || '';
     rt.load(compileProgram(state.program));
+    pushHist();
     var sel1 = $('#prog-select'), sel2 = $('#prog-select-2');
     var o = state.program.name + (errs.length ? ' ⚠' : '');
     [sel1, sel2].forEach(function (s) {
@@ -1603,6 +1649,12 @@
 
     state.program.rungs.forEach(function (rung, idx) {
       var card = h('div', { class: 'rung-ed' });
+      card.addEventListener('click', function (e) {
+        if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+        selRungIdx = idx;
+        $$('.rung-ed').forEach(function (c) { c.classList.remove('rung-sel'); });
+        card.classList.add('rung-sel');
+      });
       var cmt = h('input', {
         class: 'input', value: rung.comment || '', placeholder: 'تعليق على الرنق',
         oninput: function () { rung.comment = cmt.value; renderLadders(); saveStore(); }
@@ -1761,6 +1813,34 @@
     if (ml && !ml._w) { ml._w = 1; ml.addEventListener('click', function () { setEditorMode('ladder'); }); }
     if (ms && !ms._w) { ms._w = 1; ms.addEventListener('click', function () { setEditorMode('st'); }); }
 
+    var bu = $('#btn-undo'), br = $('#btn-redo');
+    if (bu) bu.addEventListener('click', undoEdit);
+    if (br) br.addEventListener('click', redoEdit);
+    if (!document._histWired) {
+      document._histWired = 1;
+      document.addEventListener('keydown', function (e) {
+        if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+        var k = e.key.toLowerCase();
+        if (!(e.ctrlKey || e.metaKey)) return;
+        if (k === 'z') { e.preventDefault(); if (e.shiftKey) redoEdit(); else undoEdit(); }
+        else if (k === 'y') { e.preventDefault(); redoEdit(); }
+        else if (k === 'c') {
+          if (selRungIdx >= 0 && state.program.rungs[selRungIdx]) {
+            rungClip = JSON.stringify(state.program.rungs[selRungIdx]);
+            toast('الرنق اتنسخ');
+          }
+        } else if (k === 'v') {
+          if (!rungClip) return;
+          e.preventDefault();
+          var copy = cloneRung(JSON.parse(rungClip));
+          var at = selRungIdx >= 0 ? selRungIdx + 1 : state.program.rungs.length;
+          state.program.rungs.splice(at, 0, copy);
+          selRungIdx = at;
+          changed(); renderEditor();
+          toast('الرنق اتلزق');
+        }
+      });
+    }
     if (!document._delWired) {
       document._delWired = 1;
       document.addEventListener('keydown', function (e) {

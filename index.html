@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fonts/fonts.css?v=68">
-<link rel="stylesheet" href="style-v79.css?v=100">
+<link rel="stylesheet" href="style-v80.css?v=101">
 <title>سلم — محاكي PLC</title>
 </head>
 <body>
@@ -411,6 +411,11 @@
         <button class="btn btn-ghost btn-sm ed-mode-btn" id="ed-mode-fbd" type="button">FBD</button>
         <button class="btn btn-ghost btn-sm ed-mode-btn" id="ed-mode-sfc" type="button">SFC</button>
       </div>
+      <div class="ed-tools" id="ed-tools">
+        <button class="mini-btn" id="btn-undo" type="button" title="تراجع (Ctrl+Z)">↶ تراجع</button>
+        <button class="mini-btn" id="btn-redo" type="button" title="إعادة (Ctrl+Y)">↷ إعادة</button>
+        <span class="hint">Ctrl+C وCtrl+V بينسخوا ويلزقوا الرنق المحدد.</span>
+      </div>
       <div id="rungs-editor"></div>
       <button class="btn btn-ghost btn-block" id="btn-add-rung">+ رنق جديد</button>
       <div id="ed-fbd-wrap" hidden>
@@ -621,18 +626,18 @@
 <script src="line.js?v=68"></script>
 <script src="bottling-v68.js?v=80"></script>
 <script src="st-v68.js?v=80"></script>
-<script src="sim-v87.js?v=100"></script>
+<script src="sim-v87.js?v=101"></script>
 <script src="programs-v68.js?v=80"></script>
 <script src="xref.js?v=85"></script>
 <script src="modbus.js?v=86"></script>
-<script src="fbd.js?v=100"></script>
-<script src="sfc.js?v=100"></script>
+<script src="fbd.js?v=101"></script>
+<script src="sfc.js?v=101"></script>
 <script src="verify.js?v=91"></script>
 <script src="projects.js?v=68"></script>
 <script src="hmi.js?v=68"></script>
-<script src="rt-v100.js?v=100"></script>
+<script src="rt-v101.js?v=101"></script>
 <script src="hall3d-parts-v63.js?v=68"></script>
 <script src="hall3d-v63.js?v=68"></script>
-<script src="app-v68.js?v=100"></script>
+<script src="app-v68.js?v=101"></script>
 </body>
 </html>
