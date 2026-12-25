@@ -14,11 +14,11 @@
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory(require('./engine.js'), require('./sim.js'));
+    module.exports = factory(require('./engine.js'), require('./sim.js'), require('./st.js'));
   } else {
-    root.PlcVerify = factory(root.Plc, root.PlcSim);
+    root.PlcVerify = factory(root.Plc, root.PlcSim, root.PlcST);
   }
-})(typeof self !== 'undefined' ? self : globalThis, function (Plc, PlcSim) {
+})(typeof self !== 'undefined' ? self : globalThis, function (Plc, PlcSim, PlcST) {
   'use strict';
 
   var STEP = 20;
@@ -118,16 +118,45 @@
     return results;
   }
 
-  // فحوصات ثابتة على البرنامج نفسه (قبل أي تشغيل)
+  // فحوصات ثابتة على البرنامج نفسه (قبل أي تشغيل) — للسلم ولـST
   function staticChecks(program) {
     var out = [];
-    var errs = Plc.validate(program);
-    out.push({
-      id: 'static:valid',
-      title: 'البرنامج سليم (مفيش أخطاء عناوين أو عناصر ناقصة)',
-      ok: errs.length === 0,
-      detail: errs.slice(0, 3).join(' · ')
-    });
+    var hasLadder = !!(program.rungs && program.rungs.length);
+    var hasSt = !!(program.st && String(program.st).trim());
+
+    if (!hasLadder && !hasSt) {
+      out.push({
+        id: 'static:empty',
+        title: 'البرنامج فاضي — مفيش رنقات ولا كود ST، فمفيش سلوك يتقيّم',
+        ok: false
+      });
+      return out;
+    }
+
+    if (hasLadder) {
+      var errs = Plc.validate(program);
+      out.push({
+        id: 'static:valid',
+        title: 'البرنامج سليم (مفيش أخطاء عناوين أو عناصر ناقصة)',
+        ok: errs.length === 0,
+        detail: errs.slice(0, 3).join(' · ')
+      });
+    }
+
+    // كود ST بيتترجم فعلاً قبل ما نحكم على سلوكه
+    if (hasSt) {
+      if (!PlcST) {
+        out.push({ id: 'static:st', title: 'مترجم Structured Text متاح', ok: false });
+      } else {
+        var prep = PlcST.prepare(program.st);
+        out.push({
+          id: 'static:st',
+          title: 'كود Structured Text بيترجم من غير أخطاء',
+          ok: !!prep.ok,
+          detail: (prep.errors || []).slice(0, 3).map(function (e) { return 'سطر ' + e.line + ': ' + e.msg; }).join(' · ')
+        });
+      }
+    }
 
     var writesInput = false;
     (program.rungs || []).forEach(function (r) {
