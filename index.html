@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fonts/fonts.css?v=68">
-<link rel="stylesheet" href="style-v92.css?v=127">
+<link rel="stylesheet" href="style-v92.css?v=128">
 <title>سلم — محاكي PLC</title>
 </head>
 <body>
@@ -429,6 +429,30 @@
 
   <!-- ================= المحرر ================= -->
   <section class="tab-panel" id="panel-editor" hidden>
+    <div class="card" id="pou-card">
+      <div class="card-head">
+        <span class="card-title">بلوكات قابلة لإعادة الاستخدام (POU)</span>
+        <span class="card-note" id="pou-status">—</span>
+      </div>
+      <p class="an-hint">البلوك بيتكتب مرة بعناوين رموز (زي <code>%start%</code>)، والـinstance بيدّي كل رمز عنوان حقيقي.
+        وقت التشغيل بيتوسّع لرنقات عادية <b>ورا</b> رنقات البرنامج — فبتتنفّذ بنفس الماكينة وبنفس السلوك،
+        بس مش بتظهر جوه محرر السلم (الرنقات الموسّعة للتنفيذ بس).</p>
+      <div class="mb-client">
+        <select id="pou-type" class="input"></select>
+        <input id="pou-name" class="input" placeholder="اسم البلوك (مثال: مضخة ١)">
+        <button class="btn btn-sm" id="pou-add" type="button">أضف بلوك</button>
+      </div>
+      <div class="mb-client" id="pou-params"></div>
+      <div class="io-table" id="pou-list"></div>
+      <div class="card-head" style="margin-top:12px"><span class="card-title">هياكل بيانات (UDT)</span></div>
+      <div class="mb-client">
+        <input id="udt-name" class="input" placeholder="اسم الهيكل (Motor)">
+        <input id="udt-field" class="input" placeholder="اسم الحقل (speed)">
+        <input id="udt-addr" class="input" placeholder="العنوان (MW5)">
+        <button class="btn btn-sm" id="udt-add" type="button">أضف حقل</button>
+      </div>
+      <div class="io-table" id="udt-list"></div>
+    </div>
     <div class="card">
       <div class="card-head">
         <span class="card-title">تعديل البرنامج</span>
@@ -595,6 +619,10 @@
           ونفس الذاكرة (I/Q/M/MW/T/C) ونفس المؤقتات والعدادات. مدعوم فيه: IF/ELSIF/ELSE، CASE، FOR…TO…BY،
           WHILE، REPEAT…UNTIL، EXIT، بلوكات TON/TOF/CTU/CTD/R_TRIG/F_TRIG/RS/SR، ودوال RST/SET/ABS/MIN/MAX/LIMIT،
           والأخطاء بتظهر بالعربي برقم السطر.</li>
+        <li><b>بلوكات قابلة لإعادة الاستخدام (POU)</b>: بلوك وظيفي بيتكتب مرة بعناوين رموز، والـinstance بيدّي كل رمز
+          عنوان حقيقي، ووقت التحميل بيتوسّع لرنقات عادية ورا رنقات البرنامج — نفس الماكينة ونفس السلوك.
+          فيه ٣ بلوكات جاهزة (قفل ذاتي، لمبة بعد TON، عدّاد دفعة)، و<b>هياكل بيانات UDT</b> بتحوّل
+          <code>Motor.speed</code> في ST لعنوان حقيقي. مخطط البرنامج بقى schemaVersion 3، والملفات القديمة بتترقّى لوحدها.</li>
         <li><b>Modbus حقيقي</b>: إطارات Modbus TCP (MBAP+PDU) وModbus RTU بCRC محسوبة في الصفحة،
           على قناتين حقيقيتين: جسر WebSocket بيوصّل TCP لجهاز على الشبكة، أو Web Serial على USB-RS485 من غير جسر.
           والحالة مابتقولش «متصل» غير لما القناة تفتح فعلاً وترد.</li>
@@ -615,7 +643,9 @@
           مفيش OPC UA، ومفيش اتصال مباشر من غير واحد من الاتنين.</li>
         <li>مفيش حسابات ولا مشاركة برامج بين الناس (البرنامج على جهازك بس).</li>
         <li>مفيش Instruction List (السلم وStructured Text وFBD وSFC موجودين وشغالين).</li>
-        <li>مفيش أنواع مركّبة (UDT/STRUCT) ولا مصفوفات متعددة الأبعاد — المصفوفات أحادية البعد والنصوص موجودة.</li>
+        <li>الـPOU دلوقتي: بلوكات جاهزة + instances + هياكل UDT، لكن <b>مفيش محرر رسومي لجسم البلوك</b>
+          ومفيش Function (FC) بترجّع قيمة — البلوك الوظيفي (FB) بس، وبيتوسّع لرنقات مش بتظهر في محرر السلم.
+          المصفوفات لسه أحادية البعد.</li>
         <li>محرر الشاشة بيبني أزرار ولمبات وأرقام وشرايط ونصوص بس — مفيش رسومات ولا صور ولا شاشات متعددة لكل برنامج.</li>
 
       </ul>
@@ -694,7 +724,9 @@
 <script src="rt-v120.js?v=120"></script>
 <script src="hall3d-parts-v63.js?v=68"></script>
 <script src="hall3d-v63.js?v=68"></script>
-<script src="app-v68.js?v=125"></script>
+<script src="app-v68.js?v=128"></script>
+<script src="pou.js?v=128"></script>
+<script src="pou-ui.js?v=128"></script>
 <script src="modbus-real-ui.js?v=127"></script>
 <div class="dlg-back" id="opdlg" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="opdlg-title">

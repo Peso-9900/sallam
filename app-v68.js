@@ -86,6 +86,7 @@
       } catch (e2) { stored = null; }
     }
 
+    if (stored && window.PlcPou) stored = window.PlcPou.migrate(stored);
     if (stored && Array.isArray(stored.programs) && stored.programs.length) {
       state.programs = stored.programs;
       seeds.forEach(function (s) {
@@ -114,7 +115,7 @@
   function saveStore() {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
-        v: 2,
+        v: (window.PlcPou ? window.PlcPou.SCHEMA : 2),
         active: state.activeId,
         programs: state.programs.map(clean)
       }));
@@ -1787,6 +1788,14 @@
     return (state.program && state.program.st) ? 'st' : 'ladder';
   }
 
+  // واجهة صغيرة للوحدات الخارجية (POUs) — بدون كشف الحالة الداخلية
+  window.PlcAppApi = {
+    program: function () { return state.program; },
+    reload: function () { try { Plc.indexNodes(state.program); rt.load(compileProgram(state.program)); } catch (e) {} },
+    save: function () { return saveStore(); },
+    toast: toast
+  };
+
   function compileProgram(p) {
     var c = clean(p);
     if (c.lang === 'FBD' && c.fbd && window.PlcFBD) {
@@ -1796,6 +1805,13 @@
     if (c.lang === 'SFC' && c.sfc && window.PlcSFC) {
       var sres = window.PlcSFC.toLadder(c.sfc);
       c.rungs = sres.rungs;
+    }
+    // بلوكات POUs: بتتوسّع لرنقات عادية ورا رنقات البرنامج — نفس ماكينة التنفيذ
+    if (window.PlcPou) {
+      try {
+        if (window.PlcPou.normalize) window.PlcPou.normalize(c);
+        c.rungs = window.PlcPou.expandAll(c);
+      } catch (e) { /* بلوك بايظ مايوقفش البرنامج */ }
     }
     return c;
   }
@@ -2358,7 +2374,7 @@
     });
 
     $('#btn-export').addEventListener('click', function () {
-      var payload = { format: 'sallam-program', version: 2, program: clean(state.program) };
+      var payload = { format: 'sallam-program', version: (window.PlcPou ? window.PlcPou.SCHEMA : 2), program: clean(state.program) };
       var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -2839,7 +2855,7 @@
     var btn = $('#btn-verify');
     if (btn) btn.disabled = true;
     var res;
-    var progForCheck = clean(state.program);
+    var progForCheck = compileProgram(state.program);
     if (p.plant) progForCheck.plant = p.plant;
     try {
       res = PlcVerify.run(progForCheck, p);
