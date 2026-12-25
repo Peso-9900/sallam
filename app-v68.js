@@ -1192,8 +1192,28 @@
   var dragCtx = null;
   var EL_LABEL = { NO: 'تلامس مفتوح', NC: 'تلامس مقفول', P: 'حافة صاعدة', N: 'حافة هابطة', OR: 'تفريع OR', CMP: 'مقارنة' };
 
+  function arraysIn(node, out) {
+    out = out || [];
+    if (!node) return out;
+    if (node.kind === 'group' && node.branches) {
+      node.branches.forEach(function (br) { out.push(br); br.forEach(function (n) { arraysIn(n, out); }); });
+    }
+    return out;
+  }
+
   function applyDrop(nodes, i) {
     if (!dragCtx) return false;
+    if (dragCtx.type === 'move' && dragCtx.nodes && dragCtx.nodes[dragCtx.index]) {
+      var dragged = dragCtx.nodes[dragCtx.index];
+      if (nodes === dragCtx.nodes) {
+        var same = (i === dragCtx.index || i === dragCtx.index + 1);
+        if (same) { dragCtx = null; return false; }
+      } else if (arraysIn(dragged).indexOf(nodes) !== -1) {
+        toast('مينفعش تحط العنصر جوه نفسه', true);
+        dragCtx = null;
+        return false;
+      }
+    }
     if (dragCtx.type === 'el') {
       nodes.splice(i, 0, nodeForType(dragCtx.elType));
     } else if (dragCtx.type === 'move' && dragCtx.nodes && dragCtx.nodes[dragCtx.index]) {
