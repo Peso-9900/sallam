@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fonts/fonts.css?v=68">
-<link rel="stylesheet" href="style-v78.css?v=98">
+<link rel="stylesheet" href="style-v78.css?v=99">
 <title>سلم — محاكي PLC</title>
 </head>
 <body>
@@ -428,7 +428,7 @@
           <span class="hint">شرط الانتقال هو اللي بينقل من خطوة للي بعدها (مثال I0.3 أو M0.2).</span>
         </div>
         <div class="st-errors" id="ed-sfc-errors" aria-live="polite"></div>
-        <p class="hint">كل خطوة بيت (M10.x) وليها أفعال (Q0.1:N أو Q0.3:S). التسلسل بيتحوّل لرنقات سلم
+        <p class="hint">كل خطوة بيت (M1.x) وليها أفعال (Q0.1:N أو Q0.3:S). التسلسل بيتحوّل لرنقات سلم
           المحرك بينفّذها في نفس دورة المسح — يعني الخطوات بتشغّل المصنع فعلاً، والأفعال بتتنفّذ طول ما الخطوة شغالة.</p>
       </div>
       <div id="ed-st-wrap" hidden>
@@ -516,7 +516,7 @@
         <li>مقارنة (CMP) جوه السلم على كلمات MW.</li>
         <li><b>FBD</b>: بلوكات AND/OR/NOT وTON/TOF/CTU/COIL، وكل بلوك بيتحوّل لرنق سلم بنفس معناه
           فبيتنفّذ على الماكينة زي أي برنامج سلم — مش رسمة.</li>
-        <li><b>SFC</b>: خطوات وانتقالات وأفعال، وكل خطوة بيتها (M10.x) بتتكتب كرنق سلم بيتنفّذ
+        <li><b>SFC</b>: خطوات وانتقالات وأفعال، وكل خطوة بيتها (M1.x) بتتكتب كرنق سلم بيتنفّذ
           في نفس دورة المسح — فالتسلسل بيقود المخارج الحقيقية.</li>
         <li><b>محرر شاشات بالسحب</b>: تضيف زرار/لمبة/رقم/شريط/نص، تسحبهم بأي مكان، تربط كل عنصر بعنوان،
           والشاشة بتتحفظ مع البرنامج نفسه — وبترجع زي ما هي بعد إعادة تحميل الصفحة.</li>
@@ -619,18 +619,18 @@
 <script src="line.js?v=68"></script>
 <script src="bottling-v68.js?v=80"></script>
 <script src="st-v68.js?v=80"></script>
-<script src="sim-v87.js?v=98"></script>
+<script src="sim-v87.js?v=99"></script>
 <script src="programs-v68.js?v=80"></script>
 <script src="xref.js?v=85"></script>
 <script src="modbus.js?v=86"></script>
-<script src="fbd.js?v=98"></script>
-<script src="sfc.js?v=98"></script>
+<script src="fbd.js?v=99"></script>
+<script src="sfc.js?v=99"></script>
 <script src="verify.js?v=91"></script>
 <script src="projects.js?v=68"></script>
 <script src="hmi.js?v=68"></script>
-<script src="rt-v98.js?v=98"></script>
+<script src="rt-v99.js?v=99"></script>
 <script src="hall3d-parts-v63.js?v=68"></script>
 <script src="hall3d-v63.js?v=68"></script>
-<script src="app-v68.js?v=98"></script>
+<script src="app-v68.js?v=99"></script>
 </body>
 </html>

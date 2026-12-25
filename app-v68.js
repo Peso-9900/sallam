@@ -935,6 +935,7 @@
       var p = $('#panel-' + t);
       if (p) p.hidden = t !== tab;
     });
+    if (tab === 'plant' || tab === 'ladder') renderLadders();
     if (tab === 'editor') renderEditor();
     if (tab === 'hmi') renderHMI();
     if (tab === 'plant3d') renderPlant3D();
