@@ -2749,6 +2749,8 @@
     state.program.rungs = copy;
     state.program.st = '';
     state.program.lang = 'LAD';
+    if (p.plant) state.program.plant = p.plant;
+    else if (seed.plant) state.program.plant = seed.plant;
     state.editorMode = 'ladder';
     Plc.indexNodes(state.program);
     changed();
@@ -2834,8 +2836,10 @@
     var btn = $('#btn-verify');
     if (btn) btn.disabled = true;
     var res;
+    var progForCheck = clean(state.program);
+    if (p.plant) progForCheck.plant = p.plant;
     try {
-      res = PlcVerify.run(clean(state.program), p);
+      res = PlcVerify.run(progForCheck, p);
     } catch (e) {
       toast('المحقق وقع: ' + e.message, true);
       if (btn) btn.disabled = false;
