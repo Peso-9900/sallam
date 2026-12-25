@@ -1912,11 +1912,16 @@
     scr.style.height = screen.h + 'px';
     frame.appendChild(scr);
     host.appendChild(frame);
-    var scale = host.clientWidth / screen.w;
+    scr.style.left = '0';
+    scr.style.top = '0';
+    scr.style.right = 'auto';
+    scr.style.bottom = 'auto';
+    var avail = frame.clientWidth || host.clientWidth;
+    var scale = avail / screen.w;
     if (!isFinite(scale) || scale <= 0) scale = 1;
     scr.style.transform = 'scale(' + scale + ')';
     scr.style.transformOrigin = 'top left';
-    frame.style.height = (screen.h * scale) + 'px';
+    frame.style.height = Math.round(screen.h * scale) + 'px';
     frame.style.overflow = 'hidden';
 
     screen.elements.forEach(function (node) {
