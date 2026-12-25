@@ -100,6 +100,8 @@
           var cp = Plc.parseAddr(r.spec.addr);
           var cc = cp && sim.engine.counters['C' + cp.index];
           v = cc ? cc.acc : 0;
+        } else if (r.spec.real) {
+          v = sim.engine.getReal(r.spec.addr);
         } else if (typeof r.spec.word === 'number' || r.spec.word === true) {
           v = readWord(sim, r.spec.addr);
         } else {
@@ -113,7 +115,7 @@
       // فحوصات الفترة
       windows.forEach(function (w) {
         if (t < w.spec.from || t > w.spec.to || !w.ok) return;
-        var v = (w.spec.word ? readWord(sim, w.spec.addr) : readBit(sim, w.spec.addr));
+        var v = (w.spec.real ? sim.engine.getReal(w.spec.addr) : (w.spec.word ? readWord(sim, w.spec.addr) : readBit(sim, w.spec.addr)));
         if (!check(w.spec, v)) { w.ok = false; w.actual = v; w.at = t; }
       });
 

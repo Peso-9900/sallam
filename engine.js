@@ -93,12 +93,14 @@
     var s = op.trim().toUpperCase().replace(/\s+/g, '');
     if (!s) return null;
     if (/^-?\d+$/.test(s)) return { type: 'lit', value: parseInt(s, 10) };
+    if (/^-?\d+\.\d+$/.test(s)) return { type: 'lit', value: parseFloat(s), real: true };
     var w = parseWord(s);
     if (w) return { type: 'word', index: w.index };
     var p = parseAddr(s);
     if (p) {
       if (p.area === 'T') return { type: 'timer', index: p.index };
       if (p.area === 'C') return { type: 'counter', index: p.index };
+      if (p.area === 'MD') return { type: 'real', index: p.index };
       return { type: 'bit', addr: s };
     }
     return null;
@@ -303,6 +305,7 @@
     var p = parseOperand(op);
     if (!p) return 0;
     if (p.type === 'lit') return p.value;
+    if (p.type === 'real') return this.reals[p.index];
     if (p.type === 'word') return this.words[p.index];
     if (p.type === 'bit') return this.getBit(p.addr) ? 1 : 0;
     if (p.type === 'counter') { var c = this.counters['C' + p.index]; return c ? c.acc : 0; }
@@ -521,6 +524,52 @@
         cd.dn = cd.acc <= 0;
         break;
       }
+      case 'CTUD': {
+        // عدّاد طالع/نازل: up على out.a وdown على out.b
+        var cu = this.counter(out.addr, out.preset || 0, 'CTUD');
+        cu.preset = out.preset || 0;
+        var downPow = out.b ? !!this.getBit(String(out.b)) : false;
+        var upEdge = power && !cu.prevCu;
+        var downEdge = downPow && !cu.prevCd;
+        if (upEdge && !downEdge) cu.acc++;
+        else if (downEdge && !upEdge) cu.acc--;
+        cu.prevCu = power;
+        cu.prevCd = downPow;
+        cu.dn = cu.acc >= cu.preset;
+        break;
+      }
+      case 'BSL':
+      case 'BSR': {
+        if (!power) break;
+        // إزاحة سجل بت على كلمة: عدد البتات من المعامل a
+        var wcur = this.getWord(out.addr) & 0xffff;
+        var nshift = Math.max(1, Math.min(15, Math.round(Number(this.operandValue(out.a)) || 1)));
+        var carryIn = out.c ? (this.getBit(String(out.c)) ? 1 : 0) : 0;
+        var wnext = wcur;
+        for (var si = 0; si < nshift; si++) {
+          if (out.kind === 'BSL') wnext = ((wnext << 1) & 0xffff) | carryIn;
+          else wnext = (wnext >>> 1) | (carryIn ? 0x8000 : 0);
+        }
+        this.setWord(out.addr, wnext & 0xffff);
+        break;
+      }
+      case 'RMOV':
+      case 'RADD':
+      case 'RSUB':
+      case 'RMUL':
+      case 'RDIV': {
+        if (!power) break;
+        // حساب عائم على MD: المعاملات بتترقّى تلقائيًا (MW → float)
+        var va = Number(this.operandValue(out.a));
+        var vb = Number(this.operandValue(out.b == null ? 0 : out.b));
+        var vr = va;
+        if (out.kind === 'RADD') vr = va + vb;
+        else if (out.kind === 'RSUB') vr = va - vb;
+        else if (out.kind === 'RMUL') vr = va * vb;
+        else if (out.kind === 'RDIV') vr = vb === 0 ? 0 : va / vb;
+        this.setReal(out.addr, vr);
+        break;
+      }
       case 'PID': {
         // حلقة PID موضعية: نفس معادلة بلوك ST بالظبط (نفس الحدود ومنع تشبّع التكامل)
         if (!this.pidState) this.pidState = Object.create(null);
@@ -676,11 +725,13 @@
 
   /* --------------------------- تحقق -------------------------------- */
 
-  var OUTPUT_KINDS = ['coil', 'set', 'reset', 'TON', 'TOF', 'RTO', 'CTU', 'CTD', 'RES', 'RTR', 'ONS', 'OSF',
+  var OUTPUT_KINDS = ['coil', 'set', 'reset', 'TON', 'TOF', 'RTO', 'CTU', 'CTD', 'CTUD', 'RES', 'RTR', 'ONS', 'OSF',
     'MOV', 'ADD', 'SUB', 'MUL', 'DIV', 'MOD', 'NEG', 'ABS', 'SQRT',
-    'SHL', 'SHR', 'ROL', 'ROR', 'WAND', 'WOR', 'WXOR', 'MASK', 'SCALE', 'PID'];
+    'SHL', 'SHR', 'BSL', 'BSR', 'ROL', 'ROR', 'WAND', 'WOR', 'WXOR', 'MASK', 'SCALE', 'PID',
+    'RMOV', 'RADD', 'RSUB', 'RMUL', 'RDIV'];
   var MATH_KINDS = ['MOV', 'ADD', 'SUB', 'MUL', 'DIV', 'MOD', 'NEG', 'ABS', 'SQRT',
-    'SHL', 'SHR', 'ROL', 'ROR', 'WAND', 'WOR', 'WXOR', 'MASK', 'SCALE'];
+    'SHL', 'SHR', 'BSL', 'BSR', 'ROL', 'ROR', 'WAND', 'WOR', 'WXOR', 'MASK', 'SCALE'];
+  var REAL_KINDS = ['RMOV', 'RADD', 'RSUB', 'RMUL', 'RDIV'];
 
   function validate(program) {
     var errors = [];
@@ -695,6 +746,14 @@
         errors.push(label + ': المخرج مش معروف');
         return;
       }
+      if (REAL_KINDS.indexOf(out.kind) !== -1) {
+        var rp = parseAddr(out.addr);
+        if (!rp || rp.area !== 'MD') { errors.push(label + ': ناتج الحساب العائم لازم يكون MD0 إلى MD63 (' + out.addr + ')'); return; }
+        var okA = parseOperand(out.a) !== null;
+        var okB = out.kind === 'RMOV' || out.b == null || parseOperand(out.b) !== null;
+        if (!okA || !okB) errors.push(label + ': معامل مش معروف في ' + out.kind);
+        return;
+      }
       var isMath = MATH_KINDS.indexOf(out.kind) !== -1 || out.kind === 'PID';
       var p = isMath ? parseWord(out.addr) : parseAddr(out.addr);
       if (!p) { errors.push(label + ': عنوان المخرج غلط (' + out.addr + ')'); return; }
@@ -706,9 +765,10 @@
       } else if (out.kind === 'ONS' || out.kind === 'OSF') {
         if (p.area === 'I') errors.push(label + ': نبضة ' + out.kind + ' بتكتب على مخرج، مش مدخل');
         if (p.area === 'T' || p.area === 'C') errors.push(label + ': نبضة ' + out.kind + ' بتكتب على بت (M أو Q)');
-      } else if (out.kind === 'CTU' || out.kind === 'CTD') {
+      } else if (out.kind === 'CTU' || out.kind === 'CTD' || out.kind === 'CTUD') {
         if (p.area !== 'C') errors.push(label + ': العداد لازم يكون على C (مثال C1)');
         if (!(out.preset >= 1)) errors.push(label + ': العداد محتاج قيمة أكبر من صفر');
+        if (out.kind === 'CTUD' && out.b && !parseAddr(String(out.b))) errors.push(label + ': مدخل العدّ التنازلي غلط (' + out.b + ')');
       } else if (out.kind === 'RES') {
         if (p.area !== 'C' && p.area !== 'T' && p.area !== 'M' && p.area !== 'Q') {
           errors.push(label + ': RES بيتصفّر C أو T أو M أو Q');
@@ -720,7 +780,8 @@
       } else if (MATH_KINDS.indexOf(out.kind) !== -1) {
         if (p.area !== 'MW') { errors.push(label + ': ناتج العملية لازم يتحط في MW (مثال MW10)'); return; }
         if (!parseOperand(out.a)) errors.push(label + ': المعامل الأول غلط (' + out.a + ')');
-        if (out.kind !== 'MOV' && !parseOperand(out.b)) errors.push(label + ': المعامل الثاني غلط (' + out.b + ')');
+        var single = out.kind === 'MOV' || out.kind === 'BSL' || out.kind === 'BSR';
+        if (!single && !parseOperand(out.b)) errors.push(label + ': المعامل الثاني غلط (' + out.b + ')');
       } else {
         if (p.area === 'I') errors.push(label + ': مينفعش تكتب على مدخل I — المدخلات بتيجي من الماكينة');
         if (p.area === 'T' || p.area === 'C') errors.push(label + ': الملف (coil) مينفعش على T أو C');
@@ -788,6 +849,7 @@
     newId: newId,
     CMP_OPS: CMP_OPS,
     OUTPUT_KINDS: OUTPUT_KINDS,
-    MATH_KINDS: MATH_KINDS
+    MATH_KINDS: MATH_KINDS,
+    REAL_KINDS: REAL_KINDS
   };
 });

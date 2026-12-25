@@ -1446,6 +1446,22 @@
       { key: 'min', label: 'أقل مخرج', type: 'number', min: -100000, max: 100000, value: out.min == null ? 0 : out.min },
       { key: 'max', label: 'أكبر مخرج', type: 'number', min: -100000, max: 100000, value: out.max == null ? 100 : out.max }
     ];
+    if (k === 'CTUD') return [
+      { key: 'addr', label: 'عنوان العداد', type: 'text', value: out.addr, options: ['C1', 'C2', 'C3'], hint: 'C1 إلى C3' },
+      { key: 'preset', label: 'الحد', unit: 'عدّة', type: 'number', min: 1, max: 9999, value: out.preset || 5 },
+      { key: 'b', label: 'مدخل العدّ النازل', type: 'text', value: out.b || 'I0.1', hint: 'بت (M أو I أو Q) — العدّ الطالع هو شرط الرنق' }
+    ];
+    if (k === 'BSL' || k === 'BSR') return [
+      { key: 'addr', label: 'كلمة السجل', type: 'text', value: out.addr, hint: 'MW0 إلى MW15' },
+      { key: 'a', label: 'عدد البتات', type: 'number', min: 1, max: 15, value: out.a == null ? 1 : Number(out.a) },
+      { key: 'c', label: 'بت الدخول (اختياري)', type: 'text', value: out.c || '', hint: 'بت بيتحط في أول السجل' }
+    ];
+    if ((Plc.REAL_KINDS || []).indexOf(k) !== -1) {
+      var rf = [{ key: 'addr', label: 'مكان الناتج (MD)', type: 'text', value: out.addr, hint: 'MD0 إلى MD63' },
+                { key: 'a', label: 'المعامل الأول', type: 'text', value: out.a == null ? 'MD0' : String(out.a), hint: 'MD أو MW أو رقم عشري' }];
+      if (k !== 'RMOV') rf.push({ key: 'b', label: 'المعامل الثاني', type: 'text', value: out.b == null ? '1.0' : String(out.b) });
+      return rf;
+    }
     if (Plc.MATH_KINDS.indexOf(k) !== -1) {
       var f = [{ key: 'addr', label: 'مكان الناتج', type: 'text', value: out.addr, hint: 'MW0 إلى MW15' }];
       f.push({ key: 'a', label: 'المعامل الأول', type: 'text', value: out.a == null ? 'MW10' : String(out.a) });
@@ -1564,7 +1580,9 @@
       if (e.target && /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)) return;
       openOperandDialog(rung);
     });
-    var kinds = [['coil', 'ملف ( )'], ['set', 'SET'], ['reset', 'RESET'], ['TON', 'مؤقت TON'], ['TOF', 'مؤقت TOF'], ['RTO', 'مؤقت حافظ RTO'], ['RTR', 'تصفير RTO'], ['CTU', 'عداد CTU'], ['CTD', 'عداد تنازلي CTD'], ['RES', 'تصفير RES'], ['ONS', 'نبضة ONS'], ['OSF', 'نبضة هبوط OSF'],
+    var kinds = [['coil', 'ملف ( )'], ['set', 'SET'], ['reset', 'RESET'], ['TON', 'مؤقت TON'], ['TOF', 'مؤقت TOF'], ['RTO', 'مؤقت حافظ RTO'], ['RTR', 'تصفير RTO'], ['CTU', 'عداد CTU'], ['CTD', 'عداد تنازلي CTD'], ['CTUD', 'عداد طالع/نازل CTUD'], ['RES', 'تصفير RES'], ['ONS', 'نبضة صاعدة R_TRIG (ONS)'], ['OSF', 'نبضة هبوط F_TRIG (OSF)'],
+      ['BSL', 'إزاحة سجل شمال BSL'], ['BSR', 'إزاحة سجل يمين BSR'],
+      ['RMOV', 'نقل عائم RMOV'], ['RADD', 'جمع عائم RADD'], ['RSUB', 'طرح عائم RSUB'], ['RMUL', 'ضرب عائم RMUL'], ['RDIV', 'قسمة عائمة RDIV'],
       ['MOV', 'إسناد MOV'], ['ADD', 'جمع ADD'], ['SUB', 'طرح SUB'], ['MUL', 'ضرب MUL'], ['DIV', 'قسمة DIV'],
       ['MOD', 'باقي MOD'], ['NEG', 'سالب NEG'], ['ABS', 'مطلق ABS'], ['SQRT', 'جذر SQRT'],
       ['SHL', 'إزاحة شمال SHL'], ['SHR', 'إزاحة يمين SHR'], ['ROL', 'دوران شمال ROL'], ['ROR', 'دوران يمين ROR'],
@@ -1575,7 +1593,7 @@
         var k = ksel.value;
         rung.out = { id: Plc.newId('o'), kind: k, addr: defaultAddr(k), preset: k === 'TON' || k === 'TOF' ? 3000 : k === 'CTU' ? 5 : undefined };
         if (k === 'PID') { rung.out.pv = 'MW10'; rung.out.sp = 'MW13'; rung.out.kp = 0.9; rung.out.ki = 0.4; rung.out.kd = 0; rung.out.min = 0; rung.out.max = 100; }
-        var blocky = ['TON', 'TOF', 'RTO', 'CTU', 'CTD', 'PID'].indexOf(k) !== -1 || Plc.MATH_KINDS.indexOf(k) !== -1;
+        var blocky = ['TON', 'TOF', 'RTO', 'CTU', 'CTD', 'CTUD', 'PID', 'BSL', 'BSR'].indexOf(k) !== -1 || Plc.MATH_KINDS.indexOf(k) !== -1 || (Plc.REAL_KINDS || []).indexOf(k) !== -1;
         changed(); renderEditor();
         if (blocky) openOperandDialog(rung);
       }
@@ -1585,7 +1603,7 @@
     }).join('');
 
     var list = rung.out.kind === 'TON' || rung.out.kind === 'TOF' || rung.out.kind === 'RTO' || rung.out.kind === 'RTR' ? TIMER_ADDRS
-      : (rung.out.kind === 'CTU' || rung.out.kind === 'CTD') ? COUNTER_ADDRS
+      : (rung.out.kind === 'CTU' || rung.out.kind === 'CTD' || rung.out.kind === 'CTUD') ? COUNTER_ADDRS
       : (rung.out.kind === 'RES' || rung.out.kind === 'RTR') ? RES_ADDRS
       : (Plc.MATH_KINDS.indexOf(rung.out.kind) !== -1 || rung.out.kind === 'PID') ? WORD_ADDRS : BIT_ADDRS;
 
@@ -1598,7 +1616,7 @@
     row.appendChild(ksel);
     row.appendChild(asel);
 
-    var isBlockKind = ['TON', 'TOF', 'RTO', 'RTR', 'CTU', 'CTD', 'PID'].indexOf(rung.out.kind) !== -1 || Plc.MATH_KINDS.indexOf(rung.out.kind) !== -1;
+    var isBlockKind = ['TON', 'TOF', 'RTO', 'RTR', 'CTU', 'CTD', 'CTUD', 'PID', 'BSL', 'BSR'].indexOf(rung.out.kind) !== -1 || Plc.MATH_KINDS.indexOf(rung.out.kind) !== -1 || (Plc.REAL_KINDS || []).indexOf(rung.out.kind) !== -1;
     if (isBlockKind) {
       row.appendChild(h('button', {
         class: 'mini-btn dlg-open', type: 'button', text: 'المعاملات',
@@ -1756,7 +1774,9 @@
     if (Plc.MATH_KINDS.indexOf(kind) !== -1) return 'MW10';
     if (kind === 'TON' || kind === 'TOF' || kind === 'RTO' || kind === 'RTR') return 'T1';
     if (kind === 'ONS' || kind === 'OSF') return 'M0';
-    if (kind === 'CTU' || kind === 'CTD') return 'C1';
+    if (kind === 'CTU' || kind === 'CTD' || kind === 'CTUD') return 'C1';
+    if (Plc.REAL_KINDS && Plc.REAL_KINDS.indexOf(kind) !== -1) return 'MD0';
+    if (kind === 'BSL' || kind === 'BSR') return 'MW0';
     if (kind === 'RES') return 'C1';
     return 'Q0.0';
   }
