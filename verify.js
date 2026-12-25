@@ -67,6 +67,7 @@
     // نص المتوقع للعرض: "true" أو ">70" أو "<2" ...
     function expectedLabel(spec) {
       if (typeof spec.acc === 'number') return spec.acc;
+      if (spec.plantState) return spec.plantState + ' ' + (spec.eq !== undefined ? spec.eq : '');
       if (typeof spec.gt === 'number') return '>' + spec.gt;
       if (typeof spec.lt === 'number') return '<' + spec.lt;
       if (typeof spec.gte === 'number') return '≥' + spec.gte;
@@ -100,6 +101,8 @@
           var cp = Plc.parseAddr(r.spec.addr);
           var cc = cp && sim.engine.counters['C' + cp.index];
           v = cc ? cc.acc : 0;
+        } else if (r.spec.plantState) {
+          v = (sim.plant && sim.plant.state) ? sim.plant.state[r.spec.plantState] : undefined;
         } else if (r.spec.real) {
           v = sim.engine.getReal(r.spec.addr);
         } else if (typeof r.spec.word === 'number' || r.spec.word === true) {

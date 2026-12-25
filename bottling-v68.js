@@ -54,6 +54,11 @@
         conveyor: false, valve: false, capper: false, pump: false, lamp: false, beacon: false,
         produced: 0,
         overloadTrips: 0,
+        // دائرة الأمان والأعطال: E-stop بيقطع المخارج على المعدة، والأعطال بتغيّر سلوك المخرج نفسه
+        estop: false,
+        outOpen: [],        // مخارج مقطوعة (الكويل بيشتغل والحمولة مابتشتغلش)
+        outShort: [],       // مخارج ملزوقة (الحمولة شغالة حتى لو الكويل فصل)
+        faultEvents: 0,
         timeMs: 0
       },
       timeMs: 0
@@ -64,6 +69,30 @@
       'I0.0': 'start', 'I0.1': 'stop', 'I0.2': 'overload',
       'I0.3': 'bottle', 'I0.4': 'full', 'I0.5': 'capDown',
       'I0.6': 'low', 'I0.7': 'reset'
+    };
+
+    // ===== دائرة الأمان =====
+    plant.tripEstop = function () { plant.state.estop = true; plant.state.faultEvents++; return plant.state.estop; };
+    plant.resetEstop = function () { plant.state.estop = false; return plant.state.estop; };
+    plant.estop = function (on) { return on ? plant.tripEstop() : plant.resetEstop(); };
+
+    // ===== أعطال المخارج =====
+    // kind: 'open' (قطع) أو 'short' (قصر/ملزوق) — '' أو null بيشيل العطل
+    plant.setFault = function (addr, kind) {
+      var a = String(addr || '').toUpperCase().trim();
+      if (!/^Q0\.[0-7]$/.test(a)) return false;
+      plant.state.outOpen = (plant.state.outOpen || []).filter(function (x) { return x !== a; });
+      plant.state.outShort = (plant.state.outShort || []).filter(function (x) { return x !== a; });
+      if (kind === 'open') plant.state.outOpen.push(a);
+      else if (kind === 'short') plant.state.outShort.push(a);
+      plant.state.faultEvents++;
+      return true;
+    };
+    plant.faultOf = function (addr) {
+      var a = String(addr || '').toUpperCase().trim();
+      if ((plant.state.outOpen || []).indexOf(a) !== -1) return 'open';
+      if ((plant.state.outShort || []).indexOf(a) !== -1) return 'short';
+      return '';
     };
 
     var MIN_PULSE = 70;
@@ -159,6 +188,21 @@
       var pump = engine.outputBit ? engine.outputBit('Q0.3') : engine.getBit('Q0.3');
       var lamp = engine.outputBit ? engine.outputBit('Q0.4') : engine.getBit('Q0.4');
       var beacon = engine.outputBit ? engine.outputBit('Q0.5') : engine.getBit('Q0.5');
+
+      // الأعطال بتتطبّق على الحمولة مش على البرنامج: الكويل شغال، والمعدة هي اللي مش مستجيبة
+      function effective(addr, cmd) {
+        if (s.estop) return false;                       // دائرة الأمان قاطعة كل حاجة
+        var f = plant.faultOf(addr);
+        if (f === 'open') return false;
+        if (f === 'short') return true;
+        return !!cmd;
+      }
+      conv = effective('Q0.0', conv);
+      valve = effective('Q0.1', valve);
+      capper = effective('Q0.2', capper);
+      pump = effective('Q0.3', pump);
+      lamp = effective('Q0.4', lamp);
+      beacon = effective('Q0.5', beacon);
 
       s.conveyor = !!conv; s.valve = !!valve; s.capper = !!capper;
       s.pump = !!pump; s.lamp = !!lamp; s.beacon = !!beacon;

@@ -234,6 +234,22 @@
           عشان تجبره على ١ أو ٠ وتشوف البرنامج بيعمل إيه — زي forcing على مدخل حقيقي.</p>
       </div>
 
+      <!-- دائرة أمان وأعطال المخارج -->
+      <div class="card mb-card">
+        <div class="card-head">
+          <span class="card-title">دائرة أمان وأعطال المخارج</span>
+          <span class="card-note" id="safe-state">سليمة</span>
+        </div>
+        <p class="an-hint">الـ<b>E-stop</b> بيمثل كونتاكتور أمان حقيقي: بيقطع المخارج على المعدة نفسها،
+          فالبرنامج بيفضل شايف الكويل شغال والمعدة مش بتتحرك — ولما تفكّه الحمولة ترجع زي ما البرنامج طالب.
+          و<b>الأعطال</b> بتتطبق على الحمولة: «قطع» = المخرج مش بيوصل، «قصر» = المخرج ملزوق شغال مهما عمل البرنامج.</p>
+        <div class="mb-client">
+          <button class="btn btn-sm" id="btn-estop" type="button">E-stop</button>
+          <span class="card-note" id="estop-state">مفصول</span>
+        </div>
+        <div class="mb-client" id="fault-rows"></div>
+      </div>
+
       <!-- محاكي Modbus -->
       <div class="card mb-card">
         <div class="card-head">
@@ -619,6 +635,10 @@
           ونفس الذاكرة (I/Q/M/MW/T/C) ونفس المؤقتات والعدادات. مدعوم فيه: IF/ELSIF/ELSE، CASE، FOR…TO…BY،
           WHILE، REPEAT…UNTIL، EXIT، بلوكات TON/TOF/CTU/CTD/R_TRIG/F_TRIG/RS/SR، ودوال RST/SET/ABS/MIN/MAX/LIMIT،
           والأخطاء بتظهر بالعربي برقم السطر.</li>
+        <li><b>دائرة أمان وأعطال مخارج</b>: <b>E-stop</b> بيمثل كونتاكتور أمان بيقطع المخارج على المعدة نفسها
+          (البرنامج بيفضل بيكتب والحمولة واقفة)، وكل مخرج Q0.0–Q0.5 يقدر يبقى <b>مقطوع</b> أو <b>ملزوق (قصر)</b>.
+          والمحقق بيقيس الفرق ده في مشروع الخط: فحص بيقطع الأمان ويتأكد إن المعدة وقفت والبرنامج لسه شايف نفسه شغال،
+          وفحص تاني بيفصل الصمام ويتأكد إن الأزازة مابتمتلاش.</li>
         <li><b>ضبط تلقائي لـPID</b>: زرار في نافذة معاملات بلوك PID بيشغّل الحلقة بريلاي (Relay Feedback —
           Åström/Hägglund) على المعدة نفسها، بيقيس Ku وTu من الاهتزاز، ويحسب Kp/Ki/Kd بقواعد Ziegler–Nichols،
           وبعدها يعيد تشغيل الحلقة ويتأكد إنها بتثبت على نقطة الضبط قبل ما يكتب الأرباح في البلوك.
@@ -726,13 +746,13 @@
 <script src="modbus.js?v=86"></script>
 <script src="fbd.js?v=120"></script>
 <script src="sfc.js?v=120"></script>
-<script src="verify.js?v=122"></script>
-<script src="projects.js?v=124"></script>
+<script src="verify.js?v=136"></script>
+<script src="projects.js?v=136"></script>
 <script src="hmi.js?v=68"></script>
 <script src="rt-v120.js?v=120"></script>
 <script src="hall3d-parts-v63.js?v=68"></script>
 <script src="hall3d-v63.js?v=68"></script>
-<script src="app-v68.js?v=135"></script>
+<script src="app-v68.js?v=136"></script>
 <script src="autotune.js?v=135"></script>
 <script src="pou.js?v=128"></script>
 <script src="pou-ui.js?v=128"></script>

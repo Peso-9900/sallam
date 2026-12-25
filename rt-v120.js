@@ -117,6 +117,8 @@
       send({ t: 'overload' });
       return next;
     };
+    rt.estop = function (on) { send({ t: 'estop', v: !!on }); return !!on; };
+    rt.setFault = function (addr, kind) { send({ t: 'fault', addr: addr, kind: kind || '' }); return true; };
     rt.writeBit = function (addr, v) { send({ t: 'bit', addr: addr, v: !!v }); };
     rt.writeWord = function (addr, v) { send({ t: 'word', addr: addr, v: v }); };
     rt.step = function () { send({ t: 'step' }); };
@@ -157,7 +159,7 @@
     Object.defineProperty(rt, 'plant', {
       get: function () {
         var p = rt.snap.plant;
-        return { state: p, ins: p.ins, press: rt.press, release: rt.release, toggleOverload: rt.toggleOverload };
+        return { state: p, ins: p.ins, press: rt.press, release: rt.release, toggleOverload: rt.toggleOverload, estop: rt.estop, setFault: rt.setFault };
       }
     });
 

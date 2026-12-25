@@ -329,6 +329,34 @@
           ]
         },
         {
+          id: 'estop',
+          title: 'دائرة الأمان بتقطع المخارج',
+          duration: 5000,
+          steps: [
+            { at: 200, press: 'start' },
+            { at: 420, release: 'start' },
+            { at: 1500, expect: [{ addr: 'Q0.0', eq: true, msg: 'الخط كان شغال قبل الأمان' }] },
+            // E-stop حقيقي: بيقطع الحمولة على المعدة، والبرنامج لسه بيطلب التشغيل
+            { at: 2000, plant: { estop: true } },
+            { at: 3000, expect: [{ addr: 'Q0.0', eq: true, msg: 'البرنامج لسه بيكتب على السير (مش هو اللي وقفه)' }] },
+            { at: 3000, expect: [{ plantState: 'conveyor', eq: false, msg: 'والمعدة واقفة لأن دائرة الأمان قطعت' }] },
+            { at: 3500, plant: { estop: false } },
+            { at: 4500, expect: [{ plantState: 'conveyor', eq: true, msg: 'بعد فك الأمان السير رجع يشتغل' }] }
+          ]
+        },
+        {
+          id: 'valve-fault',
+          title: 'صمام مقطوع: البرنامج شغال والمعدة مش بتعبّي',
+          duration: 7000,
+          steps: [
+            { at: 200, press: 'start' },
+            { at: 420, release: 'start' },
+            { at: 1500, plant: { outOpen: ['Q0.1'] } },
+            { at: 6000, expect: [{ addr: 'Q0.1', eq: true, msg: 'البرنامج لسه بيفتح الصمام' }] },
+            { at: 6000, expect: [{ plantState: 'valve', eq: false, msg: 'والصمام مقطوع فعلاً — الحمولة مش بتستجيب' }] }
+          ]
+        },
+        {
           id: 'stops',
           title: 'الإيقاف بيوقف الخط',
           duration: 5000,

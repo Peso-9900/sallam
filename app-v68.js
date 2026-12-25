@@ -922,6 +922,8 @@
     wirePress($('#btn-stop'), 'stop');
     wirePress($('#btn-reset'), 'reset');
 
+    renderSafety();
+
     $('#btn-overload').addEventListener('click', function () {
       if (state.program && state.program.plant === 'process') {
         valveClosed = !valveClosed;
@@ -2738,6 +2740,7 @@
     set('#st-p1-flow', L.p1.q.toFixed(0) + ' لتر/ث');
     set('#st-p1-press', L.p1.pressure.toFixed(1) + ' بار');
     lamp(document.querySelector('[data-lamp="p1"]'), L.p1.on ? 'on' : (trips ? 'bad' : ''));
+    if (typeof updateSafetyNote === 'function') updateSafetyNote();
 
     // HX
     set('#st-hx-temp', Math.round(L.hx.tOut) + '°');
@@ -2955,6 +2958,51 @@
       ]));
     });
     toast(res.ok ? 'نجح: ' + res.passed + '/' + res.total : 'فشل ' + res.failed + ' من ' + res.total, !res.ok);
+  }
+
+  /* ==================== دائرة أمان وأعطال المخارج ==================== */
+  var FAULT_OUTS = ['Q0.0', 'Q0.1', 'Q0.2', 'Q0.3', 'Q0.4', 'Q0.5'];
+
+  function renderSafety() {
+    var box = $('#fault-rows');
+    if (!box) return;
+    if (!box.children.length) {
+      FAULT_OUTS.forEach(function (a) {
+        var wrap = h('label', { class: 'mb-num' });
+        wrap.appendChild(h('span', { text: a, style: 'font-size:11px;color:#8ea0b5' }));
+        var sel = h('select', { class: 'input', id: 'fault-' + a.replace('.', '-') });
+        [['', 'سليم'], ['open', 'قطع'], ['short', 'قصر']].forEach(function (o) {
+          sel.appendChild(h('option', { value: o[0], text: o[1] }));
+        });
+        sel.addEventListener('change', function () {
+          if (rt && rt.setFault) rt.setFault(a, sel.value);
+          updateSafetyNote();
+        });
+        wrap.appendChild(sel);
+        box.appendChild(wrap);
+      });
+      var eb = $('#btn-estop');
+      if (eb) eb.addEventListener('click', function () {
+        var st = rt && rt.plant ? rt.plant.state : null;
+        var next = !(st && st.estop);
+        if (rt && rt.estop) rt.estop(next);
+        updateSafetyNote();
+        toast(next ? 'E-stop اتفصل — المخارج اتقطعت' : 'E-stop اتفك');
+      });
+    }
+    updateSafetyNote();
+  }
+
+  function updateSafetyNote() {
+    var st = rt && rt.plant ? rt.plant.state : null;
+    var note = $('#safe-state'), es = $('#estop-state');
+    if (!st) return;
+    var faults = (st.outOpen || []).length + (st.outShort || []).length;
+    if (note) {
+      note.textContent = st.estop ? 'E-stop فاصل' : (faults ? faults + ' عطل مخرج' : 'سليمة');
+      note.className = 'card-note ' + (st.estop || faults ? 'vsum-bad' : 'vsum-ok');
+    }
+    if (es) es.textContent = st.estop ? 'فاصل — المخارج مقطوعة' : 'مفصول';
   }
 
   /* ============================== الشاشة ============================ */

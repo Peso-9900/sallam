@@ -147,6 +147,12 @@
         case 'press': sim.press(m.name); return true;
         case 'release': sim.release(m.name); return true;
         case 'overload': sim.toggleOverload(); return true;
+        case 'estop':
+          if (sim.plant && sim.plant.estop) { sim.plant.estop(!!m.v); return true; }
+          return false;
+        case 'fault':
+          if (sim.plant && sim.plant.setFault) { sim.plant.setFault(m.addr, m.kind || ''); return true; }
+          return false;
         case 'bit': sim.writeBit(m.addr, !!m.v); return true;
         case 'word': sim.writeWord(m.addr, m.v); return true;
         case 'force': {
