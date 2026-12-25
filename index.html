@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fonts/fonts.css?v=68">
-<link rel="stylesheet" href="style-v76.css?v=92">
+<link rel="stylesheet" href="style-v77.css?v=94">
 <title>سلم — محاكي PLC</title>
 </head>
 <body>
@@ -408,9 +408,17 @@
       <div class="ed-mode" role="group" aria-label="لغة البرنامج">
         <button class="btn btn-ghost btn-sm ed-mode-btn" id="ed-mode-ladder" type="button">سلم (Ladder)</button>
         <button class="btn btn-ghost btn-sm ed-mode-btn" id="ed-mode-st" type="button">Structured Text</button>
+        <button class="btn btn-ghost btn-sm ed-mode-btn" id="ed-mode-fbd" type="button">FBD</button>
       </div>
       <div id="rungs-editor"></div>
       <button class="btn btn-ghost btn-block" id="btn-add-rung">+ رنق جديد</button>
+      <div id="ed-fbd-wrap" hidden>
+        <div class="fbd-blocks" id="fbd-blocks"></div>
+        <button class="btn btn-ghost btn-sm" id="btn-add-block" type="button">+ بلوك جديد</button>
+        <div class="st-errors" id="ed-fbd-errors" aria-live="polite"></div>
+        <p class="hint">كل بلوك بيتحوّل لرنق سلم بنفس معناه (AND = تلامس على التوالي، OR = تفرّع، NOT = تلامس مقفول،
+          TON/TOF/CTU = نفس المؤقت والعداد)، والمحرك بينفّذها على الماكينة زي أي برنامج سلم.</p>
+      </div>
       <div id="ed-st-wrap" hidden>
         <div class="code-wrap">
           <pre class="code-view" id="ed-st-view" aria-hidden="true"></pre>
@@ -494,6 +502,8 @@
         <li>تعليمات كلمات على MW: MOV و ADD و SUB و MUL و DIV و MOD و NEG و ABS و SQRT.</li>
         <li>تعليمات بت على MW: SHL و SHR و ROL و ROR و WAND و WOR و WXOR و MASK، وSCALE لتحويل إشارة تناظرية.</li>
         <li>مقارنة (CMP) جوه السلم على كلمات MW.</li>
+        <li><b>FBD</b>: بلوكات AND/OR/NOT وTON/TOF/CTU/COIL، وكل بلوك بيتحوّل لرنق سلم بنفس معناه
+          فبيتنفّذ على الماكينة زي أي برنامج سلم — مش رسمة.</li>
         <li><b>محرر شاشات بالسحب</b>: تضيف زرار/لمبة/رقم/شريط/نص، تسحبهم بأي مكان، تربط كل عنصر بعنوان،
           والشاشة بتتحفظ مع البرنامج نفسه — وبترجع زي ما هي بعد إعادة تحميل الصفحة.</li>
         <li><b>محاكي Modbus TCP</b>: خريطة سجلات حقيقية (coils على M وQ، وholding registers على MW)،
@@ -528,7 +538,7 @@
         <li>مفيش اتصال شبكة حقيقي: محاكي Modbus بيشتغل جوه الصفحة على خريطة سجلات، مش socket لجهاز،
           ومفيش OPC UA ولا أي جهاز فعلي — الماكينة افتراضية بالكامل.</li>
         <li>مفيش حسابات ولا مشاركة برامج بين الناس (البرنامج على جهازك بس).</li>
-        <li>مفيش لغات IEC التانية: Function Block Diagram وSFC وInstruction List (Structured Text موجود وشغال).</li>
+        <li>مفيش SFC ولا Instruction List (السلم وStructured Text وFBD موجودين وشغالين).</li>
         <li>مفيش أنواع مركّبة (UDT/STRUCT) ولا مصفوفات متعددة الأبعاد — المصفوفات أحادية البعد والنصوص موجودة.</li>
         <li>محرر الشاشة بيبني أزرار ولمبات وأرقام وشرايط ونصوص بس — مفيش رسومات ولا صور ولا شاشات متعددة لكل برنامج.</li>
 
@@ -595,16 +605,17 @@
 <script src="line.js?v=68"></script>
 <script src="bottling-v68.js?v=80"></script>
 <script src="st-v68.js?v=80"></script>
-<script src="sim-v87.js?v=93"></script>
+<script src="sim-v87.js?v=94"></script>
 <script src="programs-v68.js?v=80"></script>
 <script src="xref.js?v=85"></script>
 <script src="modbus.js?v=86"></script>
+<script src="fbd.js?v=94"></script>
 <script src="verify.js?v=91"></script>
 <script src="projects.js?v=68"></script>
 <script src="hmi.js?v=68"></script>
-<script src="rt-v93.js?v=93"></script>
+<script src="rt-v94.js?v=94"></script>
 <script src="hall3d-parts-v63.js?v=68"></script>
 <script src="hall3d-v63.js?v=68"></script>
-<script src="app-v68.js?v=93"></script>
+<script src="app-v68.js?v=94"></script>
 </body>
 </html>

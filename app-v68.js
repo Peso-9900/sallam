@@ -137,7 +137,7 @@
     var errs = Plc.validate(p);
     if (errs.length && !opts.quiet) toast(errs[0], true);
 
-    rt.load(clean(p));
+    rt.load(compileProgram(p));
     partEls.forEach(function (el) { el.remove(); });
     partEls.clear();
 
@@ -976,7 +976,7 @@
     $('#ladder-title').textContent = state.program.name;
     $('#ladder-desc').textContent = state.program.desc || '';
     $('#ladder-note').textContent = state.program.note || '';
-    rt.load(clean(state.program));
+    rt.load(compileProgram(state.program));
     var sel1 = $('#prog-select'), sel2 = $('#prog-select-2');
     var o = state.program.name + (errs.length ? ' ⚠' : '');
     [sel1, sel2].forEach(function (s) {
@@ -1254,7 +1254,17 @@
 
   function editorMode() {
     if (state.editorMode) return state.editorMode;
+    if (state.program && state.program.lang === 'FBD') return 'fbd';
     return (state.program && state.program.st) ? 'st' : 'ladder';
+  }
+
+  function compileProgram(p) {
+    var c = clean(p);
+    if (c.lang === 'FBD' && c.fbd && window.PlcFBD) {
+      var res = window.PlcFBD.toLadder(c.fbd);
+      c.rungs = res.rungs;
+    }
+    return c;
   }
 
   function setEditorMode(mode) {
@@ -1280,12 +1290,78 @@
       state.program.st = code;
       state.program.lang = 'ST';
       if (opts && opts.reload) {
-        rt.load(clean(state.program));
+        rt.load(compileProgram(state.program));
         toast('اتطبّق على البرنامج');
       }
       saveStore();
     }
     return res;
+  }
+
+  /* ===== FBD ===== */
+  function fbdProgram() {
+    if (!state.program.fbd) state.program.fbd = { blocks: [] };
+    return state.program.fbd;
+  }
+
+  function applyFBD() {
+    var box = $('#ed-fbd-errors');
+    var res = window.PlcFBD ? window.PlcFBD.toLadder(fbdProgram()) : { errors: ['محرك FBD مش محمّل'], rungs: [] };
+    if (box) {
+      box.innerHTML = '';
+      if (res.errors.length) {
+        res.errors.slice(0, 6).forEach(function (m) { box.appendChild(h('div', { class: 'st-err', text: m })); });
+      }
+    }
+    state.program.lang = 'FBD';
+    state.program.st = '';
+    state.program.rungs = res.rungs;
+    Plc.indexNodes(state.program);
+    rt.load(compileProgram(state.program));
+    saveStore();
+  }
+
+  function renderFBD() {
+    var host = $('#fbd-blocks');
+    if (!host) return;
+    var prog = fbdProgram();
+    host.innerHTML = '';
+    if (!prog.blocks.length) {
+      host.appendChild(h('p', { class: 'hint', text: 'مفيش بلوكات. ضيف بلوك من تحت، أو ابدأ من مثال: ' }));
+      host.appendChild(h('button', {
+        class: 'btn btn-ghost btn-sm', text: 'مثال تشغيل/إيقاف بقفل ذاتي', type: 'button',
+        onclick: function () { state.program.fbd = window.PlcFBD.exampleStartStop(); applyFBD(); renderFBD(); }
+      }));
+      return;
+    }
+    prog.blocks.forEach(function (b, i) {
+      var row = h('div', { class: 'fbd-block' });
+      var tsel = h('select', { class: 'input fbd-type' });
+      tsel.innerHTML = Object.keys(window.PlcFBD.TYPES).map(function (k) {
+        return '<option value="' + k + '"' + (k === b.type ? ' selected' : '') + '>' + window.PlcFBD.TYPES[k].label + '</option>';
+      }).join('');
+      tsel.addEventListener('change', function () { b.type = tsel.value; applyFBD(); renderFBD(); });
+      row.appendChild(tsel);
+      var ins = h('input', { class: 'input fbd-ins', dir: 'ltr', value: (b.in || []).join(', '), placeholder: 'I0.0, M0.0', title: 'المدخلات مفصولة بفاصلة' });
+      ins.addEventListener('change', function () {
+        b.in = ins.value.split(',').map(function (x) { return x.trim().toUpperCase(); }).filter(Boolean);
+        applyFBD(); renderFBD();
+      });
+      row.appendChild(ins);
+      var out = h('input', { class: 'input fbd-out', dir: 'ltr', value: b.out || '', placeholder: 'Q0.0' });
+      out.addEventListener('change', function () { b.out = out.value.trim().toUpperCase(); applyFBD(); renderFBD(); });
+      row.appendChild(out);
+      if (b.type === 'TON' || b.type === 'TOF' || b.type === 'CTU') {
+        var pre = h('input', { class: 'input fbd-pre', type: 'number', min: '1', value: b.preset || (b.type === 'CTU' ? 5 : 1000) });
+        pre.addEventListener('change', function () { b.preset = parseInt(pre.value, 10) || 1; applyFBD(); });
+        row.appendChild(pre);
+      }
+      row.appendChild(h('button', {
+        class: 'icon-btn danger', text: '✕', title: 'حذف البلوك', type: 'button',
+        onclick: function () { prog.blocks.splice(i, 1); applyFBD(); renderFBD(); }
+      }));
+      host.appendChild(row);
+    });
   }
 
   function renderEditor() {
@@ -1300,13 +1376,16 @@
     $('#ed-desc').value = state.program.desc || '';
     fitDesc();
     var mode = editorMode();
-    var ladderBtn = $('#ed-mode-ladder'), stBtn = $('#ed-mode-st');
-    var stWrap = $('#ed-st-wrap'), rungsHost = $('#rungs-editor'), addRung = $('#btn-add-rung');
+    var ladderBtn = $('#ed-mode-ladder'), stBtn = $('#ed-mode-st'), fbdBtn = $('#ed-mode-fbd');
+    var stWrap = $('#ed-st-wrap'), fbdWrap = $('#ed-fbd-wrap'), rungsHost = $('#rungs-editor'), addRung = $('#btn-add-rung');
     if (ladderBtn) ladderBtn.classList.toggle('on', mode === 'ladder');
     if (stBtn) stBtn.classList.toggle('on', mode === 'st');
+    if (fbdBtn) fbdBtn.classList.toggle('on', mode === 'fbd');
     if (stWrap) stWrap.hidden = mode !== 'st';
-    if (rungsHost) rungsHost.hidden = mode === 'st';
-    if (addRung) addRung.hidden = mode === 'st';
+    if (fbdWrap) fbdWrap.hidden = mode !== 'fbd';
+    if (rungsHost) rungsHost.hidden = mode !== 'ladder';
+    if (addRung) addRung.hidden = mode !== 'ladder';
+    if (mode === 'fbd') renderFBD();
     if (mode === 'st') {
       var code = $('#ed-st-code');
       if (code && code.value !== (state.program.st || '')) code.value = state.program.st || '';
@@ -1421,7 +1500,20 @@
       saveStore();
     });
 
-    var ml = $('#ed-mode-ladder'), ms = $('#ed-mode-st');
+    var ml = $('#ed-mode-ladder'), ms = $('#ed-mode-st'), mf = $('#ed-mode-fbd');
+    if (mf) mf.addEventListener('click', function () {
+      state.editorMode = 'fbd';
+      if (!state.program.fbd) state.program.fbd = { blocks: [] };
+      state.program.lang = 'FBD';
+      applyFBD();
+      renderEditor();
+    });
+    var addBlock = $('#btn-add-block');
+    if (addBlock) addBlock.addEventListener('click', function () {
+      fbdProgram().blocks.push({ id: 'b' + Date.now().toString(36), type: 'AND', in: ['I0.0', 'I0.1'], out: 'Q0.0' });
+      applyFBD();
+      renderFBD();
+    });
     if (ml && !ml._w) { ml._w = 1; ml.addEventListener('click', function () { setEditorMode('ladder'); }); }
     if (ms && !ms._w) { ms._w = 1; ms.addEventListener('click', function () { setEditorMode('st'); }); }
 
