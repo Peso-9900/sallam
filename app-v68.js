@@ -1397,11 +1397,131 @@
     }
   }
 
+  /* ===== نافذة معاملات البلوك ===== */
+  var dlgState = null;
+
+  function operandFields(out) {
+    var k = out.kind;
+    if (k === 'TON' || k === 'TOF' || k === 'RTO') return [
+      { key: 'addr', label: 'عنوان المؤقت', type: 'text', value: out.addr, options: ['T1', 'T2', 'T3', 'T4'], hint: 'T1 إلى T4' },
+      { key: 'preset', label: 'الزمن المطلوب', unit: 'ث', type: 'number', min: 0.1, max: 3600, value: (out.preset || 3000) / 1000, hint: 'من ٠.١ إلى ٣٦٠٠ ثانية' }
+    ];
+    if (k === 'CTU' || k === 'CTD') return [
+      { key: 'addr', label: 'عنوان العداد', type: 'text', value: out.addr, options: ['C1', 'C2', 'C3'], hint: 'C1 إلى C3' },
+      { key: 'preset', label: 'العدد المطلوب', unit: 'عدّة', type: 'number', min: 1, max: 9999, value: out.preset || 5, hint: 'من ١ إلى ٩٩٩٩' }
+    ];
+    if (k === 'PID') return [
+      { key: 'addr', label: 'مخرج التحكم', type: 'text', value: out.addr, hint: 'MW0 إلى MW15' },
+      { key: 'pv', label: 'القياس PV', type: 'text', value: out.pv || 'MW10', hint: 'MW أو رقم' },
+      { key: 'sp', label: 'نقطة الضبط SP', type: 'text', value: out.sp || 'MW13', hint: 'MW أو رقم' },
+      { key: 'kp', label: 'الكسب KP', type: 'number', min: 0, max: 100, step: 0.01, value: out.kp == null ? 0.9 : out.kp },
+      { key: 'ki', label: 'التكامل KI', type: 'number', min: 0, max: 100, step: 0.01, value: out.ki == null ? 0.4 : out.ki },
+      { key: 'kd', label: 'التفاضل KD', type: 'number', min: 0, max: 100, step: 0.01, value: out.kd || 0 },
+      { key: 'min', label: 'أقل مخرج', type: 'number', min: -100000, max: 100000, value: out.min == null ? 0 : out.min },
+      { key: 'max', label: 'أكبر مخرج', type: 'number', min: -100000, max: 100000, value: out.max == null ? 100 : out.max }
+    ];
+    if (Plc.MATH_KINDS.indexOf(k) !== -1) {
+      var f = [{ key: 'addr', label: 'مكان الناتج', type: 'text', value: out.addr, hint: 'MW0 إلى MW15' }];
+      f.push({ key: 'a', label: 'المعامل الأول', type: 'text', value: out.a == null ? 'MW10' : String(out.a) });
+      if (k !== 'MOV') f.push({ key: 'b', label: 'المعامل الثاني', type: 'text', value: out.b == null ? '1' : String(out.b) });
+      return f;
+    }
+    return [{ key: 'addr', label: 'العنوان', type: 'text', value: out.addr, hint: 'Q0.0 أو M0.0' }];
+  }
+
+  function openOperandDialog(rung, afterApply) {
+    if (!rung || !rung.out) return;
+    var out = rung.out;
+    var fields = operandFields(out);
+    var body = $('#opdlg-body');
+    var title = $('#opdlg-title');
+    if (!body) return;
+    title.textContent = 'معاملات ' + out.kind + ' — ' + (rung.comment || 'بلوك');
+    body.innerHTML = '';
+    var inputs = {};
+    var errs = {};
+    fields.forEach(function (f) {
+      var wrap = h('div', { class: 'dlg-row' });
+      var lab = h('label', { class: 'dlg-lab', text: f.label + (f.unit ? ' (' + f.unit + ')' : '') });
+      var inp;
+      if (f.options) {
+        inp = h('input', { class: 'input', dir: 'ltr', list: 'addr-list', value: String(f.value) });
+      } else {
+        inp = h('input', { class: 'input', dir: 'ltr', type: f.type || 'text', value: String(f.value) });
+        if (f.min != null) inp.setAttribute('min', String(f.min));
+        if (f.max != null) inp.setAttribute('max', String(f.max));
+        if (f.step != null) inp.setAttribute('step', String(f.step));
+      }
+      var err = h('span', { class: 'dlg-err', text: '' });
+      wrap.appendChild(lab);
+      wrap.appendChild(inp);
+      if (f.hint) wrap.appendChild(h('span', { class: 'dlg-hint', text: f.hint }));
+      wrap.appendChild(err);
+      body.appendChild(wrap);
+      inputs[f.key] = inp;
+      errs[f.key] = err;
+    });
+    body.appendChild(h('div', { class: 'dlg-hint', text: 'التعليق: ' + (rung.comment || '—') }));
+
+    function collect() {
+      var vals = {}, bad = false;
+      fields.forEach(function (f) {
+        var raw = inputs[f.key].value.trim();
+        var e = errs[f.key];
+        e.textContent = '';
+        inputs[f.key].classList.remove('bad');
+        if (f.type === 'number') {
+          var n = parseFloat(raw);
+          if (isNaN(n)) { e.textContent = 'لازم رقم'; inputs[f.key].classList.add('bad'); bad = true; return; }
+          if (f.min != null && n < f.min) { e.textContent = 'أقل من ' + f.min; inputs[f.key].classList.add('bad'); bad = true; return; }
+          if (f.max != null && n > f.max) { e.textContent = 'أكبر من ' + f.max; inputs[f.key].classList.add('bad'); bad = true; return; }
+          vals[f.key] = n;
+        } else {
+          var up = raw.toUpperCase();
+          if (!up) { e.textContent = 'فاضي'; inputs[f.key].classList.add('bad'); bad = true; return; }
+          vals[f.key] = up;
+        }
+      });
+      return { vals: vals, bad: bad };
+    }
+
+    dlgState = { rung: rung, afterApply: afterApply };
+    var back = $('#opdlg');
+    back.hidden = false;
+    var okBtn = $('#opdlg-ok'), cancelBtn = $('#opdlg-cancel'), xBtn = $('#opdlg-x');
+    function close() { back.hidden = true; dlgState = null; }
+    okBtn.onclick = function () {
+      var r = collect();
+      if (r.bad) return;
+      var v = r.vals;
+      Object.keys(v).forEach(function (k) {
+        if (k === 'preset') {
+          out.preset = (out.kind === 'CTU' || out.kind === 'CTD') ? Math.round(v[k]) : Math.round(v[k] * 1000);
+        } else if (k === 'a' || k === 'b') {
+          out[k] = /^-?[0-9]+$/.test(v[k]) ? parseInt(v[k], 10) : v[k];
+        } else {
+          out[k] = v[k];
+        }
+      });
+      close();
+      changed();
+      renderEditor();
+      if (afterApply) afterApply();
+      toast('اتطبق على ' + out.kind);
+    };
+    cancelBtn.onclick = function () { close(); if (afterApply) afterApply(); toast('اتلغى', true); };
+    xBtn.onclick = cancelBtn.onclick;
+  }
+
   function buildOutRow(rung) {
     var row = h('div', { class: 'out-row' });
     row.addEventListener('click', function (e) {
       if (e.target && /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)) return;
       selectEl({ out: true, rung: rung, el: row });
+    });
+    row.addEventListener('dblclick', function (e) {
+      if (e.target && /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)) return;
+      openOperandDialog(rung);
     });
     var kinds = [['coil', 'ملف ( )'], ['set', 'SET'], ['reset', 'RESET'], ['TON', 'مؤقت TON'], ['TOF', 'مؤقت TOF'], ['RTO', 'مؤقت حافظ RTO'], ['RTR', 'تصفير RTO'], ['CTU', 'عداد CTU'], ['CTD', 'عداد تنازلي CTD'], ['RES', 'تصفير RES'], ['ONS', 'نبضة ONS'], ['OSF', 'نبضة هبوط OSF'],
       ['MOV', 'إسناد MOV'], ['ADD', 'جمع ADD'], ['SUB', 'طرح SUB'], ['MUL', 'ضرب MUL'], ['DIV', 'قسمة DIV'],
@@ -1414,7 +1534,9 @@
         var k = ksel.value;
         rung.out = { id: Plc.newId('o'), kind: k, addr: defaultAddr(k), preset: k === 'TON' || k === 'TOF' ? 3000 : k === 'CTU' ? 5 : undefined };
         if (k === 'PID') { rung.out.pv = 'MW10'; rung.out.sp = 'MW13'; rung.out.kp = 0.9; rung.out.ki = 0.4; rung.out.kd = 0; rung.out.min = 0; rung.out.max = 100; }
+        var blocky = ['TON', 'TOF', 'RTO', 'CTU', 'CTD', 'PID'].indexOf(k) !== -1 || Plc.MATH_KINDS.indexOf(k) !== -1;
         changed(); renderEditor();
+        if (blocky) openOperandDialog(rung);
       }
     });
     ksel.innerHTML = kinds.map(function (k) {
