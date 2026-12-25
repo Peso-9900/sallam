@@ -2131,6 +2131,7 @@
           state.program.tagDesc = state.program.tagDesc || {};
           var dv = desc.value.trim();
           if (dv) state.program.tagDesc[key] = dv; else delete state.program.tagDesc[key];
+          renderLadders();
           saveStore();
         }
       });
