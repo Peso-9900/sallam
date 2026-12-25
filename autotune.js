@@ -77,7 +77,7 @@
     // تحليل بالاعتماد على لحظات تبديل الريلاي نفسها (أدق من قمم الضوضاء):
     // الدورة = ضعف متوسط الزمن بين تبديلتين، والسعة = نصف مدى الـPV في آخر دورتين
     var switches = switchTimes.slice(-5);
-    if (switches.length < 3) return { ok: false, error: 'الريلاي مابدّلش كفاية — جرّب وقت أطول أو مدى أكبر' };
+    if (switches.length < 2) return { ok: false, error: 'الريلاي مابدّلش كفاية — جرّب وقت أطول أو مدى أكبر' };
     var halfs = [];
     for (var q = 1; q < switches.length; q++) halfs.push(switches[q] - switches[q - 1]);
     var halfAvg = halfs.reduce(function (x, y) { return x + y; }, 0) / halfs.length;
@@ -163,6 +163,10 @@
     var kc = tau / (K * (lambda + theta));
     var ti = tau;
     var kp = Math.abs(kc), ki = Math.abs(kc / ti), kd = 0;
+    // تقدير مش معقول (زمن صغير جدًا أو كسب ضعيف جدًا) = مفيش قياس موثوق
+    if (!(tau >= 0.3) || Math.abs(K) < 0.01 || kp > 100) {
+      return { ok: false, error: 'تقدير الخطوة مش موثوق (K=' + round(K) + '، τ=' + round(tau) + 'ث، Kp=' + round(kp) + ')' };
+    }
     return {
       ok: true, method: 'step (IMC)',
       k: round(K), tau: round(tau), theta: round(theta),

@@ -1513,7 +1513,7 @@
         setTimeout(function () {
           try {
             var prog = compileProgram(state.program);
-            var r = window.PlcAutotune.tune(prog, window.PlcSim.createSim, { totalMs: 60000 });
+            var r = window.PlcAutotune.tune(prog, window.PlcSim.createSim, { totalMs: 150000 });
             if (!r.ok) {
               // مفيش قياس = مفيش تغيير: بنقولها صريح ومابنلمسش الأرقام
               atOut.textContent = 'مقدرتش أقيس الحلقة — ماغيّرتش أي أرقام. السبب: ' + r.error;
