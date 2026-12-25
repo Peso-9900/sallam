@@ -50,6 +50,7 @@
       program: null,
       engine: new Plc.Engine({ scanMs: stepMs }),
       analog: { on: false, mA: 12, noise: 0, fault: 'none' },
+      forces: Object.create(null),
       plantKind: opts.plantKind || 'conveyor',
       plant: null,
       errors: [],
@@ -148,6 +149,13 @@
         case 'overload': sim.toggleOverload(); return true;
         case 'bit': sim.writeBit(m.addr, !!m.v); return true;
         case 'word': sim.writeWord(m.addr, m.v); return true;
+        case 'force': {
+          var fAddr = String(m.addr || '').toUpperCase();
+          if (!/^[IQM]\d+\.[0-7]$/.test(fAddr)) return false;
+          if (m.v === null || m.v === undefined) delete sim.forces[fAddr];
+          else sim.forces[fAddr] = m.v ? 1 : 0;
+          return true;
+        }
         case 'analog':
           sim.analog = {
             on: !!(m.cfg && m.cfg.on),
@@ -190,6 +198,7 @@
     sim.stepOnce = function () {
       sim.engine.analog = sim.analog;
       sim.plant.readInputs(sim.engine);
+      for (var fa in sim.forces) sim.engine.forceInput(fa, sim.forces[fa]);
       sim.engine.scan(stepMs);
       sim.plant.update(sim.engine, stepMs);
       sim.seq++;
@@ -292,6 +301,7 @@
         live: live,
         rungLive: rungLive,
         analog: sim.analog,
+        forces: sim.forces,
         rawAnalog: e.getWord ? e.getWord('MW20') : 0,
         plantKind: sim.plantKind,
         bottling: (sim.plantKind === 'bottling' && sim.plant.snapshot) ? sim.plant.snapshot() : null,

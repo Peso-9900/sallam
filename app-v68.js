@@ -151,6 +151,7 @@
 
     renderLadders();
     renderBits();
+    renderTags();
     applyPlantLabels(p);
     if (state.tab === 'editor') renderEditor();
     if (state.tab === 'hmi') renderHMI();
@@ -533,6 +534,108 @@
     var raw = typeof snap.rawAnalog === 'number' ? snap.rawAnalog : 0;
     var mA = 4 + raw / 27648 * 16;
     rawEl.textContent = 'MW20 = ' + raw + '  (' + mA.toFixed(1) + ' mA)';
+  }
+
+  /* ===== جدول العناوين: tags + forcing + watch ===== */
+  var WATCH_KEY = 'sallam.watch';
+  var tagRows = [];
+
+  function watchList() {
+    try { return JSON.parse(localStorage.getItem(WATCH_KEY) || '[]'); } catch (e) { return []; }
+  }
+  function watchToggle(addr) {
+    var list = watchList();
+    var i = list.indexOf(addr);
+    if (i === -1) list.push(addr); else list.splice(i, 1);
+    try { localStorage.setItem(WATCH_KEY, JSON.stringify(list)); } catch (e) {}
+    renderTags();
+  }
+
+  function tagValueText(addr, kind) {
+    if (kind === 'real') return rt.real(addr).toFixed(2);
+    if (kind === 'word') return String(rt.word(addr));
+    if (kind === 'timer') { var t = rt.timer(addr); return t ? (t.acc / 1000).toFixed(1) + 's' : '—'; }
+    if (kind === 'counter') { var c = rt.counter(addr); return c ? String(c.acc) : '—'; }
+    return rt.bit(addr) ? '١' : '٠';
+  }
+
+  function kindOfAddr(addr) {
+    if (/^MD\d+$/.test(addr)) return 'real';
+    if (/^MW\d+$/.test(addr)) return 'word';
+    if (/^T\d+$/.test(addr)) return 'timer';
+    if (/^C\d+$/.test(addr)) return 'counter';
+    return 'bit';
+  }
+
+  function renderTags() {
+    var box = $('#tags-table');
+    if (!box || !state.program) return;
+    var prog = state.program;
+    var watch = watchList();
+    var seen = Object.create(null);
+    var rows = [];
+    function push(addr) {
+      if (!addr) return;
+      var up = String(addr).toUpperCase();
+      if (seen[up]) return;
+      seen[up] = 1;
+      rows.push(up);
+    }
+    collectAddrs(prog).forEach(function (it) { push(it.addr); });
+    Object.keys(prog.tags || {}).forEach(push);
+    (prog.uses || []).forEach(push);
+    rows.sort(function (a, b) {
+      var wa = watch.indexOf(a) >= 0 ? 0 : 1, wb = watch.indexOf(b) >= 0 ? 0 : 1;
+      if (wa !== wb) return wa - wb;
+      return a < b ? -1 : a > b ? 1 : 0;
+    });
+    box.innerHTML = '';
+    tagRows = [];
+    rows.forEach(function (addr) {
+      var kind = kindOfAddr(addr);
+      var name = (prog.tags && prog.tags[addr]) || '';
+      var pinned = watch.indexOf(addr) >= 0;
+      var row = h('div', { class: 'tag-row' + (pinned ? ' pinned' : '') });
+      row.appendChild(h('button', {
+        class: 'tag-star' + (pinned ? ' on' : ''), text: pinned ? '★' : '☆', title: 'ثبّت في المراقبة',
+        onclick: function () { watchToggle(addr); }
+      }));
+      row.appendChild(h('span', { class: 'tag-name', text: name || '—' }));
+      row.appendChild(h('span', { class: 'tag-addr', text: addr }));
+      var val = h('span', { class: 'tag-val', text: tagValueText(addr, kind) });
+      row.appendChild(val);
+      if (/^I\d+\.[0-7]$/.test(addr)) {
+        var fWrap = h('span', { class: 'tag-force' });
+        [['١', 1], ['٠', 0], ['تلقائي', null]].forEach(function (p) {
+          fWrap.appendChild(h('button', {
+            class: 'tag-fbtn', text: p[0], title: 'فرض ' + addr,
+            onclick: function () { if (rt.setForce) rt.setForce(addr, p[1]); }
+          }));
+        });
+        row.appendChild(fWrap);
+      }
+      box.appendChild(row);
+      tagRows.push({ el: row, addr: addr, kind: kind, valEl: val, forceWrap: row.querySelector('.tag-force') });
+    });
+    if (!rows.length) box.appendChild(h('div', { class: 'tag-empty', text: 'البرنامج مش بيستخدم عناوين.' }));
+  }
+
+  function tickTags(snap) {
+    if (!tagRows.length || !snap) return;
+    var forces = snap.forces || {};
+    tagRows.forEach(function (r) {
+      if (r.valEl) r.valEl.textContent = tagValueText(r.addr, r.kind);
+      if (r.forceWrap) {
+        var f = forces[r.addr];
+        var btns = r.forceWrap.querySelectorAll('.tag-fbtn');
+        if (btns.length === 3) {
+          btns[0].classList.toggle('on', f === 1);
+          btns[1].classList.toggle('on', f === 0);
+          btns[2].classList.toggle('on', f === undefined || f === null);
+        }
+        r.el.classList.toggle('forced', f === 0 || f === 1);
+      }
+    });
   }
 
   function tickUI() {
@@ -1765,6 +1868,7 @@
       lastUI = t;
       tickUI();
       tickAnalog(rt.snap);
+      tickTags(rt.snap);
     });
     setInterval(tickUI, 300);
     requestAnimationFrame(rafLoop);

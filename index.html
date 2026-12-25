@@ -223,6 +223,17 @@
         <div class="bits-grid" id="bits-grid"></div>
       </div>
 
+      <!-- جدول العناوين: tags + forcing + watch -->
+      <div class="card tags-card">
+        <div class="card-head">
+          <span class="card-title">جدول العناوين</span>
+          <span class="card-note">Tags · Forcing · Watch</span>
+        </div>
+        <div class="tags-table" id="tags-table"></div>
+        <p class="an-hint">اضغط <b>☆</b> عشان تثبّت العنوان في قائمة المراقبة (بتتحفظ)، و<b>فرض</b> على أي مدخل
+          عشان تجبره على ١ أو ٠ وتشوف البرنامج بيعمل إيه — زي forcing على مدخل حقيقي.</p>
+      </div>
+
       <!-- مولّد الإشارة التناظرية: ٤–٢٠ مللي أمبير + تشويش + أعطال -->
       <div class="card analog-card">
         <div class="card-head">
@@ -452,6 +463,8 @@
         <li>تعليمات كلمات على MW: MOV و ADD و SUB و MUL و DIV و MOD و NEG و ABS و SQRT.</li>
         <li>تعليمات بت على MW: SHL و SHR و ROL و ROR و WAND و WOR و WXOR و MASK، وSCALE لتحويل إشارة تناظرية.</li>
         <li>مقارنة (CMP) جوه السلم على كلمات MW.</li>
+        <li><b>جدول عناوين + forcing + watch</b>: كل عنوان في البرنامج باسمه وعنوانه وقيمته الحيّة،
+          تفرض أي مدخل على ١ أو ٠ أو ترجّعه تلقائي، وتثبّت أي عنوان في قائمة مراقبة بتتحفظ.</li>
         <li><b>مولّد إشارة تناظرية</b> في تبويب المشغل: تحقن ٤–٢٠ مللي أمبير على المدخل، تزوّد تشويش،
           وتعمل عطل (قطع سلك، فوق المدى، إشارة متجمدة) — وتشوف البرنامج والحلقة بيقراوا إيه، زي calibrator على مدخل حقيقي.</li>
         <li><b>مصفوفات ونصوص</b> في Structured Text: ARRAY[0..N] OF INT/REAL بفهرسة وحدود متفحّصة،
@@ -479,7 +492,7 @@
         <li>مفيش لغات IEC التانية: Function Block Diagram وSFC وInstruction List (Structured Text موجود وشغال).</li>
         <li>مفيش أنواع مركّبة (UDT/STRUCT) ولا مصفوفات متعددة الأبعاد — المصفوفات أحادية البعد والنصوص موجودة.</li>
         <li>مفيش محرر شاشات بالسحب — الشاشة بتتولد من البرنامج، وبناء الشاشات باليد في الطريق.</li>
-        <li>مفيش forcing ولا watch table ولا cross-reference من الواجهة.</li>
+        <li>مفيش cross-reference من الواجهة (بتشوف العناوين وقيمها، بس مش كل مكان بيستخدم فيه العنوان).</li>
       </ul>
     </div>
   </section>
@@ -543,14 +556,14 @@
 <script src="line.js?v=68"></script>
 <script src="bottling-v68.js?v=80"></script>
 <script src="st-v68.js?v=80"></script>
-<script src="sim-v79.js?v=80"></script>
+<script src="sim-v79.js?v=81"></script>
 <script src="programs-v68.js?v=80"></script>
 <script src="verify.js?v=68"></script>
 <script src="projects.js?v=68"></script>
 <script src="hmi.js?v=68"></script>
-<script src="rt-v80.js?v=80"></script>
+<script src="rt-v81.js?v=81"></script>
 <script src="hall3d-parts-v63.js?v=68"></script>
 <script src="hall3d-v63.js?v=68"></script>
-<script src="app-v68.js?v=79"></script>
+<script src="app-v68.js?v=81"></script>
 </body>
 </html>
