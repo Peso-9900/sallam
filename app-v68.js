@@ -2707,6 +2707,8 @@
       sel.addEventListener('change', function () { showProject(); clearResults(); });
       var btn = $('#btn-verify');
       if (btn) btn.addEventListener('click', runVerify);
+      var refBtn = $('#btn-load-ref');
+      if (refBtn) refBtn.addEventListener('click', loadRefSolution);
     }
     showProject();
   }
@@ -2715,12 +2717,40 @@
     var p = currentProject();
     if (!p) return;
     $('#proj-name').textContent = p.name;
+    var chip = $('#proj-stage');
+    if (chip) {
+      if (p.stage) { chip.hidden = false; chip.textContent = 'المرحلة ' + p.stage; }
+      else chip.hidden = true;
+    }
     $('#proj-brief').textContent = p.brief || '';
     var steps = $('#proj-steps');
     steps.innerHTML = '';
     (p.steps || []).forEach(function (t) {
       steps.appendChild(h('li', { text: t }));
     });
+  }
+
+  function loadRefSolution() {
+    var p = currentProject();
+    if (!p || !p.refProgram) { toast('المشروع ده مفيش له حل مرجعي', true); return; }
+    var seed = (window.PlcPrograms || []).filter(function (x) { return x.id === p.refProgram; })[0];
+    if (!seed) { toast('برنامج الحل مش موجود', true); return; }
+    var copy = JSON.parse(JSON.stringify(seed.rungs || []));
+    (function reid(ns) {
+      (ns || []).forEach(function (n) {
+        n.id = Plc.newId(n.kind === 'group' ? 'g' : 'c');
+        if (n.branches) n.branches.forEach(reid);
+      });
+    })(copy);
+    copy.forEach(function (r) { if (r.out) r.out.id = Plc.newId('o'); });
+    state.program.rungs = copy;
+    state.program.st = '';
+    state.program.lang = 'LAD';
+    state.editorMode = 'ladder';
+    Plc.indexNodes(state.program);
+    changed();
+    renderEditor();
+    toast('الحل المرجعي اتحمّل — تقدر ترجّع بـCtrl+Z');
   }
 
   function clearResults() {
