@@ -1118,15 +1118,42 @@
     $$('.ins-slot').forEach(function (b) { b.classList.add('armed'); });
   }
 
+  var dragCtx = null;
+
+  function wireDropTarget(bar, nodes, i) {
+    bar.addEventListener('dragover', function (e) {
+      if (!dragCtx) return;
+      e.preventDefault();
+      bar.classList.add('drop-hover');
+    });
+    bar.addEventListener('dragleave', function () { bar.classList.remove('drop-hover'); });
+    bar.addEventListener('drop', function (e) {
+      e.preventDefault();
+      bar.classList.remove('drop-hover');
+      if (!dragCtx) return;
+      if (dragCtx.type === 'el') {
+        nodes.splice(i, 0, nodeForType(dragCtx.elType));
+      } else if (dragCtx.type === 'move' && dragCtx.nodes && dragCtx.nodes[dragCtx.index]) {
+        var node = dragCtx.nodes[dragCtx.index];
+        dragCtx.nodes.splice(dragCtx.index, 1);
+        var to = (dragCtx.nodes === nodes && dragCtx.index < i) ? i - 1 : i;
+        nodes.splice(to, 0, node);
+      }
+      dragCtx = null;
+      changed(); renderEditor();
+    });
+  }
+
   function insertBar(nodes, i) {
     var bar = h('button', {
-      class: 'ins-slot armed', type: 'button', text: '+', title: 'إدراج هنا',
+      class: 'ins-slot armed', type: 'button', text: '+', title: 'إدراج هنا — أو اسحب عنصر وارميه هنا',
       onclick: function (e) {
         e.stopPropagation();
         nodes.splice(i, 0, nodeForType(pendingEl));
         changed(); renderEditor();
       }
     });
+    wireDropTarget(bar, nodes, i);
     return bar;
   }
 
@@ -1156,6 +1183,14 @@
     nodes.forEach(function (node, i) {
       container.appendChild(insertBar(nodes, i));
       var slot = h('div', { class: 'slot' });
+      var grip = h('span', { class: 'drag-grip', text: '\u2807', title: 'اسحب العنصر لنقله' });
+      grip.setAttribute('draggable', 'true');
+      grip.addEventListener('dragstart', function (e) {
+        dragCtx = { type: 'move', nodes: nodes, index: i };
+        try { e.dataTransfer.setData('text/plain', 'move'); e.dataTransfer.effectAllowed = 'move'; } catch (err) {}
+      });
+      grip.addEventListener('dragend', function () { dragCtx = null; });
+      slot.appendChild(grip);
       slot.addEventListener('click', function (e) {
         if (e.target && /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)) return;
         selectEl({ nodes: nodes, index: i, el: slot });
@@ -1860,6 +1895,12 @@
 
     $$('.pal-btn').forEach(function (b) {
       b.addEventListener('click', function () { setPendingEl(b.getAttribute('data-el')); });
+      b.setAttribute('draggable', 'true');
+      b.addEventListener('dragstart', function (e) {
+        dragCtx = { type: 'el', elType: b.getAttribute('data-el') };
+        try { e.dataTransfer.setData('text/plain', b.getAttribute('data-el')); e.dataTransfer.effectAllowed = 'copy'; } catch (err) {}
+      });
+      b.addEventListener('dragend', function () { dragCtx = null; });
     });
     var bu = $('#btn-undo'), br = $('#btn-redo');
     if (bu) bu.addEventListener('click', undoEdit);
