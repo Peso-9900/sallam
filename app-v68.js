@@ -1916,9 +1916,12 @@
     scr.style.top = '0';
     scr.style.right = 'auto';
     scr.style.bottom = 'auto';
-    var avail = frame.clientWidth || host.clientWidth;
+    frame.style.width = '100%';
+    frame.style.maxWidth = '100%';
+    var avail = Math.min(host.clientWidth || screen.w, screen.w);
     var scale = avail / screen.w;
     if (!isFinite(scale) || scale <= 0) scale = 1;
+    if (scale > 1) scale = 1;
     scr.style.transform = 'scale(' + scale + ')';
     scr.style.transformOrigin = 'top left';
     frame.style.height = Math.round(screen.h * scale) + 'px';
