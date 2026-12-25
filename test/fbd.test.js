@@ -72,9 +72,13 @@ t = simFrom(FBD.exampleStartStop());
 ok('مثال FBD بيترجم من غير أخطاء', t.errors.length === 0, t.errors);
 t.sim.command({ t: 'force', addr: 'I0.0', v: 1 }); t.sim.stepOnce();
 t.sim.command({ t: 'force', addr: 'I0.0', v: 0 }); t.sim.stepOnce();
-ok('FBD: دوسة تشغيل بتشغّل الموتور', t.sim.engine.getBit('Q0.0') === true, t.sim.engine.getBit('M0.0'));
+ok('FBD: دوسة تشغيل بتشغّل القفل', t.sim.engine.getBit('M0.0') === true, t.sim.engine.getBit('M0.0'));
+ok('FBD: القفل بيشغّل مضخة التغذية Q0.3', t.sim.engine.getBit('Q0.3') === true);
+ok('FBD: القفل بيفتح صمام التعبئة Q0.1', t.sim.engine.getBit('Q0.1') === true);
+ok('FBD: القفل بيشغّل سير النقل Q0.0', t.sim.engine.getBit('Q0.0') === true);
 t.sim.command({ t: 'force', addr: 'I0.1', v: 1 }); t.sim.stepOnce();
-ok('FBD: الإيقاف بيفصل الموتور', t.sim.engine.getBit('Q0.0') === false);
+ok('FBD: الإيقاف بيفصل المضخة', t.sim.engine.getBit('Q0.3') === false);
+ok('FBD: الإيقاف بيقفل الصمام', t.sim.engine.getBit('Q0.1') === false);
 
 console.log('\n' + (fail ? 'فشل: ' + fail : 'نجح: ' + pass));
 process.exit(fail ? 1 : 0);

@@ -1335,27 +1335,42 @@
       return;
     }
     prog.blocks.forEach(function (b, i) {
-      var row = h('div', { class: 'fbd-block' });
+      var row = h('div', { class: 'fbd-block', dir: 'ltr' });
       var tsel = h('select', { class: 'input fbd-type' });
       tsel.innerHTML = Object.keys(window.PlcFBD.TYPES).map(function (k) {
         return '<option value="' + k + '"' + (k === b.type ? ' selected' : '') + '>' + window.PlcFBD.TYPES[k].label + '</option>';
       }).join('');
       tsel.addEventListener('change', function () { b.type = tsel.value; applyFBD(); renderFBD(); });
       row.appendChild(tsel);
-      var ins = h('input', { class: 'input fbd-ins', dir: 'ltr', value: (b.in || []).join(', '), placeholder: 'I0.0, M0.0', title: 'المدخلات مفصولة بفاصلة' });
+
+      var inField = h('div', { class: 'fbd-field' });
+      inField.appendChild(h('span', { class: 'fbd-lab', text: 'مدخل' }));
+      var ins = h('input', { class: 'input fbd-ins', dir: 'ltr', value: (b.in || []).join(', '), placeholder: 'I0.0, M0.0' });
       ins.addEventListener('change', function () {
         b.in = ins.value.split(',').map(function (x) { return x.trim().toUpperCase(); }).filter(Boolean);
         applyFBD(); renderFBD();
       });
-      row.appendChild(ins);
-      var out = h('input', { class: 'input fbd-out', dir: 'ltr', value: b.out || '', placeholder: 'Q0.0' });
+      inField.appendChild(ins);
+      row.appendChild(inField);
+
+      row.appendChild(h('span', { class: 'fbd-arrow', text: '→' }));
+
+      var outField = h('div', { class: 'fbd-field' });
+      outField.appendChild(h('span', { class: 'fbd-lab', text: 'مخرج' }));
+      var out = h('input', { class: 'input fbd-out', dir: 'ltr', value: b.out || '', placeholder: 'Q0.1' });
       out.addEventListener('change', function () { b.out = out.value.trim().toUpperCase(); applyFBD(); renderFBD(); });
-      row.appendChild(out);
+      outField.appendChild(out);
+      row.appendChild(outField);
+
       if (b.type === 'TON' || b.type === 'TOF' || b.type === 'CTU') {
+        var preField = h('div', { class: 'fbd-field' });
+        preField.appendChild(h('span', { class: 'fbd-lab', text: b.type === 'CTU' ? 'العدد' : 'مللي ثانية' }));
         var pre = h('input', { class: 'input fbd-pre', type: 'number', min: '1', value: b.preset || (b.type === 'CTU' ? 5 : 1000) });
         pre.addEventListener('change', function () { b.preset = parseInt(pre.value, 10) || 1; applyFBD(); });
-        row.appendChild(pre);
+        preField.appendChild(pre);
+        row.appendChild(preField);
       }
+
       row.appendChild(h('button', {
         class: 'icon-btn danger', text: '✕', title: 'حذف البلوك', type: 'button',
         onclick: function () { prog.blocks.splice(i, 1); applyFBD(); renderFBD(); }

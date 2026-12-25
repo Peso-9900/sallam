@@ -1445,3 +1445,6 @@ body.capture .plant3d-canvas { border-radius: 0 !important; }
 .fbd-ins { flex: 1; min-width: 130px; }
 .fbd-out { width: 90px; }
 .fbd-pre { width: 84px; }
+.fbd-field { display: flex; flex-direction: column; gap: 2px; }
+.fbd-lab { font-size: 10px; color: #7b8794; letter-spacing: .2px; text-align: left; }
+.fbd-arrow { color: #4f5b68; font-size: 14px; padding: 0 2px; margin-top: 10px; }

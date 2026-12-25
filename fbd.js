@@ -79,7 +79,9 @@
         { id: 'b3', type: 'NOT', label: 'مفيش أوفرلود', in: ['I0.2'], out: 'M0.1' },
         { id: 'b4', type: 'AND', label: 'تشغيل AND مش إيقاف', in: ['M0.3', 'M0.2'], out: 'M0.4' },
         { id: 'b5', type: 'AND', label: 'AND مفيش أوفرلود', in: ['M0.4', 'M0.1'], out: 'M0.0' },
-        { id: 'b6', type: 'COIL', label: 'الموتور', in: ['M0.0'], out: 'Q0.0' }
+        { id: 'b6', type: 'COIL', label: 'سير النقل', in: ['M0.0'], out: 'Q0.0' },
+        { id: 'b7', type: 'COIL', label: 'مضخة التغذية', in: ['M0.0'], out: 'Q0.3' },
+        { id: 'b8', type: 'COIL', label: 'صمام التعبئة', in: ['M0.0'], out: 'Q0.1' }
       ]
     };
   }
