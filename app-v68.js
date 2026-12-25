@@ -547,6 +547,7 @@
 
   /* ===== جدول العناوين: tags + forcing + watch ===== */
   var WATCH_KEY = 'sallam.watch';
+  var xrefOpen = null;
   var tagRows = [];
 
   function watchList() {
@@ -613,6 +614,14 @@
       row.appendChild(h('span', { class: 'io-addr', text: addr }));
       var val = h('span', { class: 'io-val', text: tagValueText(addr, kind) });
       row.appendChild(val);
+      var xr = (window.PlcXref && window.PlcXref.crossRef) ? window.PlcXref.crossRef(prog, addr) : null;
+      if (xr && xr.total) {
+        row.appendChild(h('button', {
+          class: 'io-xref' + (xrefOpen === addr ? ' on' : ''), text: '×' + xr.total,
+          title: 'فين العنوان مستخدم',
+          onclick: function () { xrefOpen = (xrefOpen === addr) ? null : addr; renderIoTable(); }
+        }));
+      }
       if (/^I\d+\.[0-7]$/.test(addr)) {
         var fWrap = h('span', { class: 'io-force' });
         [['١', 1], ['٠', 0], ['تلقائي', null]].forEach(function (p) {
@@ -625,6 +634,16 @@
       }
       box.appendChild(row);
       tagRows.push({ el: row, addr: addr, kind: kind, valEl: val, forceWrap: row.querySelector('.io-force') });
+      if (xr && xrefOpen === addr) {
+        var det = h('div', { class: 'io-xref-list' });
+        xr.rungs.forEach(function (r) {
+          det.appendChild(h('div', { class: 'io-xref-item', text: 'الرنق ' + r.rung + (r.comment ? ' — ' + r.comment : '') }));
+        });
+        xr.st.forEach(function (l) {
+          det.appendChild(h('div', { class: 'io-xref-item', text: 'ST سطر ' + l.line + ' — ' + l.text }));
+        });
+        box.appendChild(det);
+      }
     });
     if (!rows.length) box.appendChild(h('div', { class: 'io-empty', text: 'البرنامج مش بيستخدم عناوين.' }));
   }

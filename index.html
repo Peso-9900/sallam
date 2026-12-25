@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fonts/fonts.css?v=68">
-<link rel="stylesheet" href="style-v72.css?v=84">
+<link rel="stylesheet" href="style-v73.css?v=85">
 <title>سلم — محاكي PLC</title>
 </head>
 <body>
@@ -463,6 +463,8 @@
         <li>تعليمات كلمات على MW: MOV و ADD و SUB و MUL و DIV و MOD و NEG و ABS و SQRT.</li>
         <li>تعليمات بت على MW: SHL و SHR و ROL و ROR و WAND و WOR و WXOR و MASK، وSCALE لتحويل إشارة تناظرية.</li>
         <li>مقارنة (CMP) جوه السلم على كلمات MW.</li>
+        <li><b>Cross-reference</b>: جنب كل عنوان رقم بيقولك مستخدم في كام مكان، وتفتحه تشوف الرنق بتعليقه
+          أو سطر ST اللي فيه العنوان — والتعليقات مابتتحسبش.</li>
         <li><b>جدول عناوين + forcing + watch</b>: كل عنوان في البرنامج باسمه وعنوانه وقيمته الحيّة،
           تفرض أي مدخل على ١ أو ٠ أو ترجّعه تلقائي، وتثبّت أي عنوان في قائمة مراقبة بتتحفظ.</li>
         <li><b>مولّد إشارة تناظرية</b> في تبويب المشغل: تحقن ٤–٢٠ مللي أمبير على المدخل، تزوّد تشويش،
@@ -492,7 +494,7 @@
         <li>مفيش لغات IEC التانية: Function Block Diagram وSFC وInstruction List (Structured Text موجود وشغال).</li>
         <li>مفيش أنواع مركّبة (UDT/STRUCT) ولا مصفوفات متعددة الأبعاد — المصفوفات أحادية البعد والنصوص موجودة.</li>
         <li>مفيش محرر شاشات بالسحب — الشاشة بتتولد من البرنامج، وبناء الشاشات باليد في الطريق.</li>
-        <li>مفيش cross-reference من الواجهة (بتشوف العناوين وقيمها، بس مش كل مكان بيستخدم فيه العنوان).</li>
+
       </ul>
     </div>
   </section>
@@ -556,14 +558,15 @@
 <script src="line.js?v=68"></script>
 <script src="bottling-v68.js?v=80"></script>
 <script src="st-v68.js?v=80"></script>
-<script src="sim-v79.js?v=84"></script>
+<script src="sim-v79.js?v=85"></script>
 <script src="programs-v68.js?v=80"></script>
+<script src="xref.js?v=85"></script>
 <script src="verify.js?v=68"></script>
 <script src="projects.js?v=68"></script>
 <script src="hmi.js?v=68"></script>
-<script src="rt-v84.js?v=84"></script>
+<script src="rt-v85.js?v=85"></script>
 <script src="hall3d-parts-v63.js?v=68"></script>
 <script src="hall3d-v63.js?v=68"></script>
-<script src="app-v68.js?v=84"></script>
+<script src="app-v68.js?v=85"></script>
 </body>
 </html>
