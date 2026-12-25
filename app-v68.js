@@ -1648,6 +1648,16 @@
       applySFC();
       renderEditor();
     });
+    var sfcEx = $('#btn-sfc-example');
+    if (sfcEx) sfcEx.addEventListener('click', function () {
+      var prog = window.PlcSFC.exampleFill();
+      prog.steps.forEach(function (st, i) { if (i < prog.transitions.length) st.next = prog.transitions[i].cond; });
+      state.program.sfc = prog;
+      state.program.lang = 'SFC';
+      applySFC();
+      renderSFC();
+      toast('مثال التعبئة اتحمّل — دوس تشغيل في المشغّل');
+    });
     var addStep = $('#btn-add-step');
     if (addStep) addStep.addEventListener('click', function () {
       var prog = sfcProgram();
