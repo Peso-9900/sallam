@@ -1009,6 +1009,23 @@
     renderLadders();
   }
 
+  function deleteSelection() {
+    if (!selSet.length) return false;
+    var groups = [];
+    selSet.forEach(function (x) {
+      if (!x.nodes) return;
+      var g = groups.filter(function (gg) { return gg.nodes === x.nodes; })[0];
+      if (!g) { g = { nodes: x.nodes, idx: [] }; groups.push(g); }
+      g.idx.push(x.index);
+    });
+    groups.forEach(function (g) {
+      g.idx.sort(function (a, b) { return b - a; }).forEach(function (i) { g.nodes.splice(i, 1); });
+    });
+    clearSel();
+    changed(); renderEditor();
+    return true;
+  }
+
   function undoEdit() {
     if (histIdx <= 0) { toast('مفيش حاجة أتراجع عنها', true); return; }
     histIdx--;
@@ -1083,16 +1100,32 @@
   }
 
   /* ===== تحديد عنصر وإدراج في مكانه (أساس التحرير) ===== */
-  var selEl = null;
+  var selEl = null, selSet = [];
 
   function clearSel() {
+    selSet.forEach(function (x) { if (x.el) x.el.classList.remove('sel'); });
+    selSet = [];
     if (selEl && selEl.el) selEl.el.classList.remove('sel');
     selEl = null;
   }
 
-  function selectEl(info) {
-    if (selEl && selEl.el === info.el) return;
+  function selectEl(info, add) {
+    if (add) {
+      var at = selSet.map(function (x) { return x.el; }).indexOf(info.el);
+      if (at >= 0) {
+        selSet.splice(at, 1);
+        if (info.el) info.el.classList.remove('sel');
+        selEl = selSet.length ? selSet[selSet.length - 1] : null;
+        return;
+      }
+      selSet.push(info);
+      if (info.el) info.el.classList.add('sel');
+      selEl = info;
+      return;
+    }
+    if (selEl && selEl.el === info.el && selSet.length <= 1) return;
     clearSel();
+    selSet = [info];
     selEl = info;
     if (info.el) info.el.classList.add('sel');
   }
@@ -1138,26 +1171,37 @@
 
   /* سحب بالمؤشر — بيشتغل بالماوس واللمس، مش محتاج HTML5 drag */
   function startPtrDrag(ctx, ev) {
-    ev.preventDefault();
-    dragCtx = ctx;
-    var ghost = h('div', { class: 'drag-ghost', text: EL_LABEL[ctx.elType] || (ctx.type === 'move' ? 'نقل عنصر' : 'عنصر') });
-    document.body.appendChild(ghost);
-    function place(x, y) { ghost.style.left = (x + 12) + 'px'; ghost.style.top = (y + 8) + 'px'; }
-    place(ev.clientX, ev.clientY);
+    var sx = ev.clientX, sy = ev.clientY, started = false, ghost = null;
+    function place(x, y) { if (ghost) { ghost.style.left = (x + 12) + 'px'; ghost.style.top = (y + 8) + 'px'; } }
     function onMove(e2) {
+      if (!started) {
+        if (Math.abs(e2.clientX - sx) < 5 && Math.abs(e2.clientY - sy) < 5) return;
+        started = true;
+        dragCtx = ctx;
+        ghost = h('div', { class: 'drag-ghost', text: EL_LABEL[ctx.elType] || (ctx.type === 'move' ? 'نقل عنصر' : 'عنصر') });
+        document.body.appendChild(ghost);
+        document.body.classList.add('dragging');
+      }
       place(e2.clientX, e2.clientY);
       var el = document.elementFromPoint(e2.clientX, e2.clientY);
-      var over = el && el.closest ? el.closest('.ins-slot') : null;
-      $$('.ins-slot').forEach(function (b) { b.classList.toggle('drop-hover', b === over); });
+      var overBar = el && el.closest ? el.closest('.ins-slot') : null;
+      var overSlot = el && el.closest ? el.closest('.slot') : null;
+      $$('.ins-slot').forEach(function (b) { b.classList.toggle('drop-hover', b === overBar); });
+      $$('.slot').forEach(function (sl) { sl.classList.toggle('drop-on', sl === overSlot); });
     }
     function onUp(e2) {
       document.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerup', onUp);
-      ghost.remove();
+      document.body.classList.remove('dragging');
+      $$('.ins-slot').forEach(function (b) { b.classList.remove('drop-hover'); });
+      $$('.slot').forEach(function (sl) { sl.classList.remove('drop-on'); });
+      if (ghost) ghost.remove();
+      if (!started) { dragCtx = null; return; }
       var el = document.elementFromPoint(e2.clientX, e2.clientY);
       var bar = el && el.closest ? el.closest('.ins-slot') : null;
-      $$('.ins-slot').forEach(function (b) { b.classList.remove('drop-hover'); });
+      var slot = el && el.closest ? el.closest('.slot') : null;
       if (bar && bar._doDrop) bar._doDrop();
+      else if (slot && slot._dropAt) slot._dropAt(e2.clientY);
       else dragCtx = null;
     }
     document.addEventListener('pointermove', onMove);
@@ -1214,8 +1258,17 @@
       slot.appendChild(grip);
       slot.addEventListener('click', function (e) {
         if (e.target && /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)) return;
-        selectEl({ nodes: nodes, index: i, el: slot });
+        selectEl({ nodes: nodes, index: i, el: slot }, e.shiftKey);
       });
+      slot.addEventListener('pointerdown', function (e) {
+        if (e.target && /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)) return;
+        startPtrDrag({ type: 'move', nodes: nodes, index: i }, e);
+      });
+      slot._dropAt = function (clientY) {
+        var r = slot.getBoundingClientRect();
+        var after = clientY > (r.y + r.height / 2);
+        applyDrop(nodes, after ? i + 1 : i);
+      };
 
       if (node.kind === 'contact' || node.kind === 'edge') {
         slot.appendChild(contactRow(node, function () {
@@ -1243,11 +1296,18 @@
           }
           bd.appendChild(head);
           branch.forEach(function (cn, ci) {
-            bd.appendChild(contactRow(cn, function () {
+            bd.appendChild(insertBar(branch, ci));
+            var crow = contactRow(cn, function () {
               branch.splice(ci, 1);
               changed(); renderEditor();
-            }));
+            });
+            crow.addEventListener('pointerdown', function (e) {
+              if (e.target && /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName)) return;
+              startPtrDrag({ type: 'move', nodes: branch, index: ci }, e);
+            });
+            bd.appendChild(crow);
           });
+          bd.appendChild(insertBar(branch, branch.length));
           bd.appendChild(h('button', {
             class: 'mini-btn', text: '+ تلامس في الفرع',
             onclick: function () { branch.push(makeContact()); changed(); renderEditor(); }
@@ -1961,10 +2021,21 @@
           toast('الرنق اتلزق');
         } else if (k === 'd') {
           e.preventDefault();
-          if (selEl && selEl.nodes && selEl.nodes[selEl.index]) {
-            selEl.nodes.splice(selEl.index + 1, 0, cloneNode(selEl.nodes[selEl.index]));
+          if (selSet.length) {
+            var gs = [];
+            selSet.forEach(function (x) {
+              if (!x.nodes || !x.nodes[x.index]) return;
+              var g = gs.filter(function (gg) { return gg.nodes === x.nodes; })[0];
+              if (!g) { g = { nodes: x.nodes, idx: [] }; gs.push(g); }
+              g.idx.push(x.index);
+            });
+            gs.forEach(function (g) {
+              g.idx.sort(function (a, b) { return b - a; }).forEach(function (i) {
+                g.nodes.splice(i + 1, 0, cloneNode(g.nodes[i]));
+              });
+            });
             changed(); renderEditor();
-            toast('العنصر اتكرر');
+            toast('اتكرر ' + selSet.length + ' عناصر');
           } else if (selRungIdx >= 0 && state.program.rungs[selRungIdx]) {
             state.program.rungs.splice(selRungIdx + 1, 0, cloneRung(state.program.rungs[selRungIdx]));
             selRungIdx = selRungIdx + 1;
@@ -1981,13 +2052,9 @@
         if (e.key !== 'Delete' && e.key !== 'Backspace') return;
         if (!selEl) return;
         e.preventDefault();
-        if (selEl.out) { toast('المخرج بيتغيّر من القايمة، مينفعش يتمسح', true); return; }
-        if (selEl.nodes && selEl.nodes[selEl.index]) {
-          selEl.nodes.splice(selEl.index, 1);
-          clearSel();
-          changed(); renderEditor();
-          toast('العنصر اتحذف');
-        }
+        if (selEl && selEl.out) { toast('المخرج بيتغيّر من القايمة، مينفعش يتمسح', true); return; }
+        var n = selSet.length || 1;
+        if (deleteSelection()) toast(n > 1 ? 'اتمسح ' + n + ' عناصر' : 'العنصر اتحذف');
       });
     }
 
