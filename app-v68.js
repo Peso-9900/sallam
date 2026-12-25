@@ -809,8 +809,9 @@
     if (chip) { chip.textContent = ps.motor ? 'شغّال' : 'واقف'; chip.classList.toggle('on', !!ps.motor); }
     var tag = $('#motor-tag');
     if (tag) tag.textContent = ps.motor ? 'الكونتاكتور شادّ' : 'الكونتاكتور مفتوح';
-    var dl = $('#dev-lamp'); if (dl) dl.classList.toggle('on', !!ps.lamp);
-    var df = $('#dev-fan'); if (df) df.classList.toggle('on', !!ps.fan);
+    // اللمبتين بتقرا البت اللي مكتوب جنبها فعلاً (Q0.1 وQ0.3) — مش بتفترض إنهم لمبة ومروحة
+    var dl = $('#dev-lamp'); if (dl) dl.classList.toggle('on', !!rt.bit('Q0.1'));
+    var df = $('#dev-fan'); if (df) df.classList.toggle('on', !!rt.bit('Q0.3'));
     var cv = $('#conv-chip');
     if (cv) { cv.textContent = ps.conveyor ? 'شغّال' : 'واقف'; cv.classList.toggle('on', !!ps.conveyor); }
     var cvd = $('#conveyor'); if (cvd) cvd.classList.toggle('on', !!ps.conveyor);
