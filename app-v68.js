@@ -1811,6 +1811,7 @@
       var card = h('div', { class: 'rung-ed' });
       card.addEventListener('click', function (e) {
         if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+        if (e.target && e.target.closest && e.target.closest('.slot')) return;
         selRungIdx = idx;
         clearSel();
         $$('.rung-ed').forEach(function (c) { c.classList.remove('rung-sel'); });
