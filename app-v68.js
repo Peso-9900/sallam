@@ -2963,6 +2963,16 @@
   /* ==================== دائرة أمان وأعطال المخارج ==================== */
   var FAULT_OUTS = ['Q0.0', 'Q0.1', 'Q0.2', 'Q0.3', 'Q0.4', 'Q0.5'];
 
+  // حالة الأمان محليًا: اللقطة اللي جاية من الـworker بتتأخر دورة أو اتنين،
+  // فلو الزرار اعتمد عليها كان بيدوس على نفس الحالة مرتين.
+  var estopLocal = false, estopSentAt = 0;
+
+  function currentEstop() {
+    var st = rt && rt.plant ? rt.plant.state : null;
+    if (st && typeof st.estop === 'boolean' && (Date.now() - estopSentAt) > 800) estopLocal = st.estop;
+    return !!estopLocal;
+  }
+
   function renderSafety() {
     var box = $('#fault-rows');
     if (!box) return;
@@ -2983,11 +2993,12 @@
       });
       var eb = $('#btn-estop');
       if (eb) eb.addEventListener('click', function () {
-        var st = rt && rt.plant ? rt.plant.state : null;
-        var next = !(st && st.estop);
+        var next = !currentEstop();
+        estopLocal = next;
+        estopSentAt = Date.now();
         if (rt && rt.estop) rt.estop(next);
         updateSafetyNote();
-        toast(next ? 'E-stop اتفصل — المخارج اتقطعت' : 'E-stop اتفك');
+        toast(next ? 'E-stop اتفصل — المخارج اتقطعت' : 'E-stop اتفك — الحمولة رجعت');
       });
     }
     updateSafetyNote();
@@ -2997,12 +3008,13 @@
     var st = rt && rt.plant ? rt.plant.state : null;
     var note = $('#safe-state'), es = $('#estop-state');
     if (!st) return;
+    var trip = currentEstop();
     var faults = (st.outOpen || []).length + (st.outShort || []).length;
     if (note) {
-      note.textContent = st.estop ? 'E-stop فاصل' : (faults ? faults + ' عطل مخرج' : 'سليمة');
-      note.className = 'card-note ' + (st.estop || faults ? 'vsum-bad' : 'vsum-ok');
+      note.textContent = trip ? 'E-stop فاصل' : (faults ? faults + ' عطل مخرج' : 'سليمة');
+      note.className = 'card-note ' + (trip || faults ? 'vsum-bad' : 'vsum-ok');
     }
-    if (es) es.textContent = st.estop ? 'فاصل — المخارج مقطوعة' : 'مفصول';
+    if (es) es.textContent = trip ? 'فاصل — المخارج مقطوعة' : 'مفصول';
   }
 
   /* ============================== الشاشة ============================ */
