@@ -4,7 +4,7 @@
   "description": "سَلَّم — محاكي PLC عربي في المتصفح",
   "private": true,
   "scripts": {
-    "test": "node test/engine.test.js && node test/scan.test.js && node test/phase1.test.js && node test/process.test.js && node test/line.test.js && node test/verify.test.js && node test/st.test.js && node test/math.test.js && node test/pid.test.js && node test/analog.test.js && node test/st-line.test.js && node test/pid-ladder.test.js && node test/arrays.test.js && node test/analog-gen.test.js && node test/force.test.js && node test/xref.test.js",
+    "test": "node test/engine.test.js && node test/scan.test.js && node test/phase1.test.js && node test/process.test.js && node test/line.test.js && node test/verify.test.js && node test/st.test.js && node test/math.test.js && node test/pid.test.js && node test/analog.test.js && node test/st-line.test.js && node test/pid-ladder.test.js && node test/arrays.test.js && node test/analog-gen.test.js && node test/force.test.js && node test/xref.test.js && node test/modbus.test.js",
     "test:browser": "node test/live.test.js",
     "serve": "python3 -m http.server 8080",
     "test:phase1": "node test/phase1.test.js"

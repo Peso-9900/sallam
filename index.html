@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fonts/fonts.css?v=68">
-<link rel="stylesheet" href="style-v73.css?v=85">
+<link rel="stylesheet" href="style-v74.css?v=86">
 <title>سلم — محاكي PLC</title>
 </head>
 <body>
@@ -232,6 +232,25 @@
         <div class="io-table" id="io-tags"></div>
         <p class="an-hint">اضغط <b>☆</b> عشان تثبّت العنوان في قائمة المراقبة (بتتحفظ)، و<b>فرض</b> على أي مدخل
           عشان تجبره على ١ أو ٠ وتشوف البرنامج بيعمل إيه — زي forcing على مدخل حقيقي.</p>
+      </div>
+
+      <!-- محاكي Modbus -->
+      <div class="card mb-card">
+        <div class="card-head">
+          <span class="card-title">Modbus TCP — محاكي</span>
+          <span class="card-note">داخل الصفحة · مش شبكة</span>
+        </div>
+        <p class="an-hint">ده <b>محاكي</b> جوه الصفحة، مش socket لجهاز حقيقي: الطلب بيتنفّذ على خريطة سجلات
+          مربوطة بعناوين البرنامج — <b>coils</b> على <code>M0.0–M0.7</code> و<code>Q0.0–Q0.7</code>،
+          و<b>holding registers</b> على <code>MW0–MW15</code>. اكتب من ناحية الماستر وشوف القيمة بتتغيّر في البرنامج.</p>
+        <div class="mb-client">
+          <select id="mb-fc"></select>
+          <input id="mb-addr" class="input mb-num" type="number" min="0" value="0" title="العنوان داخل الخريطة (0 = أول عنصر)">
+          <input id="mb-val" class="input mb-num" type="number" min="0" value="0" title="القيمة أو العدد">
+          <button class="btn btn-sm" id="mb-send" type="button">أرسل</button>
+        </div>
+        <div class="mb-resp" id="mb-resp">—</div>
+        <div class="mb-map" id="mb-map"></div>
       </div>
 
       <!-- مولّد الإشارة التناظرية: ٤–٢٠ مللي أمبير + تشويش + أعطال -->
@@ -463,6 +482,9 @@
         <li>تعليمات كلمات على MW: MOV و ADD و SUB و MUL و DIV و MOD و NEG و ABS و SQRT.</li>
         <li>تعليمات بت على MW: SHL و SHR و ROL و ROR و WAND و WOR و WXOR و MASK، وSCALE لتحويل إشارة تناظرية.</li>
         <li>مقارنة (CMP) جوه السلم على كلمات MW.</li>
+        <li><b>محاكي Modbus TCP</b>: خريطة سجلات حقيقية (coils على M وQ، وholding registers على MW)،
+          ولوحة ماستر بتقرا وتكتب بـ function codes 01/03/05/06 وبترجّع الرد بالـhex — والقيمة بتتغيّر في البرنامج.
+          ده <b>محاكي جوه الصفحة</b>، مش اتصال شبكة بجهاز.</li>
         <li><b>Cross-reference</b>: جنب كل عنوان رقم بيقولك مستخدم في كام مكان، وتفتحه تشوف الرنق بتعليقه
           أو سطر ST اللي فيه العنوان — والتعليقات مابتتحسبش.</li>
         <li><b>جدول عناوين + forcing + watch</b>: كل عنوان في البرنامج باسمه وعنوانه وقيمته الحيّة،
@@ -489,7 +511,8 @@
     <div class="card">
       <div class="card-head"><span class="card-title">اللي لسه مش موجود</span></div>
       <ul class="feat-list feat-off">
-        <li>مفيش اتصال بـ Modbus أو OPC UA أو أي جهاز حقيقي — الماكينة افتراضية بالكامل.</li>
+        <li>مفيش اتصال شبكة حقيقي: محاكي Modbus بيشتغل جوه الصفحة على خريطة سجلات، مش socket لجهاز،
+          ومفيش OPC UA ولا أي جهاز فعلي — الماكينة افتراضية بالكامل.</li>
         <li>مفيش حسابات ولا مشاركة برامج بين الناس (البرنامج على جهازك بس).</li>
         <li>مفيش لغات IEC التانية: Function Block Diagram وSFC وInstruction List (Structured Text موجود وشغال).</li>
         <li>مفيش أنواع مركّبة (UDT/STRUCT) ولا مصفوفات متعددة الأبعاد — المصفوفات أحادية البعد والنصوص موجودة.</li>
@@ -558,15 +581,16 @@
 <script src="line.js?v=68"></script>
 <script src="bottling-v68.js?v=80"></script>
 <script src="st-v68.js?v=80"></script>
-<script src="sim-v79.js?v=85"></script>
+<script src="sim-v79.js?v=86"></script>
 <script src="programs-v68.js?v=80"></script>
 <script src="xref.js?v=85"></script>
+<script src="modbus.js?v=86"></script>
 <script src="verify.js?v=68"></script>
 <script src="projects.js?v=68"></script>
 <script src="hmi.js?v=68"></script>
-<script src="rt-v85.js?v=85"></script>
+<script src="rt-v86.js?v=86"></script>
 <script src="hall3d-parts-v63.js?v=68"></script>
 <script src="hall3d-v63.js?v=68"></script>
-<script src="app-v68.js?v=85"></script>
+<script src="app-v68.js?v=86"></script>
 </body>
 </html>

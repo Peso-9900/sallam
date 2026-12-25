@@ -666,6 +666,76 @@
     });
   }
 
+  /* ===== محاكي Modbus ===== */
+  var mbMapRows = [];
+
+  function mbIo() {
+    return {
+      getBit: function (a) { return rt.bit(a) ? 1 : 0; },
+      setBit: function (a, v) { if (rt.writeBit) rt.writeBit(a, !!v); },
+      getWord: function (a) { return rt.word(a); },
+      setWord: function (a, v) { if (rt.writeWord) rt.writeWord(a, v); }
+    };
+  }
+
+  function mbRenderMap() {
+    var box = $('#mb-map');
+    if (!box || !window.PlcModbus) return;
+    var m = window.PlcModbus.map();
+    box.innerHTML = '';
+    mbMapRows = [];
+    function section(title, rows, kind) {
+      box.appendChild(h('div', { class: 'mb-sec', text: title }));
+      rows.forEach(function (r) {
+        var row = h('div', { class: 'mb-row' });
+        row.appendChild(h('span', { class: 'mb-addr', text: r.modbus }));
+        row.appendChild(h('span', { class: 'mb-plc', text: r.plc }));
+        var val = h('span', { class: 'mb-val', text: '0' });
+        row.appendChild(val);
+        box.appendChild(row);
+        mbMapRows.push({ el: row, addr: r.plc, kind: kind, valEl: val });
+      });
+    }
+    section('Coils (01) — M و Q', m.coils, 'bit');
+    section('Holding registers (03) — MW', m.holding, 'word');
+  }
+
+  function mbTick() {
+    mbMapRows.forEach(function (r) {
+      if (!r.valEl) return;
+      r.valEl.textContent = r.kind === 'bit' ? (rt.bit(r.addr) ? '١' : '٠') : String(rt.word(r.addr));
+    });
+  }
+
+  function mbSend() {
+    var fcEl = $('#mb-fc'), addrEl = $('#mb-addr'), valEl = $('#mb-val'), out = $('#mb-resp');
+    if (!fcEl || !out || !window.PlcModbus) return;
+    var fc = parseInt(fcEl.value, 10);
+    var req = { fc: fc, addr: parseInt(addrEl.value, 10) || 0, value: parseInt(valEl.value, 10) || 0 };
+    if (fc === 1 || fc === 2 || fc === 3 || fc === 4) req.count = parseInt(valEl.value, 10) || 1;
+    var res = window.PlcModbus.exec(req, mbIo());
+    var head = res.ok ? 'رد سليم' : 'استثناء ' + res.exception;
+    var detail = '';
+    if (res.words) detail = 'السجلات: ' + res.words.join(', ');
+    else if (res.bits) detail = 'البتات: ' + res.bits.join(', ');
+    else if (res.wrote) detail = 'اتكتب: ' + res.wrote.plc + ' = ' + res.wrote.value;
+    out.textContent = head + ' · ' + res.hex + (detail ? ' · ' + detail : '');
+    out.classList.toggle('bad', !res.ok);
+    mbTick();
+  }
+
+  function mbInit() {
+    var sel = $('#mb-fc');
+    if (sel && window.PlcModbus) {
+      sel.innerHTML = Object.keys(window.PlcModbus.FC_NAMES).map(function (k) {
+        return '<option value="' + k + '">' + window.PlcModbus.FC_NAMES[k] + '</option>';
+      }).join('');
+    }
+    var btn = $('#mb-send');
+    if (btn) btn.addEventListener('click', mbSend);
+    mbRenderMap();
+  }
+
   function tickUI() {
     if (!state.program) return;
     var s = rt.snap;
@@ -1889,6 +1959,7 @@
     selectProgram(state.activeId);
     wireClock();
     initAnalog();
+    mbInit();
 
     // كل صورة حالة بترسم، بس مش أكتر من ~٢٠ مرة في الثانية
     rt.onSnap(function () {
@@ -1898,6 +1969,7 @@
       tickUI();
       tickAnalog(rt.snap);
       tickIoTable(rt.snap);
+      mbTick();
     });
     setInterval(tickUI, 300);
     requestAnimationFrame(rafLoop);
