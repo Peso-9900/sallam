@@ -43,5 +43,18 @@ section('٤) برنامج من غير PID بيترفض بوضوح');
   ok('رسالة واضحة', !bad.ok && /PID/.test(bad.error), bad);
 }
 
+
+section('٥) بديل اختبار الخطوة (IMC) + رسالة واضحة لو الاتنين فشلوا');
+{
+  const p = prog();
+  const st = AT.step(p, PlcSim.createSim, { totalMs: 45000 });
+  ok('اختبار الخطوة رجّع نتيجة', st.ok, st);
+  ok('فيه τ وθ وK', st.ok && st.tau > 0 && st.theta >= 0 && isFinite(st.k), { k: st.k, tau: st.tau, theta: st.theta });
+  const t = AT.tune(p, PlcSim.createSim, {});
+  ok('tune بيرجّع طريقة معروفة', t.ok && /relay|step/.test(t.method), t.method);
+  const noPid = AT.tune({ rungs: [{ id: 'r', nodes: [], out: { id: 'o', kind: 'coil', addr: 'Q0.0' } }] }, PlcSim.createSim, {});
+  ok('من غير PID الرسالة واضحة', !noPid.ok && /PID/.test(noPid.error), noPid.error);
+}
+
 console.log('\n' + (fail ? 'فشل ' + fail : 'نجح: ' + pass));
 process.exit(fail ? 1 : 0);

@@ -105,6 +105,72 @@
     };
   }
 
+  /* بديل لما الريلاي مايقيسش: اختبار خطوة في الحلقة المفتوحة (Open-loop step) + قواعد IMC
+   * بنثبّت المخرج على قيمة قاعدة، وبعد ٥ ثواني بنعمل خطوة +ΔCO، وبنقيس:
+   *   K = ΔPV/ΔCO (كسب العملية)، θ = زمن الميت (أول تغيّر ملحوظ)، τ = الزمن لحد ٦٣.٢٪ من التغيّر
+   * وقواعد IMC: Kc = τ / (K·(λ+θ)) مع λ = max(θ, 0.1τ)، Ti = τ، Td = 0
+   */
+  function step(program, simFactory, opts) {
+    opts = opts || {};
+    var stepMs = opts.stepMs || 20;
+    var pid = findPid(program);
+    if (!pid) return { ok: false, error: 'مفيش بلوك PID في البرنامج' };
+    var sim = simFactory({ stepMs: stepMs });
+    sim.load(JSON.parse(JSON.stringify(program)));
+    sim.setRunning(false);
+    var engine = sim.engine;
+    var lo = pid.out.min == null ? 0 : Number(pid.out.min);
+    var hi = pid.out.max == null ? 100 : Number(pid.out.max);
+    var base = lo + (hi - lo) * 0.2;
+    var delta = (hi - lo) * 0.25;
+    var tStep = 5000, totalMs = opts.totalMs || 45000;
+    var pv0 = null, pvEnd = null, t63 = null, tDead = null;
+    var samples = [];
+    for (var t = 0; t <= totalMs; t += stepMs) {
+      if (t === 200) sim.press('start');
+      if (t === 420) sim.release('start');
+      if (t === 1000 && opts.spTarget != null && /^MW\d+$/.test(String(pid.out.sp || '').toUpperCase())) {
+        engine.setWord(String(pid.out.sp), Math.round(opts.spTarget));
+      }
+      var outv = t < tStep ? base : base + delta;
+      if (t >= 800) engine.setWord(pid.out.addr, Math.round(outv));
+      sim.stepOnce();
+      var pv = wordOf(engine, pid.out.pv, 0);
+      samples.push({ t: t, pv: pv });
+      if (t === tStep - stepMs) pv0 = pv;
+      if (t === totalMs) pvEnd = pv;
+    }
+    if (pv0 == null || pvEnd == null) return { ok: false, error: 'مفيش عيّنات كفاية' };
+    var dPV = pvEnd - pv0;
+    if (Math.abs(dPV) < 0.5) {
+      return { ok: false, error: 'مفيش استجابة للخطوة (ΔPV=' + dPV.toFixed(2) + ') — الحلقة مش حساسة للمخرج في النطاق ده' };
+    }
+    var target = pv0 + 0.632 * dPV;
+    var sign = dPV > 0 ? 1 : -1;
+    for (var i = 0; i < samples.length; i++) {
+      var smp = samples[i];
+      if (smp.t < tStep) continue;
+      var dev = (smp.pv - pv0) * sign;
+      if (tDead == null && dev > Math.abs(dPV) * 0.02) tDead = smp.t - tStep;
+      if (t63 == null && (smp.pv - pv0) * sign >= Math.abs(target - pv0)) { t63 = smp.t - tStep; break; }
+    }
+    if (t63 == null) t63 = totalMs - tStep;
+    var theta = (tDead == null ? stepMs : tDead) / 1000;
+    var tau = Math.max(0.05, t63 / 1000 - theta);
+    var K = dPV / delta;
+    if (!isFinite(K) || Math.abs(K) < 1e-6) return { ok: false, error: 'كسب العملية غير صالح' };
+    var lambda = Math.max(theta, 0.1 * tau);
+    var kc = tau / (K * (lambda + theta));
+    var ti = tau;
+    var kp = Math.abs(kc), ki = Math.abs(kc / ti), kd = 0;
+    return {
+      ok: true, method: 'step (IMC)',
+      k: round(K), tau: round(tau), theta: round(theta),
+      kp: round(kp), ki: round(ki), kd: round(kd),
+      spTarget: opts.spTarget, samples: samples.length
+    };
+  }
+
   function round(v) { return Math.round(v * 1000) / 1000; }
 
   // بعد ما نحط الأرباح: نشغّل الحلقة ونتأكد إنها بتستقر على نقطة الضبط
@@ -145,5 +211,14 @@
     return true;
   }
 
-  return { relay: relay, apply: apply, findPid: findPid, verifyLoop: verifyLoop };
+  // المحاولة الكاملة: ريلاي الأول، ولو ما قاسش بنجرّب خطوة (IMC)
+  function tune(program, simFactory, opts) {
+    var r = relay(program, simFactory, opts || {});
+    if (r.ok) return r;
+    var s2 = step(program, simFactory, opts || {});
+    if (s2.ok) { s2.fallbackFrom = r.error; return s2; }
+    return { ok: false, error: r.error + ' — وكمان اختبار الخطوة: ' + s2.error };
+  }
+
+  return { relay: relay, step: step, tune: tune, apply: apply, findPid: findPid, verifyLoop: verifyLoop };
 });

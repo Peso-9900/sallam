@@ -1513,8 +1513,13 @@
         setTimeout(function () {
           try {
             var prog = compileProgram(state.program);
-            var r = window.PlcAutotune.relay(prog, window.PlcSim.createSim, { totalMs: 60000 });
-            if (!r.ok) { atOut.textContent = 'ماحصلش: ' + r.error; atBtn.disabled = false; return; }
+            var r = window.PlcAutotune.tune(prog, window.PlcSim.createSim, { totalMs: 60000 });
+            if (!r.ok) {
+              // مفيش قياس = مفيش تغيير: بنقولها صريح ومابنلمسش الأرقام
+              atOut.textContent = 'مقدرتش أقيس الحلقة — ماغيّرتش أي أرقام. السبب: ' + r.error;
+              atBtn.disabled = false;
+              return;
+            }
             out.kp = r.kp; out.ki = r.ki; out.kd = r.kd;
             if (inputs.kp) inputs.kp.value = String(r.kp);
             if (inputs.ki) inputs.ki.value = String(r.ki);
@@ -1522,9 +1527,13 @@
             var tuned = JSON.parse(JSON.stringify(state.program));
             window.PlcAutotune.apply(tuned, r);
             var v = window.PlcAutotune.verifyLoop(tuned, window.PlcSim.createSim, { totalMs: 90000, spTarget: r.spTarget });
-            atOut.textContent = 'Ku=' + r.ku.toFixed(1) + ' · Tu=' + r.tu.toFixed(2) + 'ث · Kp=' + r.kp +
-              ' · Ki=' + r.ki + ' · Kd=' + r.kd + ' — بعد التطبيق: PV=' + v.pvFinal + ' عند SP=' + v.sp +
-              (v.ok ? ' (ثابت جوه ±' + Math.round(v.maxDev) + ')' : ' (لسه مش مستقر)');
+            var head = r.method === 'relay (Ziegler–Nichols)'
+              ? ('Ku=' + r.ku.toFixed(1) + ' · Tu=' + r.tu.toFixed(2) + 'ث')
+              : ('خطوة: K=' + r.k + ' · τ=' + r.tau + 'ث · θ=' + r.theta + 'ث');
+            atOut.textContent = head + ' · Kp=' + r.kp + ' · Ki=' + r.ki + ' · Kd=' + r.kd +
+              ' — بعد التطبيق: PV=' + v.pvFinal + ' عند SP=' + v.sp +
+              (v.ok ? ' (ثابت جوه ±' + Math.round(v.maxDev) + ')' : ' (لسه مش مستقر)') +
+              (r.fallbackFrom ? ' — الريلاي ماقاسش، استخدمت اختبار الخطوة (IMC)' : '');
             changed();
           } catch (e) { atOut.textContent = 'خطأ: ' + e.message; }
           atBtn.disabled = false;
