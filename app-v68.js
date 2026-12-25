@@ -1504,7 +1504,7 @@
       errs[f.key] = err;
     });
     if (out.kind === 'PID' && window.PlcAutotune && window.PlcSim) {
-      var atRow = h('div', { class: 'dlg-row' });
+      var atRow = h('div', { class: 'dlg-at' });
       var atBtn = h('button', { class: 'btn btn-sm', type: 'button', text: 'ضبط تلقائي (Relay + ZN)' });
       var atOut = h('span', { class: 'dlg-hint', text: 'بيشغّل الحلقة بريلاي على المعدة الحقيقية ويقيس Ku وTu، وبعدين يحسب Kp/Ki/Kd.' });
       atBtn.addEventListener('click', function () {
@@ -1530,11 +1530,9 @@
           atBtn.disabled = false;
         }, 30);
       });
+      atRow.appendChild(atOut);
       atRow.appendChild(atBtn);
       body.appendChild(atRow);
-      var hintRow = h('div', { class: 'dlg-row' });
-      hintRow.appendChild(atOut);
-      body.appendChild(hintRow);
     }
 
     var tdesc = (state.program.tagDesc || {})[String(out.addr || '').toUpperCase()] || '';

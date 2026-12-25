@@ -1,6 +1,6 @@
 /* سَلَّم — Service Worker
    التطبيق كله بيتخزّن على الجهاز، فبيشتغل من غير نت بعد أول فتحة. */
-const VERSION = 'sallam-v131';
+const VERSION = 'sallam-v132';
 const ASSETS = [
   './',
   './index.html',
@@ -8,7 +8,7 @@ const ASSETS = [
   './icons/icon-192.png',
   './icons/icon.svg',
   './fonts/fonts.css',
-  './style-v92.css',
+  './style-v93.css',
   './vendor/three.min.js',
   './vendor/OrbitControls.js',
   './vendor/RGBELoader.js',
