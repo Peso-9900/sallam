@@ -121,6 +121,7 @@
     rt.setValveTiming = function (cfg) { send({ t: 'valveTiming', cfg: cfg || {} }); return true; };
     rt.setNoise = function (cfg) { send({ t: 'noise', cfg: cfg || {} }); return true; };
     rt.setFilter = function (cfg) { send({ t: 'filter', cfg: cfg || {} }); return true; };
+    rt.setScale = function (cfg) { send({ t: 'scale', cfg: cfg || {} }); return true; };
     rt.estop = function (on) { send({ t: 'estop', v: !!on }); return !!on; };
     rt.setFault = function (addr, kind) { send({ t: 'fault', addr: addr, kind: kind || '' }); return true; };
     rt.writeBit = function (addr, v) { send({ t: 'bit', addr: addr, v: !!v }); };

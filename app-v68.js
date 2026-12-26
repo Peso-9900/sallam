@@ -841,6 +841,15 @@
       var af = $('#ana-filt'), fline = $('#ana-line-f');
       var lf = (bs && typeof bs.levelFilt === 'number') ? bs.levelFilt : w10;
       if (af) af.textContent = lf.toFixed(1);
+      var ae = $('#ana-eu'), ast = $('#ana-eu-state');
+      if (ae && bs && typeof bs.eu === 'number') {
+        ae.textContent = bs.eu.toFixed(1);
+        if (ast) {
+          var stt = bs.euStatus || 'ok';
+          ast.textContent = stt === 'ok' ? 'مدى سليم' : stt === 'under' ? 'تحت المدى (أقل من ٤ مللي)' : stt === 'over' ? 'فوق المدى' : 'سلك مقطوع';
+          ast.className = 'card-note ' + (stt === 'ok' ? 'vsum-ok' : 'vsum-bad');
+        }
+      }
       anaFiltHist.push(lf);
       if (anaFiltHist.length > 60) anaFiltHist.shift();
       if (fline && anaFiltHist.length > 1) {
@@ -3030,6 +3039,9 @@
         wrap.appendChild(sel);
         box.appendChild(wrap);
       });
+      var slsel = $('#scale-lo'), shsel = $('#scale-hi');
+      if (slsel) slsel.addEventListener('change', applyScale);
+      if (shsel) shsel.addEventListener('change', applyScale);
       var ftsel = $('#filter-tau');
       if (ftsel) ftsel.addEventListener('change', applyFilter);
       var nlsel = $('#noise-level');
@@ -3055,6 +3067,7 @@
     applyValve();
     applyNoise();
     applyFilter();
+    applyScale();
   }
 
   function applyDrive() {
@@ -3079,6 +3092,17 @@
     if (rt && rt.setValveTiming) rt.setValveTiming({ openMs: openMs, closeMs: closeMs });
     var note = $('#valve-note');
     if (note) note.textContent = 'فتح ' + (openMs / 1000) + 'ث · قفل ' + (closeMs / 1000) + 'ث — التعبئة مش بتبدأ قبل ما الصمام يفتح';
+  }
+
+  function applyScale() {
+    var lo = $('#scale-lo'), hi = $('#scale-hi');
+    if (!lo || !hi) return;
+    var l = parseFloat(lo.value), h = parseFloat(hi.value);
+    if (!isFinite(l)) l = 0;
+    if (!isFinite(h)) h = 100;
+    if (rt && rt.setScale) rt.setScale({ lo: l, hi: h });
+    var note = $('#scale-note');
+    if (note) note.textContent = '٤ مللي = ' + l + ' · ٢٠ مللي = ' + h + ' — البرنامج بيقرا القيمة الهندسية';
   }
 
   function applyFilter() {

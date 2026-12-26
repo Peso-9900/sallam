@@ -147,6 +147,9 @@
         case 'press': sim.press(m.name); return true;
         case 'release': sim.release(m.name); return true;
         case 'overload': sim.toggleOverload(); return true;
+        case 'scale':
+          if (sim.plant && sim.plant.setScale) { sim.plant.setScale(m.cfg || {}); return true; }
+          return false;
         case 'filter':
           if (sim.plant && sim.plant.setFilter) { sim.plant.setFilter(m.cfg || {}); return true; }
           return false;

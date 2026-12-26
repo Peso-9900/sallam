@@ -412,6 +412,18 @@
           ]
         },
         {
+          id: 'ai-scale',
+          title: 'تحويل المدخل التناظري لوحدات هندسية (٤..٢٠ مللي)',
+          duration: 4000,
+          steps: [
+            { at: 200, press: 'start' },
+            { at: 420, release: 'start' },
+            { at: 400, plant: { scale: { lo: 0, hi: 1000 } } },
+            { at: 2500, expect: [{ plantState: 'eu', gt: 400, msg: 'المنسوب ~٦٥٪ يبقى ~٦٥٠ لتر على مدى ١٠٠٠' }] },
+            { at: 2500, expect: [{ plantState: 'eu', lt: 1000, msg: 'وجوه المدى' }] }
+          ]
+        },
+        {
           id: 'stops',
           title: 'الإيقاف بيوقف الخط',
           duration: 5000,

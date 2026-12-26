@@ -67,6 +67,9 @@
         drive: { mode: 'dol', rampMs: 300, currentLimit: 6.5 },
         valveTiming: { openMs: VALVE_OPEN_MS, closeMs: VALVE_CLOSE_MS },
         noisePct: 0,
+        scale: { lo: 0, hi: 100 },  // تحويل الإشارة الخام لوحدات هندسية (٤..٢٠ مللي)
+        eu: 0,               // القيمة الهندسية بعد التحويل
+        euStatus: 'ok',      // ok / under / over / wire
         noiseNow: 0,
         filterTauMs: 0,      // ثابت زمني لفلتر المدخل التناظري (٠ = بدون فلتر)
         levelFilt: 65,       // القراءة بعد الفلتر
@@ -103,6 +106,15 @@
 
     // ضوضاء الحساس: سعة بالنسبة المئوية (٠ = حساس نضيف)
     // فلتر المدخل التناظري: ثابت زمني بالثانية (زي AI filter في PLC حقيقي)
+    // تحويل المدخل التناظري: ٤ مللي = lo و٢٠ مللي = hi (زي بلوك SCALE في PLC)
+    plant.setScale = function (cfg) {
+      var sc = plant.state.scale || { lo: 0, hi: 100 };
+      if (cfg && cfg.lo != null && isFinite(Number(cfg.lo))) sc.lo = Number(cfg.lo);
+      if (cfg && cfg.hi != null && isFinite(Number(cfg.hi))) sc.hi = Number(cfg.hi);
+      plant.state.scale = sc;
+      return sc;
+    };
+
     plant.setFilter = function (cfg) {
       var v = cfg && cfg.tauMs != null ? Number(cfg.tauMs) : 0;
       plant.state.filterTauMs = Math.max(0, Math.min(10000, isFinite(v) ? v : 0));
@@ -198,6 +210,11 @@
         plant.state.levelFilt = reading;
       }
       plant.state.noiseFiltDev = Math.abs(plant.state.levelFilt - plant.state.tankPct);
+      // التحويل الهندسي من الإشارة الخام (٠..٢٧٦٤٨ = ٠..٢٠ مللي، و٤ مللي = ٥٥٣٠)
+      var raw = (plant.state.mw20 == null ? 0 : plant.state.mw20);
+      var sc2 = plant.state.scale || { lo: 0, hi: 100 };
+      plant.state.eu = sc2.lo + (raw / 27648) * (sc2.hi - sc2.lo);
+      plant.state.euStatus = raw < 100 ? 'wire' : raw < 5530 ? 'under' : raw > 22118 ? 'over' : 'ok';
       engine.setWord('MW10', Math.round(plant.state.tankPct + nz));
       plant.state.mw10 = Math.round(plant.state.tankPct + nz);
       engine.setWord('MW11', Math.round(plant.state.fillPct));
@@ -221,6 +238,7 @@
           }
           plant._frozenRaw = raw;
         }
+        plant.state.mw20 = Math.max(0, Math.round(raw));
         engine.setWord('MW20', Math.max(0, Math.round(raw)));
         return;
       }
@@ -406,6 +424,8 @@
         nozzle: s.nozzle,
         valveOpenMs: (s.valveTiming && s.valveTiming.openMs) || VALVE_OPEN_MS,
         noisePct: s.noisePct || 0,
+        eu: +((s.eu || 0).toFixed(2)),
+        euStatus: s.euStatus || 'ok',
         mw10: s.mw10 || 0,
         mw20: s.mw20 || 0,
         filterTauMs: s.filterTauMs || 0,
