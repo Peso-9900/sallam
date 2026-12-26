@@ -26,6 +26,15 @@
     return isFinite(n) ? n : fallback;
   }
 
+  // كلمة MW مش مستخدمة في البرنامج (نستخدمها لمخرج الـPID وقت اختبار الخطوة)
+  function freeWord(program) {
+    var txt = JSON.stringify(program) || '';
+    var max = 0, m;
+    var re = /MW(\d+)/g;
+    while ((m = re.exec(txt)) !== null) { var n = parseInt(m[1], 10); if (n > max) max = n; }
+    return 'MW' + (max + 10);
+  }
+
   // simFactory: دالة بترجّع sim جديد (PlcSim.createSim)
   function relay(program, simFactory, opts) {
     opts = opts || {};
@@ -115,8 +124,15 @@
     var stepMs = opts.stepMs || 20;
     var pid = findPid(program);
     if (!pid) return { ok: false, error: 'مفيش بلوك PID في البرنامج' };
+    // الحلقة المفتوحة فعلاً: البلوك بيفضل شغال ويكتب في كلمة حرة، والكلمة اللي المعدة
+    // بتقراها بتفضل بإيدنا — من غير كده الـPID بيكتب فوق الخطوة كل دورة والقياس يطلع غلط.
+    var openProgram = JSON.parse(JSON.stringify(program));
+    var openPid = findPid(openProgram);
+    var driveAddr = String(pid.out.addr).toUpperCase();
+    var scratch = freeWord(program);
+    if (openPid && openPid.out) openPid.out.addr = scratch;
     var sim = simFactory({ stepMs: stepMs });
-    sim.load(JSON.parse(JSON.stringify(program)));
+    sim.load(openProgram);
     sim.setRunning(false);
     var engine = sim.engine;
     var lo = pid.out.min == null ? 0 : Number(pid.out.min);
@@ -133,7 +149,7 @@
         engine.setWord(String(pid.out.sp), Math.round(opts.spTarget));
       }
       var outv = t < tStep ? base : base + delta;
-      if (t >= 800) engine.setWord(pid.out.addr, Math.round(outv));
+      if (t >= 800) engine.setWord(driveAddr, Math.round(outv));
       sim.stepOnce();
       var pv = wordOf(engine, pid.out.pv, 0);
       samples.push({ t: t, pv: pv });
