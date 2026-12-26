@@ -249,25 +249,25 @@
         </div>
         <div class="mb-client" id="fault-rows"></div>
         <div class="card-head" style="margin-top:10px"><span class="card-title">المشغّل (Drive)</span></div>
-        <div class="mb-client">
-          <label class="mb-num"><span style="font-size:11px;color:#8ea0b5">النوع</span>
-            <select class="input" id="drive-mode">
+        <div class="mb-client" style="align-items:flex-start">
+          <label style="display:flex;flex-direction:column;gap:4px;width:auto;direction:rtl"><span style="font-size:11px;color:#8ea0b5">النوع</span>
+            <select class="input" id="drive-mode" style="width:150px">
               <option value="dol">مباشر DOL</option>
               <option value="soft">Soft starter</option>
               <option value="vfd">VFD (منحدر)</option>
             </select>
           </label>
-          <label class="mb-num"><span style="font-size:11px;color:#8ea0b5">زمن الإقلاع (ث)</span>
-            <input class="input mb-num" id="drive-ramp" type="number" min="0.1" max="10" step="0.1" value="2">
+          <label style="display:flex;flex-direction:column;gap:4px;width:auto;direction:rtl"><span style="font-size:11px;color:#8ea0b5">زمن الإقلاع (ث)</span>
+            <input class="input" id="drive-ramp" type="number" min="0.1" max="10" step="0.1" value="2" style="width:80px;direction:ltr">
           </label>
-          <span class="card-note" id="drive-note">مباشر: سرعة فورًا</span>
-          <label class="mb-num"><span style="font-size:11px;color:#8ea0b5">فتح الصمام (ث)</span>
-            <input class="input mb-num" id="valve-open" type="number" min="0.05" max="5" step="0.05" value="0.34">
+          <label style="display:flex;flex-direction:column;gap:4px;width:auto;direction:rtl"><span style="font-size:11px;color:#8ea0b5">فتح الصمام (ث)</span>
+            <input class="input" id="valve-open" type="number" min="0.05" max="5" step="0.05" value="0.34" style="width:80px;direction:ltr">
           </label>
-          <label class="mb-num"><span style="font-size:11px;color:#8ea0b5">قفل الصمام (ث)</span>
-            <input class="input mb-num" id="valve-close" type="number" min="0.05" max="5" step="0.05" value="0.34">
+          <label style="display:flex;flex-direction:column;gap:4px;width:auto;direction:rtl"><span style="font-size:11px;color:#8ea0b5">قفل الصمام (ث)</span>
+            <input class="input" id="valve-close" type="number" min="0.05" max="5" step="0.05" value="0.34" style="width:80px;direction:ltr">
           </label>
-          <span class="card-note" id="valve-note">فتح ٠.٣٤ث · قفل ٠.٣٤ث</span>
+          <span class="card-note" id="drive-note" style="flex-basis:100%;margin-top:2px">مباشر: سرعة فورًا</span>
+          <span class="card-note" id="valve-note" style="flex-basis:100%;margin-top:2px">فتح ٠.٣٤ث · قفل ٠.٣٤ث</span>
         </div>
       </div>
 
@@ -779,7 +779,7 @@
 <script src="rt-v120.js?v=142"></script>
 <script src="hall3d-parts-v63.js?v=68"></script>
 <script src="hall3d-v63.js?v=68"></script>
-<script src="app-v68.js?v=142"></script>
+<script src="app-v68.js?v=143"></script>
 <script src="autotune.js?v=135"></script>
 <script src="pou.js?v=128"></script>
 <script src="pou-ui.js?v=128"></script>
