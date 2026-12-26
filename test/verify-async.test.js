@@ -20,6 +20,16 @@ const prog = id => JSON.parse(JSON.stringify(PR.filter(p => p.id === id)[0]));
     ok(pid + ': نفس النتيجة غير المتزامنة', same, { sync: sync.passed + '/' + sync.total, async: asyncRes.passed + '/' + asyncRes.total });
     ok(pid + ': تقدّم لكل سيناريو (' + ticks + ')', ticks === (proj.scenarios || []).length, { ticks, scenarios: (proj.scenarios || []).length });
   }
+  // إلغاء في النص: لازم يقف ويرجع جزئي، وميتعاملش كنجاح كامل
+  {
+    const proj = P.filter(p => p.id === 'proj-line')[0];
+    const ref = prog('bottling-line');
+    const tok = { cancelled: false };
+    const res = await V.runAsync(ref, proj, { stepMs: 20, cancel: tok }, (i) => { if (i === 3) tok.cancelled = true; });
+    ok('الإلغاء بيرجع cancelled', res.cancelled === true, res.cancelled);
+    ok('والنتيجة جزئية', res.checks.length > 0 && res.checks.length < (V.run(ref, proj, { stepMs: 20 }).total), res.checks.length);
+  }
+
   console.log('\nنجح: ' + pass + ' · فشل: ' + fail);
   process.exit(fail ? 1 : 0);
 })();

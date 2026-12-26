@@ -3042,7 +3042,24 @@
     var progForCheck = compileProgram(state.program);
     if (p.plant) progForCheck.plant = p.plant;
     var sumEl = $('#verify-summary');
-    var unblock = function () { if (btn) btn.disabled = false; if (fbtn) fbtn.disabled = false; };
+    var barBox = $('#verify-progress'), barFill = $('#verify-progress-fill');
+    var cancelBtn = $('#btn-verify-cancel');
+    var cancelTok = { cancelled: false };
+    var setBar = function (pct, show) {
+      if (barBox) barBox.style.display = show ? 'block' : 'none';
+      if (barFill) barFill.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    };
+    if (cancelBtn) {
+      cancelBtn.style.display = 'inline-block';
+      cancelBtn.disabled = false;
+      cancelBtn.onclick = function () { cancelTok.cancelled = true; cancelBtn.disabled = true; if (sumEl) sumEl.textContent = 'بيلغي…'; };
+    }
+    var unblock = function () {
+      if (btn) btn.disabled = false;
+      if (fbtn) fbtn.disabled = false;
+      if (cancelBtn) cancelBtn.style.display = 'none';
+      setBar(100, false);
+    };
 
     function render(res) {
       var vmode = $('#verify-mode');
@@ -3080,12 +3097,23 @@
 
     // نسخة غير متزامنة: سيناريو كل دورة — الصفحة مابتتجمّدش وفي تقدّم ظاهر
     if (PlcVerify.runAsync) {
-      PlcVerify.runAsync(progForCheck, p, fast ? { stepMs: 10 } : null, function (i, n, title) {
+      var optsAsync = fast ? { stepMs: 10 } : {};
+      optsAsync.cancel = cancelTok;
+      PlcVerify.runAsync(progForCheck, p, optsAsync, function (i, n, title) {
         if (sumEl) {
           sumEl.textContent = 'بيفحص ' + (i + 1) + ' من ' + n + ' — ' + title;
           sumEl.className = 'card-note';
         }
+        setBar((i / Math.max(1, n)) * 100, true);
       }).then(function (res) {
+        if (res && res.cancelled) {
+          if (sumEl) {
+            sumEl.textContent = 'الفحص اتلغى — اتنفّذ ' + res.checks.length + ' فحص لحد دلوقتي';
+            sumEl.className = 'card-note';
+          }
+          unblock();
+          return;
+        }
         render(res);
       }).catch(function (e) {
         toast('المحقق وقع: ' + e.message, true);

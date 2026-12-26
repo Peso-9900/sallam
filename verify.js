@@ -219,6 +219,7 @@
       var results = staticChecks(program);
       var scs = (project.scenarios || []).slice();
       var i = 0;
+      var cancelled = false;
       function finish() {
         var passed = results.filter(function (r) { return r.ok; }).length;
         resolve({
@@ -227,10 +228,12 @@
           passed: passed,
           failed: results.length - passed,
           ok: passed === results.length,
+          cancelled: cancelled,
           checks: results
         });
       }
       function next() {
+        if (opts && opts.cancel && opts.cancel.cancelled) { cancelled = true; return finish(); }
         if (i >= scs.length) return finish();
         var sc = scs[i];
         if (onProgress) { try { onProgress(i, scs.length, sc.title); } catch (e) {} }

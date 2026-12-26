@@ -628,6 +628,10 @@
       <button class="btn btn-amber btn-sm" id="btn-verify" type="button">اختبر برنامجي</button>
       <button class="btn btn-sm" id="btn-verify-fast" type="button" title="نفس الفحوص بالظبط، بخطوة مسح ١٠ مللي — أسرع مش أدق">فحص سريع</button>
       <span class="card-note" id="verify-mode" style="font-size:11px"></span>
+      <button class="btn btn-sm" id="btn-verify-cancel" type="button" style="display:none">إلغاء الفحص</button>
+      <div id="verify-progress" style="flex-basis:100%;height:6px;background:#12151a;border:1px solid #2c333c;border-radius:4px;margin-top:6px;overflow:hidden;display:none">
+        <div id="verify-progress-fill" style="height:100%;width:0%;background:#f0a92b;transition:width .12s linear"></div>
+      </div>
       <button class="btn btn-ghost btn-sm" id="btn-load-ref" type="button">حمّل الحل المرجعي</button>
       <button class="btn btn-ghost btn-sm" id="btn-dl-ref" type="button">نزّل الحل</button>
     </div>
@@ -817,30 +821,30 @@
 <script src="vendor/RGBELoader.js?v=68"></script>
 <script src="vendor/GLTFLoader.js?v=68"></script>
 <script src="vendor/SkeletonUtils.js?v=68"></script>
-<script src="engine-v68.js?v=162"></script>
-<script src="plant.js?v=162"></script>
-<script src="process.js?v=162"></script>
-<script src="line.js?v=162"></script>
-<script src="bottling-v68.js?v=162"></script>
-<script src="st-v68.js?v=162"></script>
-<script src="sim-v87.js?v=162"></script>
-<script src="programs-v68.js?v=162"></script>
-<script src="xref.js?v=162"></script>
-<script src="modbus-real.js?v=162"></script>
-<script src="modbus.js?v=162"></script>
-<script src="fbd.js?v=162"></script>
-<script src="sfc.js?v=162"></script>
-<script src="verify.js?v=162"></script>
-<script src="projects.js?v=162"></script>
-<script src="hmi.js?v=162"></script>
-<script src="rt-v120.js?v=162"></script>
-<script src="hall3d-parts-v63.js?v=162"></script>
-<script src="hall3d-v63.js?v=162"></script>
-<script src="app-v68.js?v=162"></script>
-<script src="autotune.js?v=162"></script>
-<script src="pou.js?v=162"></script>
-<script src="pou-ui.js?v=162"></script>
-<script src="modbus-real-ui.js?v=162"></script>
+<script src="engine-v68.js?v=163"></script>
+<script src="plant.js?v=163"></script>
+<script src="process.js?v=163"></script>
+<script src="line.js?v=163"></script>
+<script src="bottling-v68.js?v=163"></script>
+<script src="st-v68.js?v=163"></script>
+<script src="sim-v87.js?v=163"></script>
+<script src="programs-v68.js?v=163"></script>
+<script src="xref.js?v=163"></script>
+<script src="modbus-real.js?v=163"></script>
+<script src="modbus.js?v=163"></script>
+<script src="fbd.js?v=163"></script>
+<script src="sfc.js?v=163"></script>
+<script src="verify.js?v=163"></script>
+<script src="projects.js?v=163"></script>
+<script src="hmi.js?v=163"></script>
+<script src="rt-v120.js?v=163"></script>
+<script src="hall3d-parts-v63.js?v=163"></script>
+<script src="hall3d-v63.js?v=163"></script>
+<script src="app-v68.js?v=163"></script>
+<script src="autotune.js?v=163"></script>
+<script src="pou.js?v=163"></script>
+<script src="pou-ui.js?v=163"></script>
+<script src="modbus-real-ui.js?v=163"></script>
 <div class="dlg-back" id="opdlg" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="opdlg-title">
     <div class="dlg-head">
