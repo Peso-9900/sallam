@@ -3036,49 +3036,73 @@
     var p = currentProject();
     if (!p || typeof PlcVerify === 'undefined') return;
     var btn = $('#btn-verify');
+    var fbtn = $('#btn-verify-fast');
     if (btn) btn.disabled = true;
-    var res;
+    if (fbtn) fbtn.disabled = true;
     var progForCheck = compileProgram(state.program);
     if (p.plant) progForCheck.plant = p.plant;
+    var sumEl = $('#verify-summary');
+    var unblock = function () { if (btn) btn.disabled = false; if (fbtn) fbtn.disabled = false; };
+
+    function render(res) {
+      var vmode = $('#verify-mode');
+      if (vmode) vmode.textContent = fast ? 'فحص سريع: خطوة ١٠ مللي — نفس الفحوص والنتائج، أسرع بس' : '';
+      var sum = $('#verify-summary');
+      sum.textContent = res.passed + ' من ' + res.total + (res.ok ? ' — كله تمام' : ' — فيه ' + res.failed + ' فشل');
+      sum.className = 'card-note ' + (res.ok ? 'vsum-ok' : 'vsum-bad');
+      markProgress(p, res);
+
+      var host = $('#verify-results');
+      host.innerHTML = '';
+      var lastScen = null;
+      res.checks.forEach(function (c) {
+        if (c.scenario && c.scenario !== lastScen) {
+          lastScen = c.scenario;
+          host.appendChild(h('div', { class: 'prog-note', style: 'margin:8px 0 2px;font-size:11.5px;color:#7d8b9c', text: c.scenario }));
+        }
+        var meta = '';
+        if (!c.ok && c.expected !== undefined) {
+          meta = 'المتوقع: ' + c.expected + ' — اللي حصل: ' + c.actual + (c.at ? ' عند ' + (c.at / 1000).toFixed(1) + 'ث' : '');
+        } else if (!c.ok && c.detail) {
+          meta = c.detail;
+        }
+        host.appendChild(h('div', { class: 'vcheck ' + (c.ok ? 'ok' : 'bad') }, [
+          h('span', { class: 'mark', text: c.ok ? '✓' : '✗' }),
+          h('span', { class: 'vtxt' }, [
+            h('span', { text: c.title }),
+            meta ? h('span', { class: 'vmeta', text: meta }) : null
+          ])
+        ]));
+      });
+      toast(res.ok ? 'نجح: ' + res.passed + '/' + res.total : 'فشل ' + res.failed + ' من ' + res.total, !res.ok);
+      unblock();
+    }
+
+    // نسخة غير متزامنة: سيناريو كل دورة — الصفحة مابتتجمّدش وفي تقدّم ظاهر
+    if (PlcVerify.runAsync) {
+      PlcVerify.runAsync(progForCheck, p, fast ? { stepMs: 10 } : null, function (i, n, title) {
+        if (sumEl) {
+          sumEl.textContent = 'بيفحص ' + (i + 1) + ' من ' + n + ' — ' + title;
+          sumEl.className = 'card-note';
+        }
+      }).then(function (res) {
+        render(res);
+      }).catch(function (e) {
+        toast('المحقق وقع: ' + e.message, true);
+        unblock();
+      });
+      return;
+    }
+
+    var res;
     try {
       res = PlcVerify.run(progForCheck, p, fast ? { stepMs: 10 } : null);
     } catch (e) {
       toast('المحقق وقع: ' + e.message, true);
-      if (btn) btn.disabled = false;
+      unblock();
       return;
     }
-    if (btn) btn.disabled = false;
-
-    var vmode = $('#verify-mode');
-    if (vmode) vmode.textContent = fast ? 'فحص سريع: خطوة ١٠ مللي — نفس الفحوص والنتائج، أسرع بس' : '';
-    var sum = $('#verify-summary');
-    sum.textContent = res.passed + ' من ' + res.total + (res.ok ? ' — كله تمام' : ' — فيه ' + res.failed + ' فشل');
-    sum.className = 'card-note ' + (res.ok ? 'vsum-ok' : 'vsum-bad');
-    markProgress(p, res);
-
-    var host = $('#verify-results');
-    host.innerHTML = '';
-    var lastScen = null;
-    res.checks.forEach(function (c) {
-      if (c.scenario && c.scenario !== lastScen) {
-        lastScen = c.scenario;
-        host.appendChild(h('div', { class: 'prog-note', style: 'margin:8px 0 2px;font-size:11.5px;color:#7d8b9c', text: c.scenario }));
-      }
-      var meta = '';
-      if (!c.ok && c.expected !== undefined) {
-        meta = 'المتوقع: ' + c.expected + ' — اللي حصل: ' + c.actual + (c.at ? ' عند ' + (c.at / 1000).toFixed(1) + 'ث' : '');
-      } else if (!c.ok && c.detail) {
-        meta = c.detail;
-      }
-      host.appendChild(h('div', { class: 'vcheck ' + (c.ok ? 'ok' : 'bad') }, [
-        h('span', { class: 'mark', text: c.ok ? '✓' : '✗' }),
-        h('span', { class: 'vtxt' }, [
-          h('span', { text: c.title }),
-          meta ? h('span', { class: 'vmeta', text: meta }) : null
-        ])
-      ]));
-    });
-    toast(res.ok ? 'نجح: ' + res.passed + '/' + res.total : 'فشل ' + res.failed + ' من ' + res.total, !res.ok);
+    render(res);
   }
 
   /* ==================== دائرة أمان وأعطال المخارج ==================== */

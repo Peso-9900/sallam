@@ -212,5 +212,36 @@
     };
   }
 
-  return { run: run, runScenario: runScenario, staticChecks: staticChecks, STEP: STEP };
+  /* نفس الفحص لكن سيناريو واحد كل دورة: الصفحة تفضل مستجيبة ونقدر نعرض تقدّم.
+   * النتيجة متطابقة مع run() لأن نفس الدالة (runScenario) بتتنفّذ بنفس المدخلات. */
+  function runAsync(program, project, opts, onProgress) {
+    return new Promise(function (resolve) {
+      var results = staticChecks(program);
+      var scs = (project.scenarios || []).slice();
+      var i = 0;
+      function finish() {
+        var passed = results.filter(function (r) { return r.ok; }).length;
+        resolve({
+          project: project.id,
+          total: results.length,
+          passed: passed,
+          failed: results.length - passed,
+          ok: passed === results.length,
+          checks: results
+        });
+      }
+      function next() {
+        if (i >= scs.length) return finish();
+        var sc = scs[i];
+        if (onProgress) { try { onProgress(i, scs.length, sc.title); } catch (e) {} }
+        var r = runScenario(program, sc, opts);
+        r.forEach(function (x) { x.scenario = sc.title; results.push(x); });
+        i++;
+        setTimeout(next, 0);
+      }
+      next();
+    });
+  }
+
+  return { run: run, runAsync: runAsync, runScenario: runScenario, staticChecks: staticChecks, STEP: STEP };
 });
