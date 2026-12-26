@@ -1538,3 +1538,17 @@ body.dragging { cursor: grabbing; }
 .dlg-body{max-height:64vh;overflow-y:auto}
 .dlg-at{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid rgba(255,209,102,.25);border-radius:10px;background:rgba(255,209,102,.05);margin-top:6px}
 .dlg-at .dlg-hint{margin:0;line-height:1.6}
+
+/* ================= الموبايل: الهيدر وشريط المشروع ================= */
+@media (max-width: 560px) {
+  .topbar { flex-wrap: wrap; row-gap: 6px; }
+  .brand { order: 1; }
+  .clock-cluster { order: 2; justify-content: flex-start; }
+  #hdr-alarm { order: 3; flex-basis: 100%; margin-inline-end: 0; }
+  .prog-strip { flex-wrap: wrap; row-gap: 6px; }
+  .prog-strip .prog-label { display: none; }
+  .prog-strip .prog-select { flex: 1 1 100%; order: -1; }
+  .prog-strip .btn { flex: 1 1 auto; }
+  #verify-progress { flex-basis: 100%; }
+  #verify-mode { flex-basis: 100%; font-size: 11px; }
+}
