@@ -284,6 +284,10 @@
           </label>
           <span class="card-note" id="scale-note" style="flex-basis:100%;margin-top:2px">٤ مللي = 0 · ٢٠ مللي = 100 — البرنامج بيقرا القيمة الهندسية</span>
           <div style="flex-basis:100%;margin-top:10px">
+            <div class="card-note" style="margin-bottom:4px">سجل الأحداث — زي alarm/event log في HMI</div>
+            <div id="event-log" style="max-height:150px;overflow:auto;background:#12151a;border:1px solid #2c333c;border-radius:6px;padding:6px;direction:rtl"></div>
+          </div>
+          <div style="flex-basis:100%;margin-top:10px">
             <div class="card-note" style="margin-bottom:4px">قراءة المدخل التناظري — زي وحدة AI في PLC حقيقي</div>
             <div style="display:flex;gap:20px;align-items:baseline;direction:rtl">
               <span style="font-size:12px;color:#8ea0b5">MW10 المنسوب <b id="ana-mw10" style="color:#e7edf4;font-size:16px">0</b> ٪</span>
@@ -693,6 +697,8 @@
           ومعاها <b>وحدة مدخل تناظري</b> كاملة: قراءة حية للخام (MW20) والمنسوب (MW10)، فلتر أول درجة بثابت
           زمني، وتحويل ٤..٢٠ مللي لوحدات هندسية مع كشف السلك المقطوع وتحت/فوق المدى — كل ده في كارت المعدة
           قدام عينك، والشريطين بيورّك الفرق بين القراءة الخام والمفلترة.
+          و<b>سجل أحداث</b> (alarm/event log) بيسجل كل E-stop وعطل مخرج وأوفرلود وتغيّر في المنسوب أو المدخل
+          التناظري بوقته ووصفه، زي ما بيحصل في HMI حقيقي.
           السرعة والسير بيتحركوا بنسبة السرعة الفعلية، والمحقق بيقيس الفرق: سيناريو في مشروع الخط
           بيتأكد إن الموتور لسه بيسرّع عند ٠.٦ث ووصل لسرعته عند ٤ث — يعني منحدر مش خطوة.</li>
         <li><b>دائرة أمان وأعطال مخارج</b>: <b>E-stop</b> بيمثل كونتاكتور أمان بيقطع المخارج على المعدة نفسها
@@ -812,7 +818,7 @@
 <script src="rt-v120.js?v=148"></script>
 <script src="hall3d-parts-v63.js?v=68"></script>
 <script src="hall3d-v63.js?v=68"></script>
-<script src="app-v68.js?v=150"></script>
+<script src="app-v68.js?v=151"></script>
 <script src="autotune.js?v=144"></script>
 <script src="pou.js?v=128"></script>
 <script src="pou-ui.js?v=128"></script>

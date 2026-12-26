@@ -424,6 +424,18 @@
           ]
         },
         {
+          id: 'alarm-log',
+          title: 'سجل الأحداث: الأوفرلود بيتسجل بوقته',
+          duration: 4000,
+          steps: [
+            { at: 200, press: 'start' },
+            { at: 420, release: 'start' },
+            { at: 1500, overload: true },
+            { at: 2500, expect: [{ plantState: 'eventCount', gt: 0, msg: 'الحدث اتسجل في السجل' }] },
+            { at: 2500, expect: [{ plantState: 'overloadTrips', gt: 0, msg: 'والأوفرلود اتحسب' }] }
+          ]
+        },
+        {
           id: 'stops',
           title: 'الإيقاف بيوقف الخط',
           duration: 5000,

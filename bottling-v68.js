@@ -136,8 +136,18 @@
       return v;
     };
 
-    plant.tripEstop = function () { plant.state.estop = true; plant.state.faultEvents++; return plant.state.estop; };
-    plant.resetEstop = function () { plant.state.estop = false; return plant.state.estop; };
+    // سجل أحداث زي alarm/event log في HMI حقيقي: وقت + نوع + وصف
+    plant.logEvent = function (kind, text) {
+      var ev = plant.state.events || (plant.state.events = []);
+      ev.push({ t: Math.round(plant.timeMs || 0), kind: kind, text: text });
+      if (ev.length > 50) ev.shift();
+      plant.state.eventCount = (plant.state.eventCount || 0) + 1;
+      plant.state.lastEvent = text;
+      return ev[ev.length - 1];
+    };
+
+    plant.tripEstop = function () { plant.state.estop = true; plant.state.faultEvents++; plant.logEvent('estop', 'E-stop اتضغط — المخارج اتقطعت'); return plant.state.estop; };
+    plant.resetEstop = function () { plant.state.estop = false; plant.logEvent('estop', 'E-stop اتفك — الحمولة رجعت'); return plant.state.estop; };
     plant.estop = function (on) { return on ? plant.tripEstop() : plant.resetEstop(); };
 
     // ===== أعطال المخارج =====
@@ -149,6 +159,9 @@
       plant.state.outShort = (plant.state.outShort || []).filter(function (x) { return x !== a; });
       if (kind === 'open') plant.state.outOpen.push(a);
       else if (kind === 'short') plant.state.outShort.push(a);
+      if (kind === 'open') plant.logEvent('fault', 'عطل: ' + a + ' مقطوع');
+      else if (kind === 'short') plant.logEvent('fault', 'عطل: ' + a + ' ملزوق (قصر)');
+      else plant.logEvent('fault', 'رجع سليم: ' + a);
       plant.state.faultEvents++;
       return true;
     };
@@ -181,7 +194,8 @@
     plant.heldDown = function (name) { return !!plant.ins[name] && (!holds[name] || !holds[name].released); };
     plant.toggleOverload = function () {
       plant.ins.overload = plant.ins.overload ? 0 : 1;
-      if (plant.ins.overload) plant.state.overloadTrips++;
+      if (plant.ins.overload) { plant.state.overloadTrips++; plant.logEvent('overload', 'الأوفرلود فصل — المنطق هو اللي بيوقف الموتور'); }
+      else plant.logEvent('overload', 'الأوفرلود رجع سليم');
       return !!plant.ins.overload;
     };
     plant.clearOverload = function () { plant.ins.overload = 0; };
@@ -215,6 +229,11 @@
       var sc2 = plant.state.scale || { lo: 0, hi: 100 };
       plant.state.eu = sc2.lo + (raw / 27648) * (sc2.hi - sc2.lo);
       plant.state.euStatus = raw < 100 ? 'wire' : raw < 5530 ? 'under' : raw > 22118 ? 'over' : 'ok';
+      if (plant.state._euPrev && plant.state._euPrev !== plant.state.euStatus) {
+        var msgs = { wire: 'المدخل التناظري: سلك مقطوع', under: 'المدخل التناظري: تحت المدى', over: 'المدخل التناظري: فوق المدى', ok: 'المدخل التناظري رجع داخل المدى' };
+        plant.logEvent('analog', msgs[plant.state.euStatus] || 'تغيّر حالة المدخل');
+      }
+      plant.state._euPrev = plant.state.euStatus;
       engine.setWord('MW10', Math.round(plant.state.tankPct + nz));
       plant.state.mw10 = Math.round(plant.state.tankPct + nz);
       engine.setWord('MW11', Math.round(plant.state.fillPct));
@@ -374,7 +393,12 @@
       if (s.tankL < 0) s.tankL = 0;
       if (s.tankL > TANK_L) s.tankL = TANK_L;
       s.tankPct = (s.tankL / TANK_L) * 100;
-      plant.ins.low = s.tankPct < LOW_SWITCH ? 1 : 0;
+      var lowNow = s.tankPct < LOW_SWITCH;
+      if (lowNow !== !!s._lowPrev) {
+        s._lowPrev = lowNow;
+        plant.logEvent('level', lowNow ? 'المنسوب تحت الحد — مفتاح Low اشتغل' : 'المنسوب رجع فوق الحد');
+      }
+      plant.ins.low = lowNow ? 1 : 0;
       if (pump) s.pumpAngle = (s.pumpAngle + 1450 / 60 * 360 * dts) % 360;
 
       // أسماء مشتركة مع لوحة المشغّل (موتور/سير/مروحة) عشان نفس الشاشة تخدم الخط
@@ -424,6 +448,9 @@
         nozzle: s.nozzle,
         valveOpenMs: (s.valveTiming && s.valveTiming.openMs) || VALVE_OPEN_MS,
         noisePct: s.noisePct || 0,
+        events: (s.events || []).slice(-20),
+        eventCount: s.eventCount || 0,
+        lastEvent: s.lastEvent || '',
         eu: +((s.eu || 0).toFixed(2)),
         euStatus: s.euStatus || 'ok',
         mw10: s.mw10 || 0,

@@ -841,6 +841,36 @@
       var af = $('#ana-filt'), fline = $('#ana-line-f');
       var lf = (bs && typeof bs.levelFilt === 'number') ? bs.levelFilt : w10;
       if (af) af.textContent = lf.toFixed(1);
+      var elog = $('#event-log');
+      if (elog && bs && bs.events && elog._n !== bs.eventCount) {
+        elog._n = bs.eventCount;
+        elog.innerHTML = '';
+        var evs = bs.events.slice().reverse();
+        if (!evs.length) {
+          var ph = document.createElement('div');
+          ph.style.cssText = 'font-size:11px;color:#6b7684';
+          ph.textContent = 'مفيش أحداث لسه';
+          elog.appendChild(ph);
+        }
+        evs.forEach(function (ev) {
+          var row = document.createElement('div');
+          row.style.cssText = 'display:flex;gap:8px;font-size:11px;padding:2px 0;border-bottom:1px solid #1b2027';
+          var secs = Math.floor((ev.t || 0) / 1000);
+          var mm = String(Math.floor(secs / 60)).padStart(2, '0');
+          var ss = String(secs % 60).padStart(2, '0');
+          var tm = document.createElement('span');
+          tm.style.cssText = 'color:#6b7684;direction:ltr;min-width:38px';
+          tm.textContent = mm + ':' + ss;
+          var kd = document.createElement('span');
+          kd.style.cssText = 'min-width:56px;color:' + (ev.kind === 'fault' || ev.kind === 'estop' ? '#e5534b' : ev.kind === 'overload' ? '#f0a92b' : '#5fb3f0');
+          kd.textContent = ev.kind === 'estop' ? 'أمان' : ev.kind === 'fault' ? 'عطل' : ev.kind === 'overload' ? 'أوفرلود' : ev.kind === 'level' ? 'منسوب' : ev.kind === 'analog' ? 'تناظري' : ev.kind;
+          var tx = document.createElement('span');
+          tx.style.cssText = 'color:#c9d4e0;flex:1';
+          tx.textContent = ev.text;
+          row.appendChild(tm); row.appendChild(kd); row.appendChild(tx);
+          elog.appendChild(row);
+        });
+      }
       var ae = $('#ana-eu'), ast = $('#ana-eu-state');
       if (ae && bs && typeof bs.eu === 'number') {
         ae.textContent = bs.eu.toFixed(1);
