@@ -841,6 +841,15 @@
       var af = $('#ana-filt'), fline = $('#ana-line-f');
       var lf = (bs && typeof bs.levelFilt === 'number') ? bs.levelFilt : w10;
       if (af) af.textContent = lf.toFixed(1);
+      var hdrAlarm = $('#hdr-alarm');
+      if (hdrAlarm && bs) {
+        var lastEv = (bs.events && bs.events.length) ? bs.events[bs.events.length - 1] : null;
+        if (!lastEv) { hdrAlarm.textContent = 'لا إنذارات'; hdrAlarm.style.color = '#6b7684'; }
+        else {
+          hdrAlarm.textContent = lastEv.text;
+          hdrAlarm.style.color = (lastEv.kind === 'fault' || lastEv.kind === 'estop') ? '#e5534b' : lastEv.kind === 'overload' ? '#f0a92b' : '#5fb3f0';
+        }
+      }
       var elog = $('#event-log');
       if (elog && bs && bs.events && elog._n !== bs.eventCount) {
         elog._n = bs.eventCount;
@@ -3099,6 +3108,12 @@
         });
         wrap.appendChild(sel);
         box.appendChild(wrap);
+      });
+      var clr = $('#btn-clear-log');
+      if (clr) clr.addEventListener('click', function () {
+        if (rt && rt.clearEvents) rt.clearEvents();
+        var el = $('#event-log'); if (el) el._n = -1;
+        toast('السجل اتمسح');
       });
       var dbsel = $('#dev-band'), ddsel = $('#dev-delay');
       if (dbsel) dbsel.addEventListener('change', applyDevAlarm);

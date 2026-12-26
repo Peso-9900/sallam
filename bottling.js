@@ -140,6 +140,13 @@
     };
 
     // سجل أحداث زي alarm/event log في HMI حقيقي: وقت + نوع + وصف
+    plant.clearEvents = function () {
+      plant.state.events = [];
+      plant.state.eventCount = 0;
+      plant.state.lastEvent = '';
+      return true;
+    };
+
     plant.logEvent = function (kind, text) {
       var ev = plant.state.events || (plant.state.events = []);
       ev.push({ t: Math.round(plant.timeMs || 0), kind: kind, text: text });

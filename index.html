@@ -30,6 +30,7 @@
       <span class="brand-sub">محاكي PLC في المتصفح</span>
     </div>
   </div>
+  <span class="card-note" id="hdr-alarm" style="font-size:11px;color:#6b7684;margin-inline-end:8px">لا إنذارات</span>
   <div class="clock-cluster">
     <button class="clock-btn" id="btn-pause" type="button" title="إيقاف وتشغيل ساعة المحاكاة">إيقاف مؤقت</button>
     <button class="clock-btn" id="btn-step" type="button" title="دورة مسح واحدة">خطوة</button>
@@ -291,7 +292,10 @@
           </label>
           <span class="card-note" id="dev-note" style="flex-basis:100%;margin-top:2px">إنذار انحراف الحلقة: ±10٪ لمدة ٥ث — بيتسجل في السجل</span>
           <div style="flex-basis:100%;margin-top:10px">
-            <div class="card-note" style="margin-bottom:4px">سجل الأحداث — زي alarm/event log في HMI</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+              <span class="card-note">سجل الأحداث — زي alarm/event log في HMI</span>
+              <button class="mini-btn" id="btn-clear-log" type="button" style="font-size:11px">مسح السجل</button>
+            </div>
             <div id="event-log" style="max-height:150px;overflow:auto;background:#12151a;border:1px solid #2c333c;border-radius:6px;padding:6px;direction:rtl"></div>
           </div>
           <div style="flex-basis:100%;margin-top:10px">
@@ -811,30 +815,30 @@
 <script src="vendor/RGBELoader.js?v=68"></script>
 <script src="vendor/GLTFLoader.js?v=68"></script>
 <script src="vendor/SkeletonUtils.js?v=68"></script>
-<script src="engine-v68.js?v=157"></script>
-<script src="plant.js?v=157"></script>
-<script src="process.js?v=157"></script>
-<script src="line.js?v=157"></script>
-<script src="bottling-v68.js?v=157"></script>
-<script src="st-v68.js?v=157"></script>
-<script src="sim-v87.js?v=157"></script>
-<script src="programs-v68.js?v=157"></script>
-<script src="xref.js?v=157"></script>
-<script src="modbus-real.js?v=157"></script>
-<script src="modbus.js?v=157"></script>
-<script src="fbd.js?v=157"></script>
-<script src="sfc.js?v=157"></script>
-<script src="verify.js?v=157"></script>
-<script src="projects.js?v=157"></script>
-<script src="hmi.js?v=157"></script>
-<script src="rt-v120.js?v=157"></script>
-<script src="hall3d-parts-v63.js?v=157"></script>
-<script src="hall3d-v63.js?v=157"></script>
-<script src="app-v68.js?v=157"></script>
-<script src="autotune.js?v=157"></script>
-<script src="pou.js?v=157"></script>
-<script src="pou-ui.js?v=157"></script>
-<script src="modbus-real-ui.js?v=157"></script>
+<script src="engine-v68.js?v=159"></script>
+<script src="plant.js?v=159"></script>
+<script src="process.js?v=159"></script>
+<script src="line.js?v=159"></script>
+<script src="bottling-v68.js?v=159"></script>
+<script src="st-v68.js?v=159"></script>
+<script src="sim-v87.js?v=159"></script>
+<script src="programs-v68.js?v=159"></script>
+<script src="xref.js?v=159"></script>
+<script src="modbus-real.js?v=159"></script>
+<script src="modbus.js?v=159"></script>
+<script src="fbd.js?v=159"></script>
+<script src="sfc.js?v=159"></script>
+<script src="verify.js?v=159"></script>
+<script src="projects.js?v=159"></script>
+<script src="hmi.js?v=159"></script>
+<script src="rt-v120.js?v=159"></script>
+<script src="hall3d-parts-v63.js?v=159"></script>
+<script src="hall3d-v63.js?v=159"></script>
+<script src="app-v68.js?v=159"></script>
+<script src="autotune.js?v=159"></script>
+<script src="pou.js?v=159"></script>
+<script src="pou-ui.js?v=159"></script>
+<script src="modbus-real-ui.js?v=159"></script>
 <div class="dlg-back" id="opdlg" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="opdlg-title">
     <div class="dlg-head">

@@ -53,5 +53,17 @@ section('٥) السجل محدود بـ٥٠ حدث');
   ok('والأحدث موجود', /حدث 59/.test(s.plant.state.lastEvent), s.plant.state.lastEvent);
 }
 
+section('٦) مسح السجل');
+{
+  const s = fresh();
+  s.plant.logEvent('test', 'قبل المسح');
+  ok('فيه حدث', (s.plant.state.events || []).length > 0);
+  s.plant.clearEvents(); s.stepOnce();
+  ok('السجل اتفضّى', (s.plant.state.events || []).length === 0, s.plant.state.events);
+  ok('والوصف الأخير اتفضّى', s.plant.state.lastEvent === '', s.plant.state.lastEvent);
+  s.plant.logEvent('test', 'بعد المسح'); s.stepOnce();
+  ok('وبيسجل تاني بعده', (s.plant.state.events || []).some(e => /بعد المسح/.test(e.text)), s.plant.state.events);
+}
+
 console.log('\nنجح: ' + pass + ' · فشل: ' + fail);
 process.exit(fail ? 1 : 0);

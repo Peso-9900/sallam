@@ -147,6 +147,9 @@
         case 'press': sim.press(m.name); return true;
         case 'release': sim.release(m.name); return true;
         case 'overload': sim.toggleOverload(); return true;
+        case 'clearEvents':
+          if (sim.plant && sim.plant.clearEvents) { sim.plant.clearEvents(); return true; }
+          return false;
         case 'devAlarm':
           if (sim.setDevAlarm) { sim.setDevAlarm(m.cfg || {}); return true; }
           return false;
