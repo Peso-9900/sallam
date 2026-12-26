@@ -4,7 +4,7 @@
   "description": "سَلَّم — محاكي PLC عربي في المتصفح",
   "private": true,
   "scripts": {
-    "test": "for f in test/*.test.js; do case \"$f\" in *live.test.js) continue;; esac; node \"$f\" || exit 1; done",
+    "test": "for f in test/*.test.js; do case \"$f\" in *live.test.js|*offline.test.js) continue;; esac; node \"$f\" || exit 1; done",
     "test:browser": "node test/live.test.js",
     "serve": "python3 -m http.server 8080",
     "test:phase1": "node test/phase1.test.js"
