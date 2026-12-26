@@ -3005,6 +3005,20 @@
     applyDrive();
   }
 
+  function applyDrive() {
+    var dm = $('#drive-mode'), dr = $('#drive-ramp');
+    if (!dm) return;
+    var mode = dm.value;
+    var rampMs = Math.round((parseFloat(dr && dr.value) || 2) * 1000);
+    if (rt && rt.setDrive) rt.setDrive({ mode: mode, rampMs: rampMs });
+    var note = $('#drive-note');
+    if (note) {
+      note.textContent = mode === 'dol' ? 'مباشر: سرعة فورًا وتيار بدء عالي'
+        : mode === 'soft' ? 'Soft: تيار محدود ٣× ومنحدر ' + (rampMs / 1000) + 'ث'
+        : 'VFD: منحدر ' + (rampMs / 1000) + 'ث وتيار محدود ١.٥×';
+    }
+  }
+
   function updateSafetyNote() {
     var st = rt && rt.plant ? rt.plant.state : null;
     var note = $('#safe-state'), es = $('#estop-state');
