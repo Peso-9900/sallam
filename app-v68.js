@@ -862,8 +862,8 @@
           tm.style.cssText = 'color:#6b7684;direction:ltr;min-width:38px';
           tm.textContent = mm + ':' + ss;
           var kd = document.createElement('span');
-          kd.style.cssText = 'min-width:56px;color:' + (ev.kind === 'fault' || ev.kind === 'estop' ? '#e5534b' : ev.kind === 'overload' ? '#f0a92b' : '#5fb3f0');
-          kd.textContent = ev.kind === 'estop' ? 'أمان' : ev.kind === 'fault' ? 'عطل' : ev.kind === 'overload' ? 'أوفرلود' : ev.kind === 'level' ? 'منسوب' : ev.kind === 'analog' ? 'تناظري' : ev.kind;
+          kd.style.cssText = 'min-width:56px;color:' + (ev.kind === 'fault' || ev.kind === 'estop' ? '#e5534b' : ev.kind === 'overload' ? '#f0a92b' : ev.kind === 'deviation' ? '#c78bf0' : '#5fb3f0');
+          kd.textContent = ev.kind === 'estop' ? 'أمان' : ev.kind === 'fault' ? 'عطل' : ev.kind === 'overload' ? 'أوفرلود' : ev.kind === 'level' ? 'منسوب' : ev.kind === 'analog' ? 'تناظري' : ev.kind === 'deviation' ? 'انحراف' : ev.kind;
           var tx = document.createElement('span');
           tx.style.cssText = 'color:#c9d4e0;flex:1';
           tx.textContent = ev.text;
