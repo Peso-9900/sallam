@@ -3080,6 +3080,9 @@
         wrap.appendChild(sel);
         box.appendChild(wrap);
       });
+      var dbsel = $('#dev-band'), ddsel = $('#dev-delay');
+      if (dbsel) dbsel.addEventListener('change', applyDevAlarm);
+      if (ddsel) ddsel.addEventListener('change', applyDevAlarm);
       var slsel = $('#scale-lo'), shsel = $('#scale-hi');
       if (slsel) slsel.addEventListener('change', applyScale);
       if (shsel) shsel.addEventListener('change', applyScale);
@@ -3109,6 +3112,7 @@
     applyNoise();
     applyFilter();
     applyScale();
+    applyDevAlarm();
   }
 
   function applyDrive() {
@@ -3133,6 +3137,16 @@
     if (rt && rt.setValveTiming) rt.setValveTiming({ openMs: openMs, closeMs: closeMs });
     var note = $('#valve-note');
     if (note) note.textContent = 'فتح ' + (openMs / 1000) + 'ث · قفل ' + (closeMs / 1000) + 'ث — التعبئة مش بتبدأ قبل ما الصمام يفتح';
+  }
+
+  function applyDevAlarm() {
+    var bd = $('#dev-band'), dl = $('#dev-delay');
+    if (!bd || !dl) return;
+    var band = Math.max(0.5, parseFloat(bd.value) || 10);
+    var delayMs = Math.max(0, Math.round((parseFloat(dl.value) || 0) * 1000));
+    if (rt && rt.setDevAlarm) rt.setDevAlarm({ band: band, delayMs: delayMs });
+    var note = $('#dev-note');
+    if (note) note.textContent = 'إنذار انحراف الحلقة: ±' + band + '٪ لمدة ' + (delayMs / 1000) + 'ث — بيتسجل في السجل';
   }
 
   function applyScale() {

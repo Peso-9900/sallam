@@ -147,6 +147,9 @@
         case 'press': sim.press(m.name); return true;
         case 'release': sim.release(m.name); return true;
         case 'overload': sim.toggleOverload(); return true;
+        case 'devAlarm':
+          if (sim.setDevAlarm) { sim.setDevAlarm(m.cfg || {}); return true; }
+          return false;
         case 'scale':
           if (sim.plant && sim.plant.setScale) { sim.plant.setScale(m.cfg || {}); return true; }
           return false;
@@ -222,7 +225,43 @@
       for (var fa in sim.forces) sim.engine.forceInput(fa, sim.forces[fa]);
       sim.engine.scan(stepMs);
       sim.plant.update(sim.engine, stepMs);
+      sim.checkDeviation(stepMs);
       sim.seq++;
+    };
+
+    /* إنذار انحراف الحلقة: لو القياس بعيد عن نقطة الضبط مدة كافية، يتسجل حدث
+     * (زي deviation alarm في HMI) — ومابيتكررش غير لما الحلقة ترجع جوه النطاق. */
+    sim.devAlarm = { band: 10, delayMs: 5000, active: false, since: 0 };
+    sim.setDevAlarm = function (cfg) {
+      cfg = cfg || {};
+      if (cfg.band != null && isFinite(Number(cfg.band))) sim.devAlarm.band = Math.max(0.5, Number(cfg.band));
+      if (cfg.delayMs != null && isFinite(Number(cfg.delayMs))) sim.devAlarm.delayMs = Math.max(0, Number(cfg.delayMs));
+      return sim.devAlarm;
+    };
+    sim.checkDeviation = function (dt) {
+      var prog = sim.program;
+      if (!prog || !prog.rungs || !sim.plant || !sim.plant.logEvent) return;
+      var pid = null;
+      for (var i = 0; i < prog.rungs.length && !pid; i++) {
+        var r = prog.rungs[i];
+        if (r && r.out && r.out.kind === 'PID') pid = r.out;
+      }
+      if (!pid || !/^MW\d+$/i.test(String(pid.pv || '')) || !/^MW\d+$/i.test(String(pid.sp || ''))) return;
+      var pv = sim.engine.getWord(String(pid.pv).toUpperCase());
+      var sp = sim.engine.getWord(String(pid.sp).toUpperCase());
+      var dev = Math.abs(pv - sp);
+      var da = sim.devAlarm;
+      if (dev > da.band) {
+        if (!da.since) da.since = sim.seq * dt;
+        var held = sim.seq * dt - da.since;
+        if (!da.active && held >= da.delayMs) {
+          da.active = true;
+          sim.plant.logEvent('deviation', 'انحراف الحلقة: PV=' + Math.round(pv) + ' بعيد عن SP=' + Math.round(sp) + ' بـ' + Math.round(dev));
+        }
+      } else {
+        if (da.active) sim.plant.logEvent('deviation', 'الحلقة رجعت جوه النطاق (PV=' + Math.round(pv) + '، SP=' + Math.round(sp) + ')');
+        da.active = false; da.since = 0;
+      }
     };
 
     /* --------------------------- الحالة --------------------------- */
