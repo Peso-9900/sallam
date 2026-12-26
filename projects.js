@@ -329,6 +329,20 @@
           ]
         },
         {
+          id: 'vfd-ramp',
+          title: 'VFD: منحدر سرعة مش خطوة',
+          duration: 5000,
+          steps: [
+            { at: 100, plant: { drive: { mode: 'vfd', rampMs: 3000, currentLimit: 1.5 } } },
+            { at: 200, press: 'start' },
+            { at: 420, release: 'start' },
+            // بعد نص ثانية الموتور لسه بيسرّع، مش واصل لسرعته
+            { at: 600, expect: [{ plantState: 'motorRpm', lt: 700, msg: 'الموتور بيسرّع تدريجيًا (أقل من ٧٠٠ لفة عند ٠.٦ث)' }] },
+            { at: 1500, expect: [{ plantState: 'motorRpm', gt: 400, msg: 'وبعد ١.٥ث السرعة طلعت فوق ٤٠٠' }] },
+            { at: 4000, expect: [{ plantState: 'motorRpm', gt: 1300, msg: 'وبعد ٤ث وصل لسرعته الكاملة' }] }
+          ]
+        },
+        {
           id: 'estop',
           title: 'دائرة الأمان بتقطع المخارج',
           duration: 5000,

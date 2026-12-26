@@ -55,6 +55,10 @@
         produced: 0,
         overloadTrips: 0,
         // دائرة الأمان والأعطال: E-stop بيقطع المخارج على المعدة، والأعطال بتغيّر سلوك المخرج نفسه
+        // المشغّل: DOL (مباشر) / Soft starter (تيار محدود) / VFD (منحدر سرعة)
+        drive: { mode: 'dol', rampMs: 300, currentLimit: 6.5 },
+        motorA: 0,
+        accelRpmS: 0,
         estop: false,
         outOpen: [],        // مخارج مقطوعة (الكويل بيشتغل والحمولة مابتشتغلش)
         outShort: [],       // مخارج ملزوقة (الحمولة شغالة حتى لو الكويل فصل)
@@ -72,6 +76,17 @@
     };
 
     // ===== دائرة الأمان =====
+    // ===== المشغّل: DOL / Soft starter / VFD =====
+    plant.setDrive = function (cfg) {
+      var d = plant.state.drive || { mode: 'dol', rampMs: 300, currentLimit: 6.5 };
+      if (cfg && cfg.mode) d.mode = String(cfg.mode);
+      if (cfg && cfg.rampMs != null) d.rampMs = Math.max(50, Number(cfg.rampMs) || 300);
+      d.currentLimit = d.mode === 'vfd' ? 1.5 : d.mode === 'soft' ? 3 : 6.5;
+      plant.state.drive = d;
+      return d;
+    };
+    plant.drive = plant.setDrive;
+
     plant.tripEstop = function () { plant.state.estop = true; plant.state.faultEvents++; return plant.state.estop; };
     plant.resetEstop = function () { plant.state.estop = false; return plant.state.estop; };
     plant.estop = function (on) { return on ? plant.tripEstop() : plant.resetEstop(); };
@@ -208,9 +223,22 @@
       s.pump = !!pump; s.lamp = !!lamp; s.beacon = !!beacon;
 
       // الموتور والسير
-      s.motorRpm += ((conv ? 1420 : 0) - s.motorRpm) * (1 - Math.exp(-dt / (conv ? 260 : 420)));
+      // الموتور والسير: منحدر إقلاع حسب المشغّل (DOL / Soft / VFD)
+      var drive = s.drive || { mode: 'dol', rampMs: 300, currentLimit: 6.5 };
+      var rated = 1420, fla = 4.2;
+      var rampMs = drive.mode === 'vfd' ? (drive.rampMs || 3000) : drive.mode === 'soft' ? (drive.rampMs || 2000) : Math.min(400, drive.rampMs || 300);
+      var prevRpm = s.motorRpm;
+      var targetRpm = conv ? rated : 0;
+      var upRate = rated / Math.max(50, rampMs);
+      var downRate = rated / Math.max(120, rampMs / 2);
+      if (targetRpm > s.motorRpm) s.motorRpm = Math.min(targetRpm, s.motorRpm + upRate * dt);
+      else s.motorRpm = Math.max(targetRpm, s.motorRpm - downRate * dt);
       if (s.motorRpm < 2) s.motorRpm = 0;
-      var step = (conv ? BELT_SPEED : 0) * dts;
+      s.accelRpmS = ((s.motorRpm - prevRpm) / Math.max(1, dt)) * 1000;
+      var loadA = fla * (0.55 + 0.35 * (s.motorRpm / rated));
+      var accelA = fla * 0.9 * Math.max(0, s.accelRpmS) / 900;
+      s.motorA = Math.min(fla * drive.currentLimit, Math.max(0.1, loadA + accelA));
+      var step = (conv ? BELT_SPEED * (s.motorRpm / rated) : 0) * dts;
       s.beltPhase = (s.beltPhase + step / 0.25) % 1;
 
       // الأزاز على السير
@@ -317,6 +345,9 @@
         }),
         beltPhase: s.beltPhase,
         motorRpm: Math.round(s.motorRpm),
+        motorA: Math.round((s.motorA || 0) * 10) / 10,
+        driveMode: (s.drive && s.drive.mode) || 'dol',
+        rampMs: (s.drive && s.drive.rampMs) || 0,
         nozzle: s.nozzle,
         capHead: s.capHead,
         pumpAngle: s.pumpAngle,

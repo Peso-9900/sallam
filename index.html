@@ -248,6 +248,20 @@
           <span class="card-note" id="estop-state">مفصول</span>
         </div>
         <div class="mb-client" id="fault-rows"></div>
+        <div class="card-head" style="margin-top:10px"><span class="card-title">المشغّل (Drive)</span></div>
+        <div class="mb-client">
+          <label class="mb-num"><span style="font-size:11px;color:#8ea0b5">النوع</span>
+            <select class="input" id="drive-mode">
+              <option value="dol">مباشر DOL</option>
+              <option value="soft">Soft starter</option>
+              <option value="vfd">VFD (منحدر)</option>
+            </select>
+          </label>
+          <label class="mb-num"><span style="font-size:11px;color:#8ea0b5">زمن الإقلاع (ث)</span>
+            <input class="input mb-num" id="drive-ramp" type="number" min="0.1" max="10" step="0.1" value="2">
+          </label>
+          <span class="card-note" id="drive-note">مباشر: سرعة فورًا</span>
+        </div>
       </div>
 
       <!-- محاكي Modbus -->
@@ -635,6 +649,10 @@
           ونفس الذاكرة (I/Q/M/MW/T/C) ونفس المؤقتات والعدادات. مدعوم فيه: IF/ELSIF/ELSE، CASE، FOR…TO…BY،
           WHILE، REPEAT…UNTIL، EXIT، بلوكات TON/TOF/CTU/CTD/R_TRIG/F_TRIG/RS/SR، ودوال RST/SET/ABS/MIN/MAX/LIMIT،
           والأخطاء بتظهر بالعربي برقم السطر.</li>
+        <li><b>مشغّل الموتور</b>: تلات أنماط — <b>مباشر DOL</b> (سرعة فورًا وتيار بدء عالي)،
+          <b>Soft starter</b> (تيار محدود ٣× ومنحدر إقلاع)، و<b>VFD</b> (منحدر سرعة وتيار محدود ١.٥×).
+          السرعة والسير بيتحركوا بنسبة السرعة الفعلية، والمحقق بيقيس الفرق: سيناريو في مشروع الخط
+          بيتأكد إن الموتور لسه بيسرّع عند ٠.٦ث ووصل لسرعته عند ٤ث — يعني منحدر مش خطوة.</li>
         <li><b>دائرة أمان وأعطال مخارج</b>: <b>E-stop</b> بيمثل كونتاكتور أمان بيقطع المخارج على المعدة نفسها
           (البرنامج بيفضل بيكتب والحمولة واقفة)، وكل مخرج Q0.0–Q0.5 يقدر يبقى <b>مقطوع</b> أو <b>ملزوق (قصر)</b>.
           والمحقق بيقيس الفرق ده في مشروع الخط: فحص بيقطع الأمان ويتأكد إن المعدة وقفت والبرنامج لسه شايف نفسه شغال،
@@ -737,9 +755,9 @@
 <script src="plant.js?v=68"></script>
 <script src="process.js?v=68"></script>
 <script src="line.js?v=68"></script>
-<script src="bottling-v68.js?v=137"></script>
+<script src="bottling-v68.js?v=139"></script>
 <script src="st-v68.js?v=80"></script>
-<script src="sim-v87.js?v=137"></script>
+<script src="sim-v87.js?v=139"></script>
 <script src="programs-v68.js?v=124"></script>
 <script src="xref.js?v=85"></script>
 <script src="modbus-real.js?v=125"></script>
@@ -752,7 +770,7 @@
 <script src="rt-v120.js?v=137"></script>
 <script src="hall3d-parts-v63.js?v=68"></script>
 <script src="hall3d-v63.js?v=68"></script>
-<script src="app-v68.js?v=138"></script>
+<script src="app-v68.js?v=139"></script>
 <script src="autotune.js?v=135"></script>
 <script src="pou.js?v=128"></script>
 <script src="pou-ui.js?v=128"></script>

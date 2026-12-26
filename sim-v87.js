@@ -147,6 +147,9 @@
         case 'press': sim.press(m.name); return true;
         case 'release': sim.release(m.name); return true;
         case 'overload': sim.toggleOverload(); return true;
+        case 'drive':
+          if (sim.plant && sim.plant.setDrive) { sim.plant.setDrive(m.cfg || {}); return true; }
+          return false;
         case 'estop':
           if (sim.plant && sim.plant.estop) { sim.plant.estop(!!m.v); return true; }
           return false;

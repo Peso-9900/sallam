@@ -3002,6 +3002,7 @@
       });
     }
     updateSafetyNote();
+    applyDrive();
   }
 
   function updateSafetyNote() {
