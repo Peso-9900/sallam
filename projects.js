@@ -386,6 +386,18 @@
           ]
         },
         {
+          id: 'sensor-noise',
+          title: 'ضوضاء الحساس: القراءة بتتذبذب والمتوسط ثابت',
+          duration: 6000,
+          steps: [
+            { at: 200, press: 'start' },
+            { at: 420, release: 'start' },
+            { at: 300, plant: { noisePct: 5 } },
+            { at: 2000, expect: [{ plantState: 'noisePct', eq: 5, msg: 'الضوضاء مضبوطة على ٥٪' }] },
+            { at: 2000, expect: [{ plantState: 'noiseDev', gt: 0.5, msg: 'القراءة نفسها بتتذبذب (انحراف محسوب)' }] }
+          ]
+        },
+        {
           id: 'stops',
           title: 'الإيقاف بيوقف الخط',
           duration: 5000,

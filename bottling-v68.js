@@ -32,6 +32,12 @@
   var FILL_TIME = 2.3;       // ثانية تعبئة كاملة بمعدل كامل
   var NOZZLE_TRAVEL = 0.34;  // ثانية نزول/طلوع الفوهة
   var VALVE_OPEN_MS = 340, VALVE_CLOSE_MS = 340;  // زمن استجابة الصمام (فتح/قفل)
+  // ضوضاء الحساس: انحراف عشوائي ثابت البذرة على قراءة المنسوب — نفس البرنامج = نفس الأرقام
+  var noiseSeed = 20261226;
+  function noiseUnit() {
+    noiseSeed = (noiseSeed * 1103515245 + 12345) % 2147483648;
+    return (noiseSeed / 2147483648) * 2 - 1;
+  }
   var CAP_TRAVEL = 0.42;     // ثانية نزول/طلوع رأس التغطية
   var TANK_L = 80;           // لتر — خزان تغذية صغير لخط واحد
   var PUMP_LPS = 6.0;        // لتر/ثانية المضخة
@@ -40,6 +46,7 @@
   var MAX_BOTTLES = 9;
 
   function createBottlingPlant() {
+    noiseSeed = 20261226;  // كل معدة بتبدأ من نفس البذرة — نفس البرنامج = نفس الأرقام
     var plant = {
       ins: { start: 0, stop: 0, overload: 0, bottle: 0, full: 0, capDown: 0, low: 0, reset: 0 },
       state: {
@@ -59,6 +66,8 @@
         // المشغّل: DOL (مباشر) / Soft starter (تيار محدود) / VFD (منحدر سرعة)
         drive: { mode: 'dol', rampMs: 300, currentLimit: 6.5 },
         valveTiming: { openMs: VALVE_OPEN_MS, closeMs: VALVE_CLOSE_MS },
+        noisePct: 0,
+        noiseNow: 0,
         motorA: 0,
         accelRpmS: 0,
         estop: false,
@@ -88,6 +97,13 @@
       return d;
     };
     plant.drive = plant.setDrive;
+
+    // ضوضاء الحساس: سعة بالنسبة المئوية (٠ = حساس نضيف)
+    plant.setNoise = function (cfg) {
+      var v = cfg && cfg.levelPct != null ? Number(cfg.levelPct) : (cfg && cfg.pct != null ? Number(cfg.pct) : 0);
+      plant.state.noisePct = Math.max(0, Math.min(20, isFinite(v) ? v : 0));
+      return plant.state.noisePct;
+    };
 
     // زمن استجابة الصمام: الفوهة بتاخد وقت تفتح وتقفل، والتعبئة مش بتبدأ غير لما تفتح
     plant.setValveTiming = function (cfg) {
@@ -159,7 +175,11 @@
       engine.forceInput('I0.6', plant.ins.low);
       engine.forceInput('I0.7', plant.ins.reset);
       // قيم تناظرية زي وحدة AI في PLC حقيقي
-      engine.setWord('MW10', Math.round(plant.state.tankPct));
+      var nAmp = plant.state.noisePct || 0;
+      var nz = nAmp > 0 ? noiseUnit() * nAmp : 0;
+      plant.state.noiseNow = nz;
+      plant.state.noiseDev = Math.abs(nz);
+      engine.setWord('MW10', Math.round(plant.state.tankPct + nz));
       engine.setWord('MW11', Math.round(plant.state.fillPct));
       // إشارة تناظرية خام زي مدخل AI حقيقي: ٠..٢٧٦٤٨ (٤..٢٠ مللي أمبير بعد التحويل)
       // لو مولّد الإشارة شغال، هو اللي بيحدد القراءة (زي ما بتعمل بـ calibrator على المدخل)
@@ -184,7 +204,7 @@
         engine.setWord('MW20', Math.max(0, Math.round(raw)));
         return;
       }
-      engine.setWord('MW20', Math.round(plant.state.tankPct / 100 * 27648));
+      engine.setWord('MW20', Math.round((plant.state.tankPct + (plant.state.noiseNow || 0)) / 100 * 27648));
     };
 
     function bottleAtStation(s) {
@@ -363,6 +383,7 @@
         rampMs: (s.drive && s.drive.rampMs) || 0,
         nozzle: s.nozzle,
         valveOpenMs: (s.valveTiming && s.valveTiming.openMs) || VALVE_OPEN_MS,
+        noisePct: s.noisePct || 0,
         valveCloseMs: (s.valveTiming && s.valveTiming.closeMs) || VALVE_CLOSE_MS,
         capHead: s.capHead,
         pumpAngle: s.pumpAngle,

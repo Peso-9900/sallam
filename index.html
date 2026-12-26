@@ -268,6 +268,10 @@
           </label>
           <span class="card-note" id="drive-note" style="flex-basis:100%;margin-top:2px">مباشر: سرعة فورًا</span>
           <span class="card-note" id="valve-note" style="flex-basis:100%;margin-top:2px">فتح ٠.٣٤ث · قفل ٠.٣٤ث</span>
+          <label style="display:flex;flex-direction:column;gap:4px;width:auto;direction:rtl"><span style="font-size:11px;color:#8ea0b5">ضوضاء الحساس (٪)</span>
+            <input class="input" id="noise-level" type="number" min="0" max="20" step="0.5" value="0" style="width:80px;direction:ltr">
+          </label>
+          <span class="card-note" id="noise-note" style="flex-basis:100%;margin-top:2px">حساس نضيف: القراءة ثابتة</span>
         </div>
       </div>
 
@@ -660,6 +664,8 @@
           <b>Soft starter</b> (تيار محدود ٣× ومنحدر إقلاع)، و<b>VFD</b> (منحدر سرعة وتيار محدود ١.٥×).
           وزمن استجابة الصمام (فتح/قفل) بيتظبط من نفس الكارت: الفوهة بتاخد وقتها، والتعبئة مش بتبدأ
           غير لما الصمام يفتح فعلاً — وسيناريو في المحقق بيبطّئ الصمام لثانيتين ويشوف التعبئة اتأخرت.
+          وضوضاء الحساس بتتظبط كمان: نسبة ٪ على قراءة المنسوب (MW10 و MW20) ببذرة ثابتة — نفس البرنامج
+          بيدي نفس الأرقام، والمتوسط بيرجع للمنسوب الحقيقي، وسيناريو في المحقق بيتأكد إن القراءة بتتذبذب فعلاً.
           السرعة والسير بيتحركوا بنسبة السرعة الفعلية، والمحقق بيقيس الفرق: سيناريو في مشروع الخط
           بيتأكد إن الموتور لسه بيسرّع عند ٠.٦ث ووصل لسرعته عند ٤ث — يعني منحدر مش خطوة.</li>
         <li><b>دائرة أمان وأعطال مخارج</b>: <b>E-stop</b> بيمثل كونتاكتور أمان بيقطع المخارج على المعدة نفسها
@@ -764,9 +770,9 @@
 <script src="plant.js?v=68"></script>
 <script src="process.js?v=68"></script>
 <script src="line.js?v=68"></script>
-<script src="bottling-v68.js?v=142"></script>
+<script src="bottling-v68.js?v=145"></script>
 <script src="st-v68.js?v=80"></script>
-<script src="sim-v87.js?v=142"></script>
+<script src="sim-v87.js?v=145"></script>
 <script src="programs-v68.js?v=124"></script>
 <script src="xref.js?v=85"></script>
 <script src="modbus-real.js?v=125"></script>
@@ -774,12 +780,12 @@
 <script src="fbd.js?v=120"></script>
 <script src="sfc.js?v=120"></script>
 <script src="verify.js?v=142"></script>
-<script src="projects.js?v=142"></script>
+<script src="projects.js?v=145"></script>
 <script src="hmi.js?v=68"></script>
-<script src="rt-v120.js?v=142"></script>
+<script src="rt-v120.js?v=145"></script>
 <script src="hall3d-parts-v63.js?v=68"></script>
 <script src="hall3d-v63.js?v=68"></script>
-<script src="app-v68.js?v=144"></script>
+<script src="app-v68.js?v=145"></script>
 <script src="autotune.js?v=144"></script>
 <script src="pou.js?v=128"></script>
 <script src="pou-ui.js?v=128"></script>

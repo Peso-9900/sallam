@@ -2991,6 +2991,8 @@
         wrap.appendChild(sel);
         box.appendChild(wrap);
       });
+      var nlsel = $('#noise-level');
+      if (nlsel) nlsel.addEventListener('change', applyNoise);
       var vosel = $('#valve-open'), vcsel = $('#valve-close');
       if (vosel) vosel.addEventListener('change', applyValve);
       if (vcsel) vcsel.addEventListener('change', applyValve);
@@ -3010,6 +3012,7 @@
     updateSafetyNote();
     applyDrive();
     applyValve();
+    applyNoise();
   }
 
   function applyDrive() {
@@ -3034,6 +3037,15 @@
     if (rt && rt.setValveTiming) rt.setValveTiming({ openMs: openMs, closeMs: closeMs });
     var note = $('#valve-note');
     if (note) note.textContent = 'فتح ' + (openMs / 1000) + 'ث · قفل ' + (closeMs / 1000) + 'ث — التعبئة مش بتبدأ قبل ما الصمام يفتح';
+  }
+
+  function applyNoise() {
+    var nl = $('#noise-level');
+    if (!nl) return;
+    var pct = Math.max(0, Math.min(20, parseFloat(nl.value) || 0));
+    if (rt && rt.setNoise) rt.setNoise({ levelPct: pct });
+    var note = $('#noise-note');
+    if (note) note.textContent = pct === 0 ? 'حساس نضيف: القراءة ثابتة' : 'ضوضاء ±' + pct + '٪ على قراءة المنسوب (MW10 و MW20)';
   }
 
   function updateSafetyNote() {
