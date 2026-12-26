@@ -280,6 +280,21 @@
       inputs: ['I0.0', 'I0.1'],
       outputs: ['MW12'],
       scenarios: [
+          {
+            id: 'pid-manual',
+            title: 'وضع يدوي للـPID ورجوع بدون قفزة',
+            duration: 6000,
+            steps: [
+              { at: 200, press: 'start' },
+              { at: 420, release: 'start' },
+              { at: 1500, write: { addr: 'M0.4', v: true } },
+              { at: 1500, writeWord: { addr: 'MW16', v: 40 } },
+              { at: 3000, expect: [{ addr: 'MW12', word: true, gte: 38, msg: 'المخرج بقى ٤٠ من الكلمة اليدوية' }] },
+              { at: 3000, expect: [{ addr: 'MW12', word: true, lte: 42, msg: 'وبالظبط ٤٠' }] },
+              { at: 4000, write: { addr: 'M0.4', v: false } },
+              { at: 4200, expect: [{ addr: 'MW12', word: true, gte: 25, msg: 'بعد الرجوع لتلقائي مافيش قفزة لصفر' }] }
+            ]
+          },
         {
           id: 'tracks',
           title: 'الحلقة بترفع المنسوب لنقطة الضبط',

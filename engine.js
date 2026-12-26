@@ -583,11 +583,28 @@
         var err = sp - pv;
         var stt = this.pidState[pkey];
         if (!stt) stt = this.pidState[pkey] = { i: 0, prev: err };
+
+        // وضع يدوي: بلوك PID بيقبل بت وضع (man) وكلمة مخرج يدوي (manVal).
+        // التكامل بيتحسب بحيث لما ترجع لتلقائي المخرج مايقفزش — ده الـbumpless transfer.
+        var manual = out.man ? !!this.getBit(String(out.man)) : false;
+        if (manual) {
+          var mv = out.manVal != null ? Number(this.operandValue(out.manVal)) : (stt.manOut == null ? lo : stt.manOut);
+          if (!isFinite(mv)) mv = stt.manOut == null ? lo : stt.manOut;
+          var mclamped = Math.max(lo, Math.min(hi, mv));
+          var dTermM = kd * ((err - stt.prev) / ts);
+          if (ki !== 0) stt.i = (mclamped - kp * err - dTermM) / ki;
+          stt.prev = err;
+          stt.manOut = mclamped;
+          this.setWord(out.addr, Math.round(mclamped));
+          break;
+        }
+
         stt.i += err * ts;
         var raw = kp * err + ki * stt.i + kd * ((err - stt.prev) / ts);
         var clamped = Math.max(lo, Math.min(hi, raw));
         if (clamped !== raw) stt.i -= err * ts;  // anti-windup
         stt.prev = err;
+        stt.manOut = clamped;   // آخر مخرج تلقائي = نقطة البداية لو اتحول ليدوي
         this.setWord(out.addr, Math.round(clamped));
         break;
       }
@@ -775,6 +792,8 @@
         }
       } else if (out.kind === 'PID') {
         if (p.area !== 'MW') { errors.push(label + ': مخرج PID لازم يكون كلمة MW (مثال MW12)'); return; }
+        if (out.man) { var pm = parseOperand(out.man); if (!pm || pm.type !== 'bit') errors.push(label + ': بت الوضع اليدوي لازم يكون بت (M0.2 مثلاً)'); }
+        if (out.manVal) { var pv2 = parseOperand(out.manVal); if (!pv2 || (pv2.area && pv2.area !== 'MW')) errors.push(label + ': كلمة المخرج اليدوي لازم تكون MW'); }
         if (!parseOperand(out.pv)) errors.push(label + ': PID محتاج عنوان القياس PV (مثال MW10)');
         if (!parseOperand(out.sp)) errors.push(label + ': PID محتاج عنوان نقطة الضبط SP (مثال MW13)');
       } else if (MATH_KINDS.indexOf(out.kind) !== -1) {

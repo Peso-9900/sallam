@@ -1522,7 +1522,9 @@
       { key: 'ki', label: 'التكامل KI', type: 'number', min: 0, max: 100, step: 0.01, value: out.ki == null ? 0.4 : out.ki },
       { key: 'kd', label: 'التفاضل KD', type: 'number', min: 0, max: 100, step: 0.01, value: out.kd || 0 },
       { key: 'min', label: 'أقل مخرج', type: 'number', min: -100000, max: 100000, value: out.min == null ? 0 : out.min },
-      { key: 'max', label: 'أكبر مخرج', type: 'number', min: -100000, max: 100000, value: out.max == null ? 100 : out.max }
+      { key: 'max', label: 'أكبر مخرج', type: 'number', min: -100000, max: 100000, value: out.max == null ? 100 : out.max },
+      { key: 'man', label: 'بت الوضع اليدوي', type: 'text', value: out.man || '', hint: 'M أو I — فاضي = تلقائي دايمًا' },
+      { key: 'manVal', label: 'كلمة المخرج اليدوي', type: 'text', value: out.manVal || '', hint: 'MW — المخرج في الوضع اليدوي' }
     ];
     if (k === 'CTUD') return [
       { key: 'addr', label: 'عنوان العداد', type: 'text', value: out.addr, options: ['C1', 'C2', 'C3'], hint: 'C1 إلى C3' },
