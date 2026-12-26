@@ -1003,6 +1003,7 @@
   }
 
   function wireControls() {
+    wireProjectSelect();
     wirePress($('#btn-start'), 'start');
     wirePress($('#btn-stop'), 'stop');
     wirePress($('#btn-reset'), 'reset');
@@ -2864,6 +2865,31 @@
     return list.filter(function (p) { return p.id === id; })[0] || list[0];
   }
 
+  // ربط قائمة المشاريع مرة واحدة من أول تحميل — قبل كده كانت بتتربط أول ما تفتح تاب التحقق بس،
+  // فاختيار مشروع من تاب تاني مكانش بيعمل حاجة.
+  var projWired = false;
+  function wireProjectSelect() {
+    if (projWired) return;
+    var sel = $('#proj-select');
+    if (!sel) return;
+    if (!sel.options.length) {
+      (window.PlcProjects || []).forEach(function (p) {
+        var o = document.createElement('option');
+        o.value = p.id;
+        o.textContent = p.name;
+        sel.appendChild(o);
+      });
+    }
+    sel.addEventListener('change', function () { showProject(); clearResults(); });
+    var btn = $('#btn-verify');
+    if (btn) btn.addEventListener('click', runVerify);
+    var refBtn = $('#btn-load-ref');
+    if (refBtn) refBtn.addEventListener('click', loadRefSolution);
+    var dlBtn = $('#btn-dl-ref');
+    if (dlBtn) dlBtn.addEventListener('click', downloadRefSolution);
+    projWired = true;
+  }
+
   function renderVerify() {
     var sel = $('#proj-select');
     var list = window.PlcProjects || [];
@@ -2874,14 +2900,8 @@
         o.textContent = p.name;
         sel.appendChild(o);
       });
-      sel.addEventListener('change', function () { showProject(); clearResults(); });
-      var btn = $('#btn-verify');
-      if (btn) btn.addEventListener('click', runVerify);
-      var refBtn = $('#btn-load-ref');
-      if (refBtn) refBtn.addEventListener('click', loadRefSolution);
-      var dlBtn = $('#btn-dl-ref');
-      if (dlBtn) dlBtn.addEventListener('click', downloadRefSolution);
     }
+    wireProjectSelect();
     showProject();
   }
 
