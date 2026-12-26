@@ -2991,6 +2991,9 @@
         wrap.appendChild(sel);
         box.appendChild(wrap);
       });
+      var dmsel = $('#drive-mode'), drsel = $('#drive-ramp');
+      if (dmsel) dmsel.addEventListener('change', applyDrive);
+      if (drsel) drsel.addEventListener('change', applyDrive);
       var eb = $('#btn-estop');
       if (eb) eb.addEventListener('click', function () {
         var next = !currentEstop();
