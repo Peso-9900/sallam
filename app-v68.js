@@ -3045,6 +3045,7 @@
     var barBox = $('#verify-progress'), barFill = $('#verify-progress-fill');
     var cancelBtn = $('#btn-verify-cancel');
     var cancelTok = { cancelled: false };
+    var running = false;
     var setBar = function (pct, show) {
       if (barBox) barBox.style.display = show ? 'block' : 'none';
       if (barFill) barFill.style.width = Math.max(0, Math.min(100, pct)) + '%';
@@ -3052,9 +3053,16 @@
     if (cancelBtn) {
       cancelBtn.style.display = 'inline-block';
       cancelBtn.disabled = false;
-      cancelBtn.onclick = function () { cancelTok.cancelled = true; cancelBtn.disabled = true; if (sumEl) sumEl.textContent = 'بيلغي…'; };
+      cancelBtn.onclick = function () {
+        if (!running) return;   // مفيش فحص شغال: الزرار مش بيعمل حاجة
+        cancelTok.cancelled = true;
+        cancelBtn.disabled = true;
+        if (sumEl) sumEl.textContent = 'بيلغي…';
+      };
     }
+    running = true;
     var unblock = function () {
+      running = false;
       if (btn) btn.disabled = false;
       if (fbtn) fbtn.disabled = false;
       if (cancelBtn) cancelBtn.style.display = 'none';
