@@ -118,6 +118,7 @@
       return next;
     };
     rt.setDrive = function (cfg) { send({ t: 'drive', cfg: cfg }); return true; };
+    rt.setValveTiming = function (cfg) { send({ t: 'valveTiming', cfg: cfg || {} }); return true; };
     rt.estop = function (on) { send({ t: 'estop', v: !!on }); return !!on; };
     rt.setFault = function (addr, kind) { send({ t: 'fault', addr: addr, kind: kind || '' }); return true; };
     rt.writeBit = function (addr, v) { send({ t: 'bit', addr: addr, v: !!v }); };

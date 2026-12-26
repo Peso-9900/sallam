@@ -147,6 +147,9 @@
         case 'press': sim.press(m.name); return true;
         case 'release': sim.release(m.name); return true;
         case 'overload': sim.toggleOverload(); return true;
+        case 'valveTiming':
+          if (sim.plant && sim.plant.setValveTiming) { sim.plant.setValveTiming(m.cfg || {}); return true; }
+          return false;
         case 'drive':
           if (sim.plant && sim.plant.setDrive) { sim.plant.setDrive(m.cfg || {}); return true; }
           return false;

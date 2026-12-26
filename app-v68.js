@@ -2991,6 +2991,9 @@
         wrap.appendChild(sel);
         box.appendChild(wrap);
       });
+      var vosel = $('#valve-open'), vcsel = $('#valve-close');
+      if (vosel) vosel.addEventListener('change', applyValve);
+      if (vcsel) vcsel.addEventListener('change', applyValve);
       var dmsel = $('#drive-mode'), drsel = $('#drive-ramp');
       if (dmsel) dmsel.addEventListener('change', applyDrive);
       if (drsel) drsel.addEventListener('change', applyDrive);
@@ -3006,6 +3009,7 @@
     }
     updateSafetyNote();
     applyDrive();
+    applyValve();
   }
 
   function applyDrive() {
@@ -3020,6 +3024,16 @@
         : mode === 'soft' ? 'Soft: تيار محدود ٣× ومنحدر ' + (rampMs / 1000) + 'ث'
         : 'VFD: منحدر ' + (rampMs / 1000) + 'ث وتيار محدود ١.٥×';
     }
+  }
+
+  function applyValve() {
+    var op = $('#valve-open'), cl = $('#valve-close');
+    if (!op) return;
+    var openMs = Math.round((parseFloat(op.value) || 0.34) * 1000);
+    var closeMs = Math.round((parseFloat(cl && cl.value) || 0.34) * 1000);
+    if (rt && rt.setValveTiming) rt.setValveTiming({ openMs: openMs, closeMs: closeMs });
+    var note = $('#valve-note');
+    if (note) note.textContent = 'فتح ' + (openMs / 1000) + 'ث · قفل ' + (closeMs / 1000) + 'ث — التعبئة مش بتبدأ قبل ما الصمام يفتح';
   }
 
   function updateSafetyNote() {

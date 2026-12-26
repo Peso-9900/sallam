@@ -31,6 +31,7 @@
   var SPACING = 0.62;        // المسافة بين الأزاز
   var FILL_TIME = 2.3;       // ثانية تعبئة كاملة بمعدل كامل
   var NOZZLE_TRAVEL = 0.34;  // ثانية نزول/طلوع الفوهة
+  var VALVE_OPEN_MS = 340, VALVE_CLOSE_MS = 340;  // زمن استجابة الصمام (فتح/قفل)
   var CAP_TRAVEL = 0.42;     // ثانية نزول/طلوع رأس التغطية
   var TANK_L = 80;           // لتر — خزان تغذية صغير لخط واحد
   var PUMP_LPS = 6.0;        // لتر/ثانية المضخة
@@ -57,6 +58,7 @@
         // دائرة الأمان والأعطال: E-stop بيقطع المخارج على المعدة، والأعطال بتغيّر سلوك المخرج نفسه
         // المشغّل: DOL (مباشر) / Soft starter (تيار محدود) / VFD (منحدر سرعة)
         drive: { mode: 'dol', rampMs: 300, currentLimit: 6.5 },
+        valveTiming: { openMs: VALVE_OPEN_MS, closeMs: VALVE_CLOSE_MS },
         motorA: 0,
         accelRpmS: 0,
         estop: false,
@@ -86,6 +88,15 @@
       return d;
     };
     plant.drive = plant.setDrive;
+
+    // زمن استجابة الصمام: الفوهة بتاخد وقت تفتح وتقفل، والتعبئة مش بتبدأ غير لما تفتح
+    plant.setValveTiming = function (cfg) {
+      var v = plant.state.valveTiming || { openMs: VALVE_OPEN_MS, closeMs: VALVE_CLOSE_MS };
+      if (cfg && cfg.openMs != null) v.openMs = Math.max(20, Number(cfg.openMs) || VALVE_OPEN_MS);
+      if (cfg && cfg.closeMs != null) v.closeMs = Math.max(20, Number(cfg.closeMs) || VALVE_CLOSE_MS);
+      plant.state.valveTiming = v;
+      return v;
+    };
 
     plant.tripEstop = function () { plant.state.estop = true; plant.state.faultEvents++; return plant.state.estop; };
     plant.resetEstop = function () { plant.state.estop = false; return plant.state.estop; };
@@ -265,7 +276,9 @@
 
       // الفوهة
       var nTarget = valve && at ? 1 : 0;
-      var nStep = dts / NOZZLE_TRAVEL;
+      var vt = s.valveTiming || { openMs: VALVE_OPEN_MS, closeMs: VALVE_CLOSE_MS };
+      var travel = (s.nozzle < nTarget ? (vt.openMs || VALVE_OPEN_MS) : (vt.closeMs || VALVE_CLOSE_MS)) / 1000;
+      var nStep = dts / Math.max(0.02, travel);
       if (s.nozzle < nTarget) s.nozzle = Math.min(nTarget, s.nozzle + nStep);
       else if (s.nozzle > nTarget) s.nozzle = Math.max(nTarget, s.nozzle - nStep);
 
@@ -349,6 +362,8 @@
         driveMode: (s.drive && s.drive.mode) || 'dol',
         rampMs: (s.drive && s.drive.rampMs) || 0,
         nozzle: s.nozzle,
+        valveOpenMs: (s.valveTiming && s.valveTiming.openMs) || VALVE_OPEN_MS,
+        valveCloseMs: (s.valveTiming && s.valveTiming.closeMs) || VALVE_CLOSE_MS,
         capHead: s.capHead,
         pumpAngle: s.pumpAngle,
         tankPct: +s.tankPct.toFixed(1),

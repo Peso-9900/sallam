@@ -1,6 +1,6 @@
 {
   "name": "sallam-plc",
-  "version": "2.0.0",
+  "version": "142.0.0",
   "description": "سَلَّم — محاكي PLC عربي في المتصفح",
   "private": true,
   "scripts": {

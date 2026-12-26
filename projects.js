@@ -371,6 +371,21 @@
           ]
         },
         {
+          id: 'valve-lag',
+          title: 'زمن استجابة الصمام: التعبئة بتتأخر لحد ما الصمام يفتح',
+          duration: 8000,
+          steps: [
+            { at: 200, press: 'start' },
+            { at: 420, release: 'start' },
+            { at: 300, plant: { valveTiming: { openMs: 2000, closeMs: 400 } } },
+            { at: 4000, expect: [{ plantState: 'valve', eq: true, msg: 'البرنامج فتح الصمام فعلاً' }] },
+            { at: 4000, expect: [{ plantState: 'nozzle', lt: 0.6, msg: 'بس الصمام لسه بيتفتح — مش فتح فورًا' }] },
+            { at: 4000, expect: [{ plantState: 'fillPct', eq: 0, msg: 'ولا نقطة تعبئة قبل ما يفتح' }] },
+            { at: 7000, expect: [{ plantState: 'nozzle', gt: 0.9, msg: 'بعد ٢ث فتح خالص' }] },
+            { at: 7000, expect: [{ plantState: 'fillPct', gt: 10, msg: 'والتعبئة بدأت بعدها' }] }
+          ]
+        },
+        {
           id: 'stops',
           title: 'الإيقاف بيوقف الخط',
           duration: 5000,
