@@ -69,6 +69,9 @@
         noisePct: 0,
         scale: { lo: 0, hi: 100 },  // تحويل الإشارة الخام لوحدات هندسية (٤..٢٠ مللي)
         eu: 0,               // القيمة الهندسية بعد التحويل
+        aqMa: 4,             // المخرج التناظري بالملي أمبير (٤..٢٠)
+        aqPct: 0,            // نسبة المخرج
+        aqStatus: 'ok',      // ok / open (سلك مقطوع)
         euStatus: 'ok',      // ok / under / over / wire
         noiseNow: 0,
         filterTauMs: 0,      // ثابت زمني لفلتر المدخل التناظري (٠ = بدون فلتر)
@@ -234,6 +237,11 @@
         plant.logEvent('analog', msgs[plant.state.euStatus] || 'تغيّر حالة المدخل');
       }
       plant.state._euPrev = plant.state.euStatus;
+      // مخرج تناظري: سرعة المضخة (MW12) بتتحول لـ٤..٢٠ مللي زي وحدة AQ في PLC
+      var aqPct = Math.max(0, Math.min(100, Number(plant.state.pumpSpeedPct || 0)));
+      plant.state.aqPct = aqPct;
+      plant.state.aqMa = 4 + (aqPct / 100) * 16;
+      plant.state.aqStatus = (plant.state.outOpen || []).indexOf('Q0.3') !== -1 ? 'open' : 'ok';
       engine.setWord('MW10', Math.round(plant.state.tankPct + nz));
       plant.state.mw10 = Math.round(plant.state.tankPct + nz);
       engine.setWord('MW11', Math.round(plant.state.fillPct));
@@ -451,6 +459,9 @@
         events: (s.events || []).slice(-20),
         eventCount: s.eventCount || 0,
         lastEvent: s.lastEvent || '',
+        aqMa: +((s.aqMa || 4).toFixed(2)),
+        aqPct: +((s.aqPct || 0).toFixed(1)),
+        aqStatus: s.aqStatus || 'ok',
         eu: +((s.eu || 0).toFixed(2)),
         euStatus: s.euStatus || 'ok',
         mw10: s.mw10 || 0,

@@ -871,6 +871,15 @@
           elog.appendChild(row);
         });
       }
+      var aq = $('#ana-aq'), aqs = $('#ana-aq-state');
+      if (aq && bs && typeof bs.aqMa === 'number') {
+        aq.textContent = bs.aqMa.toFixed(1);
+        if (aqs) {
+          var aok = (bs.aqStatus || 'ok') === 'ok';
+          aqs.textContent = aok ? 'سلك سليم' : 'سلك المخرج مقطوع';
+          aqs.className = 'card-note ' + (aok ? 'vsum-ok' : 'vsum-bad');
+        }
+      }
       var ae = $('#ana-eu'), ast = $('#ana-eu-state');
       if (ae && bs && typeof bs.eu === 'number') {
         ae.textContent = bs.eu.toFixed(1);
