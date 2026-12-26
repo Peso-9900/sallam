@@ -249,6 +249,7 @@
       plant.state.aqPct = aqPct;
       plant.state.aqMa = 4 + (aqPct / 100) * 16;
       plant.state.aqStatus = (plant.state.outOpen || []).indexOf('Q0.3') !== -1 ? 'open' : 'ok';
+      plant.state.aqOpen = plant.state.aqStatus === 'open' ? 1 : 0;
       engine.setWord('MW10', Math.round(plant.state.tankPct + nz));
       plant.state.mw10 = Math.round(plant.state.tankPct + nz);
       engine.setWord('MW11', Math.round(plant.state.fillPct));

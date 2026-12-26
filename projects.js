@@ -462,6 +462,19 @@
           ]
         },
         {
+          id: 'aq-out',
+          title: 'المخرج التناظري: المضخة بتدي ٢٠ مللي، وقطع السلك بيتكشف',
+          duration: 6000,
+          steps: [
+            { at: 200, press: 'start' },
+            { at: 420, release: 'start' },
+            { at: 2500, expect: [{ plantState: 'aqMa', gte: 19, msg: 'المضخة شغالة = ٢٠ مللي' }] },
+            { at: 2500, expect: [{ plantState: 'aqOpen', eq: 0, msg: 'السلك سليم' }] },
+            { at: 3000, plant: { outOpen: ['Q0.3'] } },
+            { at: 4000, expect: [{ plantState: 'aqOpen', eq: 1, msg: 'قطع السلك اتكشف' }] }
+          ]
+        },
+        {
           id: 'stops',
           title: 'الإيقاف بيوقف الخط',
           duration: 5000,
