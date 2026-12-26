@@ -33,10 +33,11 @@
   var NOZZLE_TRAVEL = 0.34;  // ثانية نزول/طلوع الفوهة
   var VALVE_OPEN_MS = 340, VALVE_CLOSE_MS = 340;  // زمن استجابة الصمام (فتح/قفل)
   // ضوضاء الحساس: انحراف عشوائي ثابت البذرة على قراءة المنسوب — نفس البرنامج = نفس الأرقام
-  var noiseSeed = 20261226;
-  function noiseUnit() {
-    noiseSeed = (noiseSeed * 1103515245 + 12345) % 2147483648;
-    return (noiseSeed / 2147483648) * 2 - 1;
+  // الضوضاء دالة في زمن المحاكاة نفسه (مش في عدد الدورات): نفس اللحظة = نفس القيمة
+  // مهما كانت خطوة المسح، فالفحص مايبقاش هش لو غيّرنا stepMs.
+  function noiseUnit(ms) {
+    var x = Math.sin((ms || 0) * 12.9898) * 43758.5453;
+    return (x - Math.floor(x)) * 2 - 1;
   }
   var CAP_TRAVEL = 0.42;     // ثانية نزول/طلوع رأس التغطية
   var TANK_L = 80;           // لتر — خزان تغذية صغير لخط واحد
@@ -46,7 +47,6 @@
   var MAX_BOTTLES = 9;
 
   function createBottlingPlant() {
-    noiseSeed = 20261226;  // كل معدة بتبدأ من نفس البذرة — نفس البرنامج = نفس الأرقام
     var plant = {
       ins: { start: 0, stop: 0, overload: 0, bottle: 0, full: 0, capDown: 0, low: 0, reset: 0 },
       state: {
@@ -222,7 +222,7 @@
       engine.forceInput('I0.7', plant.ins.reset);
       // قيم تناظرية زي وحدة AI في PLC حقيقي
       var nAmp = plant.state.noisePct || 0;
-      var nz = nAmp > 0 ? noiseUnit() * nAmp : 0;
+      var nz = nAmp > 0 ? noiseUnit(plant.timeMs) * nAmp : 0;
       plant.state.noiseNow = nz;
       plant.state.noiseDev = Math.abs(nz);
       var reading = plant.state.tankPct + nz;

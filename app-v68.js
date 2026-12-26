@@ -2891,7 +2891,9 @@
     }
     sel.addEventListener('change', function () { showProject(); clearResults(); });
     var btn = $('#btn-verify');
-    if (btn) btn.addEventListener('click', runVerify);
+    if (btn) btn.addEventListener('click', function () { runVerify(); });
+    var fbtn = $('#btn-verify-fast');
+    if (fbtn) fbtn.addEventListener('click', function () { runVerify({ fast: true }); });
     var refBtn = $('#btn-load-ref');
     if (refBtn) refBtn.addEventListener('click', loadRefSolution);
     var dlBtn = $('#btn-dl-ref');
@@ -3029,7 +3031,8 @@
       '<p class="hint">دوس «اختبر برنامجي» — المحقق بيشغّل برنامجك على سيناريو حقيقي ويحكم على اللي المخرجات عملته، مش على شكل الكود.</p>';
   }
 
-  function runVerify() {
+  function runVerify(opts) {
+    var fast = !!(opts && opts.fast);
     var p = currentProject();
     if (!p || typeof PlcVerify === 'undefined') return;
     var btn = $('#btn-verify');
@@ -3038,7 +3041,7 @@
     var progForCheck = compileProgram(state.program);
     if (p.plant) progForCheck.plant = p.plant;
     try {
-      res = PlcVerify.run(progForCheck, p);
+      res = PlcVerify.run(progForCheck, p, fast ? { stepMs: 10 } : null);
     } catch (e) {
       toast('المحقق وقع: ' + e.message, true);
       if (btn) btn.disabled = false;
@@ -3046,6 +3049,8 @@
     }
     if (btn) btn.disabled = false;
 
+    var vmode = $('#verify-mode');
+    if (vmode) vmode.textContent = fast ? 'فحص سريع: خطوة ١٠ مللي — نفس الفحوص والنتائج، أسرع بس' : '';
     var sum = $('#verify-summary');
     sum.textContent = res.passed + ' من ' + res.total + (res.ok ? ' — كله تمام' : ' — فيه ' + res.failed + ' فشل');
     sum.className = 'card-note ' + (res.ok ? 'vsum-ok' : 'vsum-bad');

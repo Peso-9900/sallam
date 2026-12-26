@@ -34,8 +34,9 @@
   }
 
   // تنفيذ سيناريو واحد على برنامج، وإرجاع نتيجة كل فحص
-  function runScenario(program, scenario) {
-    var sim = PlcSim.createSim({ stepMs: STEP });
+  function runScenario(program, scenario, opts) {
+    var stepMs = (opts && opts.stepMs) || STEP;
+    var sim = PlcSim.createSim({ stepMs: stepMs });
     sim.load(program);
     sim.setRunning(false);          // إحنا اللي بنحرّك الساعة، خطوة بخطوة
 
@@ -123,7 +124,7 @@
         if (!check(w.spec, v)) { w.ok = false; w.actual = v; w.at = t; }
       });
 
-      t += STEP;
+      t += stepMs;
     }
 
     windows.forEach(function (w) {
@@ -194,10 +195,10 @@
     return out;
   }
 
-  function run(program, project) {
+  function run(program, project, opts) {
     var results = staticChecks(program);
     (project.scenarios || []).forEach(function (sc) {
-      var r = runScenario(program, sc);
+      var r = runScenario(program, sc, opts);
       r.forEach(function (x) { x.scenario = sc.title; results.push(x); });
     });
     var passed = results.filter(function (r) { return r.ok; }).length;
