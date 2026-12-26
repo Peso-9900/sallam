@@ -836,6 +836,20 @@
       a10.textContent = String(w10);
       if (a20) a20.textContent = String(w20);
       anaHist.push(w10);
+      var af = $('#ana-filt'), fline = $('#ana-line-f');
+      var lf = (rt.plant.state && typeof rt.plant.state.levelFilt === 'number') ? rt.plant.state.levelFilt : w10;
+      if (af) af.textContent = lf.toFixed(1);
+      anaFiltHist.push(lf);
+      if (anaFiltHist.length > 60) anaFiltHist.shift();
+      if (fline && anaFiltHist.length > 1) {
+        var fmn = Math.min.apply(null, anaHist), fmx = Math.max.apply(null, anaHist);
+        var fspan = Math.max(2, fmx - fmn);
+        var fpts = [];
+        for (var fi = 0; fi < anaFiltHist.length; fi++) {
+          fpts.push(((fi / 59) * 200).toFixed(1) + ',' + (38 - ((anaFiltHist[fi] - fmn) / fspan) * 34).toFixed(1));
+        }
+        fline.setAttribute('points', fpts.join(' '));
+      }
       if (anaHist.length > 60) anaHist.shift();
       if (aline && anaHist.length > 1) {
         var mn = Math.min.apply(null, anaHist), mx = Math.max.apply(null, anaHist);
@@ -2988,6 +3002,7 @@
   // فلو الزرار اعتمد عليها كان بيدوس على نفس الحالة مرتين.
   var estopLocal = false, estopSentAt = 0;
   var anaHist = [];   // آخر ٦٠ قراءة للمنسوب — الشريط اللي بيوضّح الضوضاء
+  var anaFiltHist = [];
 
   function currentEstop() {
     var st = rt && rt.plant ? rt.plant.state : null;
@@ -3013,6 +3028,8 @@
         wrap.appendChild(sel);
         box.appendChild(wrap);
       });
+      var ftsel = $('#filter-tau');
+      if (ftsel) ftsel.addEventListener('change', applyFilter);
       var nlsel = $('#noise-level');
       if (nlsel) nlsel.addEventListener('change', applyNoise);
       var vosel = $('#valve-open'), vcsel = $('#valve-close');
@@ -3035,6 +3052,7 @@
     applyDrive();
     applyValve();
     applyNoise();
+    applyFilter();
   }
 
   function applyDrive() {
@@ -3059,6 +3077,16 @@
     if (rt && rt.setValveTiming) rt.setValveTiming({ openMs: openMs, closeMs: closeMs });
     var note = $('#valve-note');
     if (note) note.textContent = 'فتح ' + (openMs / 1000) + 'ث · قفل ' + (closeMs / 1000) + 'ث — التعبئة مش بتبدأ قبل ما الصمام يفتح';
+  }
+
+  function applyFilter() {
+    var ft = $('#filter-tau');
+    if (!ft) return;
+    var tauMs = Math.round((parseFloat(ft.value) || 0) * 1000);
+    if (rt && rt.setFilter) rt.setFilter({ tauMs: tauMs });
+    var note = $('#filter-note');
+    if (note) note.textContent = tauMs === 0 ? 'بدون فلتر: البرنامج بيقرا القراءة الخام'
+      : 'فلتر أول درجة τ=' + (tauMs / 1000) + 'ث — بيقلل الضوضاء وبيأخر الاستجابة بنفس المقدار';
   }
 
   function applyNoise() {

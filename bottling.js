@@ -68,6 +68,9 @@
         valveTiming: { openMs: VALVE_OPEN_MS, closeMs: VALVE_CLOSE_MS },
         noisePct: 0,
         noiseNow: 0,
+        filterTauMs: 0,      // ثابت زمني لفلتر المدخل التناظري (٠ = بدون فلتر)
+        levelFilt: 65,       // القراءة بعد الفلتر
+        noiseFiltDev: 0,     // انحراف الفلتر عن القيمة الحقيقية
         motorA: 0,
         accelRpmS: 0,
         estop: false,
@@ -99,6 +102,13 @@
     plant.drive = plant.setDrive;
 
     // ضوضاء الحساس: سعة بالنسبة المئوية (٠ = حساس نضيف)
+    // فلتر المدخل التناظري: ثابت زمني بالثانية (زي AI filter في PLC حقيقي)
+    plant.setFilter = function (cfg) {
+      var v = cfg && cfg.tauMs != null ? Number(cfg.tauMs) : 0;
+      plant.state.filterTauMs = Math.max(0, Math.min(10000, isFinite(v) ? v : 0));
+      return plant.state.filterTauMs;
+    };
+
     plant.setNoise = function (cfg) {
       var v = cfg && cfg.levelPct != null ? Number(cfg.levelPct) : (cfg && cfg.pct != null ? Number(cfg.pct) : 0);
       plant.state.noisePct = Math.max(0, Math.min(20, isFinite(v) ? v : 0));
@@ -179,6 +189,15 @@
       var nz = nAmp > 0 ? noiseUnit() * nAmp : 0;
       plant.state.noiseNow = nz;
       plant.state.noiseDev = Math.abs(nz);
+      var reading = plant.state.tankPct + nz;
+      var ftau = (plant.state.filterTauMs || 0) / 1000;
+      if (ftau > 0.001) {
+        var k = 1 - Math.exp(-((plant.state._dtMs || 20) / 1000) / ftau);
+        plant.state.levelFilt = plant.state.levelFilt + (reading - plant.state.levelFilt) * k;
+      } else {
+        plant.state.levelFilt = reading;
+      }
+      plant.state.noiseFiltDev = Math.abs(plant.state.levelFilt - plant.state.tankPct);
       engine.setWord('MW10', Math.round(plant.state.tankPct + nz));
       engine.setWord('MW11', Math.round(plant.state.fillPct));
       // إشارة تناظرية خام زي مدخل AI حقيقي: ٠..٢٧٦٤٨ (٤..٢٠ مللي أمبير بعد التحويل)
@@ -220,6 +239,7 @@
       var s = plant.state;
       var dts = dt / 1000;
       plant.timeMs += dt;
+      plant.state._dtMs = dt;   // آخر زمن دورة — الفلتر بيستخدمه
 
       for (var nm in holds) {
         if (holds[nm].released && plant.timeMs >= holds[nm].until) {
@@ -384,6 +404,8 @@
         nozzle: s.nozzle,
         valveOpenMs: (s.valveTiming && s.valveTiming.openMs) || VALVE_OPEN_MS,
         noisePct: s.noisePct || 0,
+        filterTauMs: s.filterTauMs || 0,
+        levelFilt: +((s.levelFilt || 0).toFixed(2)),
         valveCloseMs: (s.valveTiming && s.valveTiming.closeMs) || VALVE_CLOSE_MS,
         capHead: s.capHead,
         pumpAngle: s.pumpAngle,

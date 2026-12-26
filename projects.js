@@ -398,6 +398,20 @@
           ]
         },
         {
+          id: 'sensor-filter',
+          title: 'فلتر المدخل: الضوضاء بتقل والقراءة تهدى',
+          duration: 4000,
+          steps: [
+            { at: 200, press: 'start' },
+            { at: 420, release: 'start' },
+            { at: 300, plant: { noisePct: 5 } },
+            { at: 300, plant: { filterTauMs: 1000 } },
+            { at: 2000, expect: [{ plantState: 'filterTauMs', eq: 1000, msg: 'الفلتر مضبوط على ثانية' }] },
+            { at: 2000, expect: [{ plantState: 'noiseDev', gt: 2, msg: 'القراءة الخام لسه بتتذبذب (ضوضاء ٥٪)' }] },
+            { at: 2000, expect: [{ plantState: 'noiseFiltDev', lt: 0.5, msg: 'وبعد الفلتر القراءة هديت' }] }
+          ]
+        },
+        {
           id: 'stops',
           title: 'الإيقاف بيوقف الخط',
           duration: 5000,

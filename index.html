@@ -272,14 +272,20 @@
             <input class="input" id="noise-level" type="number" min="0" max="20" step="0.5" value="0" style="width:80px;direction:ltr">
           </label>
           <span class="card-note" id="noise-note" style="flex-basis:100%;margin-top:2px">حساس نضيف: القراءة ثابتة</span>
+          <label style="display:flex;flex-direction:column;gap:4px;width:auto;direction:rtl"><span style="font-size:11px;color:#8ea0b5">فلتر المدخل (ث)</span>
+            <input class="input" id="filter-tau" type="number" min="0" max="10" step="0.5" value="0" style="width:80px;direction:ltr">
+          </label>
+          <span class="card-note" id="filter-note" style="flex-basis:100%;margin-top:2px">بدون فلتر: البرنامج بيقرا القراءة الخام</span>
           <div style="flex-basis:100%;margin-top:10px">
             <div class="card-note" style="margin-bottom:4px">قراءة المدخل التناظري — زي وحدة AI في PLC حقيقي</div>
             <div style="display:flex;gap:20px;align-items:baseline;direction:rtl">
               <span style="font-size:12px;color:#8ea0b5">MW10 المنسوب <b id="ana-mw10" style="color:#e7edf4;font-size:16px">0</b> ٪</span>
               <span style="font-size:12px;color:#8ea0b5">MW20 الإشارة الخام <b id="ana-mw20" style="color:#e7edf4;font-size:16px">0</b></span>
+              <span style="font-size:12px;color:#8ea0b5">بعد الفلتر <b id="ana-filt" style="color:#5fb3f0;font-size:16px">0</b> ٪</span>
             </div>
             <svg viewBox="0 0 200 40" preserveAspectRatio="none" style="width:100%;height:46px;background:#12151a;border:1px solid #2c333c;border-radius:6px;margin-top:6px;display:block">
               <polyline id="ana-line" fill="none" stroke="#f0a92b" stroke-width="1.5" points=""/>
+              <polyline id="ana-line-f" fill="none" stroke="#5fb3f0" stroke-width="1.5" points=""/>
             </svg>
           </div>
         </div>
@@ -780,9 +786,9 @@
 <script src="plant.js?v=68"></script>
 <script src="process.js?v=68"></script>
 <script src="line.js?v=68"></script>
-<script src="bottling-v68.js?v=145"></script>
+<script src="bottling-v68.js?v=147"></script>
 <script src="st-v68.js?v=80"></script>
-<script src="sim-v87.js?v=145"></script>
+<script src="sim-v87.js?v=147"></script>
 <script src="programs-v68.js?v=124"></script>
 <script src="xref.js?v=85"></script>
 <script src="modbus-real.js?v=125"></script>
@@ -790,12 +796,12 @@
 <script src="fbd.js?v=120"></script>
 <script src="sfc.js?v=120"></script>
 <script src="verify.js?v=142"></script>
-<script src="projects.js?v=145"></script>
+<script src="projects.js?v=147"></script>
 <script src="hmi.js?v=68"></script>
-<script src="rt-v120.js?v=145"></script>
+<script src="rt-v120.js?v=147"></script>
 <script src="hall3d-parts-v63.js?v=68"></script>
 <script src="hall3d-v63.js?v=68"></script>
-<script src="app-v68.js?v=146"></script>
+<script src="app-v68.js?v=147"></script>
 <script src="autotune.js?v=144"></script>
 <script src="pou.js?v=128"></script>
 <script src="pou-ui.js?v=128"></script>
