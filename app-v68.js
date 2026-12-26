@@ -829,6 +829,27 @@
       }
     });
 
+    // قراءة المدخل التناظري: نفس الكلمتين اللي البرنامج بيقراهم (MW10 و MW20)
+    var a10 = $('#ana-mw10'), a20 = $('#ana-mw20'), aline = $('#ana-line');
+    if (a10) {
+      var w10 = rt.word('MW10'), w20 = rt.word('MW20');
+      a10.textContent = String(w10);
+      if (a20) a20.textContent = String(w20);
+      anaHist.push(w10);
+      if (anaHist.length > 60) anaHist.shift();
+      if (aline && anaHist.length > 1) {
+        var mn = Math.min.apply(null, anaHist), mx = Math.max.apply(null, anaHist);
+        var span = Math.max(2, mx - mn);
+        var pts = [];
+        for (var ai = 0; ai < anaHist.length; ai++) {
+          var px = (ai / 59) * 200;
+          var py = 38 - ((anaHist[ai] - mn) / span) * 34;
+          pts.push(px.toFixed(1) + ',' + py.toFixed(1));
+        }
+        aline.setAttribute('points', pts.join(' '));
+      }
+    }
+
     // الماكينة
     var ps = rt.plant.state;
     var rpmEl = $('#motor-rpm');
@@ -2966,6 +2987,7 @@
   // حالة الأمان محليًا: اللقطة اللي جاية من الـworker بتتأخر دورة أو اتنين،
   // فلو الزرار اعتمد عليها كان بيدوس على نفس الحالة مرتين.
   var estopLocal = false, estopSentAt = 0;
+  var anaHist = [];   // آخر ٦٠ قراءة للمنسوب — الشريط اللي بيوضّح الضوضاء
 
   function currentEstop() {
     var st = rt && rt.plant ? rt.plant.state : null;
