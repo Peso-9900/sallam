@@ -832,12 +832,14 @@
     // قراءة المدخل التناظري: نفس الكلمتين اللي البرنامج بيقراهم (MW10 و MW20)
     var a10 = $('#ana-mw10'), a20 = $('#ana-mw20'), aline = $('#ana-line');
     if (a10) {
-      var w10 = rt.word('MW10'), w20 = rt.word('MW20');
+      var bs = (rt.snap && rt.snap.bottling) || null;
+      var w10 = bs && bs.mw10 != null ? bs.mw10 : rt.word('MW10');
+      var w20 = bs && bs.mw20 != null ? bs.mw20 : rt.word('MW20');
       a10.textContent = String(w10);
       if (a20) a20.textContent = String(w20);
       anaHist.push(w10);
       var af = $('#ana-filt'), fline = $('#ana-line-f');
-      var lf = (rt.plant.state && typeof rt.plant.state.levelFilt === 'number') ? rt.plant.state.levelFilt : w10;
+      var lf = (bs && typeof bs.levelFilt === 'number') ? bs.levelFilt : w10;
       if (af) af.textContent = lf.toFixed(1);
       anaFiltHist.push(lf);
       if (anaFiltHist.length > 60) anaFiltHist.shift();

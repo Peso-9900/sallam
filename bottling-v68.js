@@ -199,6 +199,7 @@
       }
       plant.state.noiseFiltDev = Math.abs(plant.state.levelFilt - plant.state.tankPct);
       engine.setWord('MW10', Math.round(plant.state.tankPct + nz));
+      plant.state.mw10 = Math.round(plant.state.tankPct + nz);
       engine.setWord('MW11', Math.round(plant.state.fillPct));
       // إشارة تناظرية خام زي مدخل AI حقيقي: ٠..٢٧٦٤٨ (٤..٢٠ مللي أمبير بعد التحويل)
       // لو مولّد الإشارة شغال، هو اللي بيحدد القراءة (زي ما بتعمل بـ calibrator على المدخل)
@@ -223,6 +224,7 @@
         engine.setWord('MW20', Math.max(0, Math.round(raw)));
         return;
       }
+      plant.state.mw20 = Math.round((plant.state.tankPct + (plant.state.noiseNow || 0)) / 100 * 27648);
       engine.setWord('MW20', Math.round((plant.state.tankPct + (plant.state.noiseNow || 0)) / 100 * 27648));
     };
 
@@ -404,6 +406,8 @@
         nozzle: s.nozzle,
         valveOpenMs: (s.valveTiming && s.valveTiming.openMs) || VALVE_OPEN_MS,
         noisePct: s.noisePct || 0,
+        mw10: s.mw10 || 0,
+        mw20: s.mw20 || 0,
         filterTauMs: s.filterTauMs || 0,
         levelFilt: +((s.levelFilt || 0).toFixed(2)),
         valveCloseMs: (s.valveTiming && s.valveTiming.closeMs) || VALVE_CLOSE_MS,
