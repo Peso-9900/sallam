@@ -257,6 +257,7 @@
         if (!da.active && held >= da.delayMs) {
           da.active = true;
           sim.plant.logEvent('deviation', 'انحراف الحلقة: PV=' + Math.round(pv) + ' بعيد عن SP=' + Math.round(sp) + ' بـ' + Math.round(dev));
+          sim.plant.state.devAlarmCount = (sim.plant.state.devAlarmCount || 0) + 1;
         }
       } else {
         if (da.active) sim.plant.logEvent('deviation', 'الحلقة رجعت جوه النطاق (PV=' + Math.round(pv) + '، SP=' + Math.round(sp) + ')');

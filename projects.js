@@ -281,6 +281,17 @@
       outputs: ['MW12'],
       scenarios: [
           {
+            id: 'deviation',
+            title: 'إنذار انحراف الحلقة: بيتسجل لما PV يبعد عن SP',
+            duration: 6000,
+            steps: [
+              { at: 200, press: 'start' },
+              { at: 420, release: 'start' },
+              { at: 500, devAlarm: { band: 5, delayMs: 1000 } },
+              { at: 3500, expect: [{ plantState: 'devAlarmCount', gt: 0, msg: 'الإنذار اتسجل في السجل' }] }
+            ]
+          },
+          {
             id: 'pid-manual',
             title: 'وضع يدوي للـPID ورجوع بدون قفزة',
             duration: 6000,
