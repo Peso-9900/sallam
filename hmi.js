@@ -102,6 +102,29 @@
   /* الرسم والتحديث                                                      */
   /* ------------------------------------------------------------------ */
 
+  /* ---- رسم بياني (trend): مخزن عينات لكل عنصر + تحويله لنقاط SVG ---- */
+  var trends = {};
+
+  function pushSample(buf, v, max) {
+    buf.push(Number(v) || 0);
+    var lim = max || 120;
+    while (buf.length > lim) buf.shift();
+    return buf;
+  }
+
+  function toPoints(buf, w, h, min, max) {
+    if (!buf.length) return '';
+    var lo = typeof min === 'number' ? min : 0;
+    var hi = typeof max === 'number' ? max : 100;
+    var span = (hi - lo) || 1;
+    var step = buf.length > 1 ? w / (buf.length - 1) : w;
+    return buf.map(function (v, i) {
+      var x = i * step;
+      var y = h - ((Math.max(lo, Math.min(hi, v)) - lo) / span) * h;
+      return x.toFixed(1) + ',' + y.toFixed(1);
+    }).join(' ');
+  }
+
   function el(tag, cls, parent) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -177,6 +200,26 @@
           refs.push({ el: e, node: node, kind: 'bar', fillEl: fill, valEl: read });
           break;
         }
+        case 'trend': {
+          e = el('div', 'hmi-trend', scr);
+          place(node, e, screen);
+          if (node.label) el('span', 'hmi-trend-label', e).textContent = node.label;
+          var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('class', 'hmi-trend-svg');
+          svg.setAttribute('viewBox', '0 0 300 100');
+          svg.setAttribute('preserveAspectRatio', 'none');
+          var poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+          poly.setAttribute('class', 'hmi-trend-line');
+          poly.setAttribute('points', '');
+          poly.setAttribute('fill', 'none');
+          poly.setAttribute('stroke', COLORS[node.color] || COLORS.blue);
+          poly.setAttribute('stroke-width', '1.6');
+          svg.appendChild(poly);
+          e.appendChild(svg);
+          var readT = el('span', 'hmi-trend-val', e);
+          refs.push({ el: e, node: node, kind: 'trend', polyEl: poly, valEl: readT });
+          break;
+        }
         case 'button': {
           e = el('button', 'hmi-btn', scr);
           e.type = 'button';
@@ -230,6 +273,14 @@
           r.el.classList.toggle('on', !!v);
         } else if (r.kind === 'numeric') {
           r.valEl.textContent = fmt(v, r.node);
+        } else if (r.kind === 'trend') {
+          var key = r.node.id || 'trend';
+          var buf = trends[key] || (trends[key] = []);
+          pushSample(buf, v, r.node.samples || 120);
+          var tmin = typeof r.node.min === 'number' ? r.node.min : 0;
+          var tmax = typeof r.node.max === 'number' ? r.node.max : 100;
+          r.polyEl.setAttribute('points', toPoints(buf, 300, 100, tmin, tmax));
+          r.valEl.textContent = fmt(v, r.node);
         } else if (r.kind === 'bar') {
           var min = typeof r.node.min === 'number' ? r.node.min : 0;
           var max = typeof r.node.max === 'number' ? r.node.max : 100;
@@ -254,5 +305,10 @@
     return { update: update, fit: fit, screen: screen };
   }
 
-  root.PlcHMI = { render: render, defaultScreen: defaultScreen, COLORS: COLORS };
+  root.PlcHMI = {
+    render: render, defaultScreen: defaultScreen, COLORS: COLORS,
+    pushSample: pushSample, toPoints: toPoints, trends: trends
+  };
+  // في Node (الاختبارات) بنصدّر نفس الواجهة
+  if (typeof module === 'object' && module.exports) module.exports = root.PlcHMI;
 })(typeof self !== 'undefined' ? self : globalThis);

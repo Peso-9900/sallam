@@ -1628,3 +1628,12 @@ body.dragging { cursor: grabbing; }
   background: #1f2731; color: #ffd479; border: 1px solid #33404d;
 }
 .blk-acts button.danger { color: #ff9a92; border-color: #4a2b2b; }
+
+/* ===== HMI: رسم بياني ===== */
+.hmi-trend { position: absolute; display: flex; flex-direction: column; justify-content: flex-end;
+  background: #0d1116; border: 1px solid #2c333c; border-radius: 8px; padding: 6px 8px 4px; overflow: hidden; }
+.hmi-trend-label { font-size: calc(11px * var(--hs)); color: #8b96a3; }
+.hmi-trend-svg { width: 100%; flex: 1; min-height: 0; display: block; }
+.hmi-trend-line { vector-effect: non-scaling-stroke; }
+.hmi-trend-val { position: absolute; top: 4px; left: 8px; font-size: calc(11px * var(--hs));
+  color: #ffd479; font-variant-numeric: tabular-nums; direction: ltr; }
