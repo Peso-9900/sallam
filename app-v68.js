@@ -2083,6 +2083,7 @@
     if (state.editorMode) return state.editorMode;
     if (state.program && state.program.lang === 'FBD') return 'fbd';
     if (state.program && state.program.lang === 'SFC') return 'sfc';
+    if (state.program && state.program.lang === 'IL') return 'il';
     return (state.program && state.program.st) ? 'st' : 'ladder';
   }
 
@@ -2103,6 +2104,10 @@
     if (c.lang === 'SFC' && c.sfc && window.PlcSFC) {
       var sres = window.PlcSFC.toLadder(c.sfc);
       c.rungs = sres.rungs;
+    }
+    if (c.lang === 'IL' && window.PlcIL) {
+      var ires = window.PlcIL.toLadder(c.il || '');
+      c.rungs = ires.rungs;
     }
     // بلوكات POUs: بتتوسّع لرنقات عادية ورا رنقات البرنامج — نفس ماكينة التنفيذ
     if (window.PlcPou) {
@@ -2173,6 +2178,51 @@
     Plc.indexNodes(state.program);
     rt.load(compileProgram(state.program));
     saveStore();
+  }
+
+  // ===== Instruction List =====
+  function applyIL(code, opts) {
+    var box = $('#ed-il-errors');
+    if (typeof window.PlcIL === 'undefined') return { ok: false, errors: [{ line: 1, msg: 'محوّل IL مش محمّل' }] };
+    var res = window.PlcIL.toLadder(code);
+    if (box) {
+      box.innerHTML = '';
+      if (res.errors.length) {
+        res.errors.slice(0, 8).forEach(function (m) { box.appendChild(h('div', { class: 'st-err', text: m })); });
+      } else if (!opts || !opts.silent) {
+        box.appendChild(h('div', { class: 'st-ok', text: 'الـIL اتحوّل لـ' + res.rungs.length + ' رنق — بيتنفّذ مع دورة المسح.' }));
+      }
+    }
+    if (!res.errors.length) {
+      state.program.il = code;
+      state.program.lang = 'IL';
+      if (opts && opts.reload) { rt.load(compileProgram(state.program)); }
+      saveStore();
+    }
+    return { ok: res.errors.length === 0, errors: res.errors, rungs: res.rungs.length };
+  }
+
+  function renderIL() {
+    var ta = $('#ed-il-code'), view = $('#ed-il-view'), gut = $('#ed-il-gutter');
+    if (!ta || !view) return;
+    var code = ta.value;
+    if (typeof window.PlcIL !== 'undefined' && window.PlcIL.highlightIL) {
+      view.innerHTML = window.PlcIL.highlightIL(code);
+    } else {
+      view.innerHTML = code.split('\n').map(function (l, i) {
+        var esc = l.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        return '<span class="cl" data-line="' + (i + 1) + '"><span class="tk-op">' + esc + '</span></span>';
+      }).join('\n');
+    }
+    if (gut) {
+      var n = code.split('\n').length, nums = [];
+      for (var k = 1; k <= n; k++) nums.push(k);
+      gut.textContent = nums.join('\n');
+      gut.style.height = ta.offsetHeight + 'px';
+    }
+    view.style.height = ta.offsetHeight + 'px';
+    view.scrollTop = ta.scrollTop; view.scrollLeft = ta.scrollLeft;
+    if (gut) gut.scrollTop = ta.scrollTop;
   }
 
   function renderFBD() {
@@ -2352,9 +2402,29 @@
     $('#ed-desc').value = state.program.desc || '';
     fitDesc();
     var mode = editorMode();
-    var ladderBtn = $('#ed-mode-ladder'), stBtn = $('#ed-mode-st'), fbdBtn = $('#ed-mode-fbd'), sfcBtn = $('#ed-mode-sfc');
+    var ladderBtn = $('#ed-mode-ladder'), stBtn = $('#ed-mode-st'), fbdBtn = $('#ed-mode-fbd'), sfcBtn = $('#ed-mode-sfc'), ilBtn = $('#ed-mode-il');
     var stWrap = $('#ed-st-wrap'), fbdWrap = $('#ed-fbd-wrap'), sfcWrap = $('#ed-sfc-wrap'), rungsHost = $('#rungs-editor'), addRung = $('#btn-add-rung');
     if (sfcBtn) sfcBtn.classList.toggle('on', mode === 'sfc');
+    if (ilBtn) ilBtn.classList.toggle('on', mode === 'il');
+    var ilWrap = $('#ed-il-wrap');
+    if (ilWrap) ilWrap.hidden = mode !== 'il';
+    if (mode === 'il') {
+      var ilc = $('#ed-il-code');
+      if (ilc && ilc.value !== (state.program.il || '')) ilc.value = state.program.il || window.PlcIL.EXAMPLE;
+      renderIL();
+      if (ilc && !ilc._wired) {
+        ilc._wired = 1;
+        var it = null;
+        ilc.addEventListener('input', function () {
+          clearTimeout(it);
+          var self = this;
+          renderIL();
+          it = setTimeout(function () { applyIL(self.value, { silent: true, reload: true }); }, 400);
+        });
+        ilc.addEventListener('scroll', function () { renderIL(); });
+      }
+      applyIL(ilc ? ilc.value : '', { silent: true, reload: true });
+    }
     if (sfcWrap) sfcWrap.hidden = mode !== 'sfc';
     if (mode === 'sfc') renderSFC();
     if (ladderBtn) ladderBtn.classList.toggle('on', mode === 'ladder');
@@ -2604,6 +2674,22 @@
     });
     if (ml && !ml._w) { ml._w = 1; ml.addEventListener('click', function () { setEditorMode('ladder'); }); }
     if (ms && !ms._w) { ms._w = 1; ms.addEventListener('click', function () { setEditorMode('st'); }); }
+    var mil = $('#ed-mode-il');
+    if (mil && !mil._w) {
+      mil._w = 1;
+      mil.addEventListener('click', function () {
+        if (!state.program.il) state.program.il = (window.PlcIL ? window.PlcIL.EXAMPLE : '');
+        setEditorMode('il');
+      });
+    }
+    var bil = $('#btn-il-example');
+    if (bil && !bil._w) {
+      bil._w = 1;
+      bil.addEventListener('click', function () {
+        var t = $('#ed-il-code');
+        if (t) { t.value = window.PlcIL ? window.PlcIL.EXAMPLE : ''; renderIL(); applyIL(t.value, { reload: true }); }
+      });
+    }
 
     $$('.pal-btn').forEach(function (b) {
       b.addEventListener('click', function () { setPendingEl(b.getAttribute('data-el')); });

@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fonts/fonts.css?v=68">
-<link rel="stylesheet" href="style-v93.css?v=175">
+<link rel="stylesheet" href="style-v93.css?v=176">
 <title>سلم — محاكي PLC</title>
 </head>
 <body>
@@ -548,6 +548,7 @@
         <button class="btn btn-ghost btn-sm ed-mode-btn" id="ed-mode-st" type="button">Structured Text</button>
         <button class="btn btn-ghost btn-sm ed-mode-btn" id="ed-mode-fbd" type="button">FBD</button>
         <button class="btn btn-ghost btn-sm ed-mode-btn" id="ed-mode-sfc" type="button">SFC</button>
+        <button class="btn btn-ghost btn-sm ed-mode-btn" id="ed-mode-il" type="button">IL</button>
       </div>
       <div class="ed-tools" id="ed-tools">
         <button class="mini-btn" id="btn-undo" type="button" title="تراجع (Ctrl+Z)">↶ تراجع</button>
@@ -573,6 +574,27 @@
         <div class="st-errors" id="ed-fbd-errors" aria-live="polite"></div>
         <p class="hint">كل بلوك بيتحوّل لرنق سلم بنفس معناه (AND = تلامس على التوالي، OR = تفرّع، NOT = تلامس مقفول،
           TON/TOF/CTU = نفس المؤقت والعداد)، والمحرك بينفّذها على الماكينة زي أي برنامج سلم.</p>
+      </div>
+      <div id="ed-il-wrap" hidden>
+        <div class="code-wrap">
+          <pre class="code-gutter" id="ed-il-gutter" aria-hidden="true">1</pre>
+          <pre class="code-view" id="ed-il-view" aria-hidden="true"></pre>
+          <textarea class="input code-area" id="ed-il-code" spellcheck="false" dir="ltr"
+            aria-label="كود Instruction List" placeholder="LD  I0.0&#10;OR  Q0.0&#10;ANI I0.1&#10;OUT Q0.0"></textarea>
+        </div>
+        <div class="st-errors" id="ed-il-errors" aria-live="polite"></div>
+        <div class="st-help">
+          <div class="st-help-grid">
+            <div class="tpl"><div class="tpl-txt"><div class="tpl-title">LD / LDI</div><div class="tpl-note">ابدأ رنق بتلامس مفتوح أو مقفول</div></div></div>
+            <div class="tpl"><div class="tpl-txt"><div class="tpl-title">AND / ANI</div><div class="tpl-note">تلامس على التوالي</div></div></div>
+            <div class="tpl"><div class="tpl-txt"><div class="tpl-title">OR / ORI</div><div class="tpl-note">تفريع متوازي مع اللي قبله</div></div></div>
+            <div class="tpl"><div class="tpl-txt"><div class="tpl-title">OUT / SET / RST</div><div class="tpl-note">ملف عادي، تثبيت، تصفير — ويقفل الرنق</div></div></div>
+          </div>
+        </div>
+        <div class="sfc-bar">
+          <button class="btn btn-ghost btn-sm" id="btn-il-example" type="button">حمّل مثال قفل ذاتي</button>
+          <span class="hint">كل مجموعة بتتحوّل لرنق سلم عادي — يعني بتتنفّذ على نفس الماكينة.</span>
+        </div>
       </div>
       <div id="ed-sfc-wrap" hidden>
         <div class="sfc-steps" id="sfc-steps"></div>
@@ -713,6 +735,9 @@
           ونفس الذاكرة (I/Q/M/MW/T/C) ونفس المؤقتات والعدادات. مدعوم فيه: IF/ELSIF/ELSE، CASE، FOR…TO…BY،
           WHILE، REPEAT…UNTIL، EXIT، بلوكات TON/TOF/CTU/CTD/R_TRIG/F_TRIG/RS/SR، ودوال RST/SET/ABS/MIN/MAX/LIMIT،
           والأخطاء بتظهر بالعربي برقم السطر.</li>
+        <li><b>Instruction List (IL)</b>: لغة قائمة تعليمات كاملة — <code dir="ltr">LD / LDI / AND / ANI / OR / ORI / OUT / SET / RST</code>
+          مع تعليقات. كل مجموعة بتتحوّل لرنق سلم بنفس المعنى، فبتتنفّذ على نفس الماكينة، والأخطاء بتتقال برقم السطر
+          («سطر ٣: تعليمة مش معروفة»، «آخر رنق مفتوح من غير OUT»).</li>
         <li><b>دوال بيكتبها المستخدم (FC)</b>: تكتب <code dir="ltr">FUNCTION Scale : INT</code> مع
           <code dir="ltr">VAR_INPUT ... END_VAR</code> وتستخدمها في أي تعبير —
           <code dir="ltr">MW15 := Scale(MW20, 0, 27648)</code>. الدالة بتتنفّذ في نفس المحرك، بتقدر تقرا
@@ -775,7 +800,7 @@
           (<code>bridge/sallam-modbus-bridge.js</code>)، وModbus RTU محتاج محوّل USB-RS485 وWeb Serial.
           مفيش OPC UA، ومفيش اتصال مباشر من غير واحد من الاتنين.</li>
         <li>مفيش حسابات ولا مشاركة برامج بين الناس (البرنامج على جهازك بس).</li>
-        <li>مفيش Instruction List (السلم وStructured Text وFBD وSFC موجودين وشغالين).</li>
+
         <li>الـPOU دلوقتي: بلوكات جاهزة + instances + هياكل UDT، لكن <b>مفيش محرر رسومي لجسم البلوك</b>،
           والبلوك الوظيفي (FB) بيتوسّع لرنقات مش بتظهر في محرر السلم. المصفوفات لسه أحادية البعد.</li>
         <li>محرر الشاشة بيبني أزرار ولمبات وأرقام وشرايط ونصوص بس — مفيش رسومات ولا صور ولا شاشات متعددة لكل برنامج.</li>
@@ -837,30 +862,31 @@
 <script src="vendor/RGBELoader.js?v=68"></script>
 <script src="vendor/GLTFLoader.js?v=68"></script>
 <script src="vendor/SkeletonUtils.js?v=68"></script>
-<script src="engine-v68.js?v=175"></script>
-<script src="plant.js?v=175"></script>
-<script src="process.js?v=175"></script>
-<script src="line.js?v=175"></script>
-<script src="bottling-v68.js?v=175"></script>
-<script src="st-v68.js?v=175"></script>
-<script src="sim-v87.js?v=175"></script>
-<script src="programs-v68.js?v=175"></script>
-<script src="xref.js?v=175"></script>
-<script src="modbus-real.js?v=175"></script>
-<script src="modbus.js?v=175"></script>
-<script src="fbd.js?v=175"></script>
-<script src="sfc.js?v=175"></script>
-<script src="verify.js?v=175"></script>
-<script src="projects.js?v=175"></script>
-<script src="hmi.js?v=175"></script>
-<script src="rt-v120.js?v=175"></script>
-<script src="hall3d-parts-v63.js?v=175"></script>
-<script src="hall3d-v63.js?v=175"></script>
-<script src="app-v68.js?v=175"></script>
-<script src="autotune.js?v=175"></script>
-<script src="pou.js?v=175"></script>
-<script src="pou-ui.js?v=175"></script>
-<script src="modbus-real-ui.js?v=175"></script>
+<script src="engine-v68.js?v=176"></script>
+<script src="plant.js?v=176"></script>
+<script src="process.js?v=176"></script>
+<script src="line.js?v=176"></script>
+<script src="bottling-v68.js?v=176"></script>
+<script src="st-v68.js?v=176"></script>
+<script src="sim-v87.js?v=176"></script>
+<script src="programs-v68.js?v=176"></script>
+<script src="xref.js?v=176"></script>
+<script src="modbus-real.js?v=176"></script>
+<script src="modbus.js?v=176"></script>
+<script src="fbd.js?v=176"></script>
+<script src="sfc.js?v=176"></script>
+<script src="il.js?v=176"></script>
+<script src="verify.js?v=176"></script>
+<script src="projects.js?v=176"></script>
+<script src="hmi.js?v=176"></script>
+<script src="rt-v120.js?v=176"></script>
+<script src="hall3d-parts-v63.js?v=176"></script>
+<script src="hall3d-v63.js?v=176"></script>
+<script src="app-v68.js?v=176"></script>
+<script src="autotune.js?v=176"></script>
+<script src="pou.js?v=176"></script>
+<script src="pou-ui.js?v=176"></script>
+<script src="modbus-real-ui.js?v=176"></script>
 <div class="dlg-back" id="opdlg" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="opdlg-title">
     <div class="dlg-head">
