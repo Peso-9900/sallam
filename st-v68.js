@@ -31,7 +31,7 @@
   var KW = {};
   ('PROGRAM VAR END_VAR BOOL INT DINT REAL IF THEN ELSIF ELSE END_IF CASE OF END_CASE ' +
    'FOR TO BY DO END_FOR WHILE END_WHILE REPEAT UNTIL END_REPEAT EXIT CONTINUE ' +
-   'AND OR XOR NOT MOD TRUE FALSE RETURN ARRAY OF STRING').split(' ').forEach(function (k) { KW[k] = true; });
+   'AND OR XOR NOT MOD TRUE FALSE RETURN ARRAY OF STRING FUNCTION END_FUNCTION VAR_INPUT').split(' ').forEach(function (k) { KW[k] = true; });
 
   var FB_TYPES = { TON: 1, TOF: 1, CTU: 1, CTD: 1, R_TRIG: 1, F_TRIG: 1, RS: 1, SR: 1, PID: 1 };
 
@@ -587,15 +587,82 @@
 
   function toInt(v) { return Math.round(Number(v) || 0); }
 
+  // بلوك FUNCTION ... END_FUNCTION: بيتشال من البرنامج الرئيسي وبيتسجّل كدالة
+  // بتتنفّذ بنفس المفسّر، وبتقدر تقرا المدخلات وتكتب على المخارج.
+  function splitFunctions(toks) {
+    var funcs = {};
+    var main = [];
+    var i = 0;
+    var isW = function (t, w) { return t && String(t.v).toUpperCase() === w; };
+    while (i < toks.length) {
+      if (isW(toks[i], 'FUNCTION')) {
+        var head = toks[i];
+        var nameTok = toks[++i];
+        if (!nameTok || nameTok.t !== 'id') throw { line: head.line, col: head.col, msg: 'FUNCTION لازم يكون بعدها اسم الدالة' };
+        i++;
+        var retType = 'INT';
+        if (toks[i] && toks[i].t === 'op' && toks[i].v === ':') {
+          i++;
+          if (!toks[i]) throw { line: head.line, col: head.col, msg: 'نوع رجوع الدالة ناقص' };
+          retType = String(toks[i].v).toUpperCase();
+          i++;
+        }
+        var params = [];
+        if (isW(toks[i], 'VAR_INPUT')) {
+          i++;
+          while (toks[i] && !isW(toks[i], 'END_VAR')) {
+            if (toks[i].t !== 'id') throw { line: toks[i].line, col: toks[i].col, msg: 'اسم مدخل غلط في VAR_INPUT' };
+            var pn = String(toks[i].v).toUpperCase();
+            i++;
+            if (toks[i] && toks[i].v === ':') i++;
+            var pt = toks[i] ? String(toks[i].v).toUpperCase() : 'INT';
+            i++;
+            params.push({ name: pn, type: pt });
+            if (toks[i] && toks[i].v === ';') i++;
+          }
+          if (!toks[i]) throw { line: head.line, col: head.col, msg: 'VAR_INPUT مفتوح ومش مقفول بـ END_VAR' };
+          i++;
+        }
+        var bodyStart = i;
+        var bodyEnd = -1;
+        var depth = 0;
+        while (i < toks.length) {
+          if (isW(toks[i], 'FUNCTION')) depth++;
+          if (isW(toks[i], 'END_FUNCTION')) {
+            if (depth === 0) { bodyEnd = i; break; }
+            depth--;
+          }
+          i++;
+        }
+        if (bodyEnd < 0) throw { line: head.line, col: head.col, msg: 'FUNCTION مفتوح ومش مقفول بـ END_FUNCTION' };
+        var bodyToks = toks.slice(bodyStart, bodyEnd);
+        bodyToks.push({ t: 'eof', v: null, line: head.line, col: 1 });
+        var sub = new Parser(bodyToks);
+        var body = [];
+        while (sub.peek() && sub.peek().t !== 'eof') body.push(sub.parseStatement());
+        funcs[String(nameTok.v).toUpperCase()] = {
+          name: String(nameTok.v).toUpperCase(), retType: retType, params: params, body: body
+        };
+        i++;
+        continue;
+      }
+      main.push(toks[i]);
+      i++;
+    }
+    return { funcs: funcs, main: main };
+  }
+
   function compile(src) {
-    var res = { ok: false, errors: [], ast: null };
+    var res = { ok: false, errors: [], ast: null, funcs: {} };
     if (typeof src !== 'string' || !src.trim()) {
       res.errors.push({ line: 1, col: 1, msg: 'الكود فاضي' });
       return res;
     }
     try {
       var toks = lex(src);
-      var p = new Parser(toks);
+      var split = splitFunctions(toks);
+      res.funcs = split.funcs;
+      var p = new Parser(split.main);
       res.ast = p.parseProgram();
       res.ok = true;
     } catch (e) {
@@ -608,6 +675,7 @@
   /* حالة التشغيل: متغيرات محلية + نسخ البلوكات الوظيفية */
   function Runtime(compiled) {
     this.ast = compiled.ast;
+    this.funcs = compiled.funcs || {};
     this.vars = Object.create(null);
     this.varTypes = Object.create(null);
     this.fb = Object.create(null);
@@ -688,6 +756,31 @@
     if (up in rt.vars) return rt.vars[up];
     if (up in rt.fb) return rt.fb[up].dn ? 1 : 0;
     return undefined;
+  }
+
+  // نداء دالة المستخدم: نطاق متغيرات مستقل، ونفس المحرك (بتقرا I وتكتب Q)
+  function callUserFunc(rt, engine, fn, callNode) {
+    var child = Object.create(rt);
+    child.vars = Object.create(null);
+    child.varTypes = Object.create(null);
+    child.str = Object.create(null);
+    child.arr = Object.create(null);
+    child.arrInfo = Object.create(null);
+    child.funcs = rt.funcs;
+    child.exited = false;
+    // اسم الدالة نفسه هو متغير الرجوع (زي ST القياسي)
+    child.vars[fn.name] = 0;
+    child.varTypes[fn.name] = fn.retType || 'INT';
+    fn.params.forEach(function (p, idx) {
+      var argNode = callNode.args[idx];
+      var val = argNode ? evalExpr(rt, engine, argNode.value !== undefined ? argNode.value : argNode) : 0;
+      if (p.type === 'BOOL') val = val ? 1 : 0;
+      child.vars[p.name] = val;
+      child.varTypes[p.name] = p.type;
+    });
+    execBlock(child, engine, fn.body);
+    var out = child.vars[fn.name];
+    return out === undefined ? 0 : out;
   }
 
   function evalExpr(rt, engine, e) {
@@ -786,7 +879,11 @@
           }
           case 'SET': if (engine) writeAddr(engine, e.args[0].v, 1); return 1;
           case 'RST': if (engine) writeAddr(engine, e.args[0].v, 0); return 0;
-          default: throw { line: e.line, msg: 'دالة مش معروفة: ' + f };
+          default: {
+            var uf = rt.funcs && rt.funcs[f];
+            if (uf) return callUserFunc(rt, engine, uf, e);
+            throw { line: e.line, msg: 'دالة مش معروفة: ' + f };
+          }
         }
       }
     }
@@ -1031,7 +1128,7 @@
         try {
           execBlock(rt, engine, rt.ast.body);
         } catch (e) {
-          rt.lastError = { line: e.line || 0, msg: e.msg || String(e) };
+          rt.lastError = { line: e.line || 0, msg: e.msg || (e && e.message ? e.message : String(e)), stack: e && e.stack ? String(e.stack).split('\n').slice(0, 4).join(' | ') : null };
         }
         if (rt.lastError && typeof engine.onStError === 'function') engine.onStError(rt.lastError);
       }
@@ -1133,6 +1230,7 @@
     { id: 'bits', title: 'عمليات بت', note: 'إزاحة وAND', code: 'MW11 := SHL(MW10, 1);\nMW12 := WAND(MW11, 255);' },
     { id: 'pid', title: 'PID — حلقة كاملة', note: 'منسوب الخزان على نقطة ضبط', code: 'VAR\n  loop : PID;\nEND_VAR\nIF MW13 = 0 THEN\n  MW13 := 55;\nEND_IF\nloop(PV := MW10, SP := MW13, KP := 2.5, KI := 0.6, KD := 0.4, MIN := 0, MAX := 100);\nMW12 := loop.OUT;\nQ0.3 := MW12 > 2;' },
     { id: 'array', title: 'ARRAY — سجل إزاحة', note: 'آخر ٨ قراءات في مصفوفة', code: 'VAR\n  hist : ARRAY[0..7] OF INT;\n  i : INT;\nEND_VAR\nIF I0.5 AND NOT M1.0 THEN\n  FOR i := 0 TO 6 DO\n    hist[7 - i] := hist[6 - i];\n  END_FOR;\n  hist[0] := MW10;\nEND_IF;\nM1.0 := I0.5;' },
+    { id: 'func', title: 'FUNCTION — دالة بترجّع قيمة', note: 'تكتبها مرة وتستخدمها في أي مكان', code: 'FUNCTION Scale : INT\nVAR_INPUT raw : INT; lo : INT; hi : INT; END_VAR\n  Scale := (raw - lo) * 100 / (hi - lo);\nEND_FUNCTION\nMW15 := Scale(MW20, 0, 27648);' },
     { id: 'string', title: 'STRING', note: 'دمج نص', code: "VAR\n  msg : STRING[24];\nEND_VAR\nmsg := CONCAT('عبوة ', 'تمام');" }
   ];
 

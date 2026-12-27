@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fonts/fonts.css?v=68">
-<link rel="stylesheet" href="style-v93.css?v=174">
+<link rel="stylesheet" href="style-v93.css?v=175">
 <title>سلم — محاكي PLC</title>
 </head>
 <body>
@@ -713,6 +713,11 @@
           ونفس الذاكرة (I/Q/M/MW/T/C) ونفس المؤقتات والعدادات. مدعوم فيه: IF/ELSIF/ELSE، CASE، FOR…TO…BY،
           WHILE، REPEAT…UNTIL، EXIT، بلوكات TON/TOF/CTU/CTD/R_TRIG/F_TRIG/RS/SR، ودوال RST/SET/ABS/MIN/MAX/LIMIT،
           والأخطاء بتظهر بالعربي برقم السطر.</li>
+        <li><b>دوال بيكتبها المستخدم (FC)</b>: تكتب <code dir="ltr">FUNCTION Scale : INT</code> مع
+          <code dir="ltr">VAR_INPUT ... END_VAR</code> وتستخدمها في أي تعبير —
+          <code dir="ltr">MW15 := Scale(MW20, 0, 27648)</code>. الدالة بتتنفّذ في نفس المحرك، بتقدر تقرا
+          المدخلات الحقيقية وتكتب على المخارج، وليها نطاق متغيرات مستقل. المترجم بيقول لو FUNCTION مفتوح
+          ومش مقفول، ولو النداء لدالة مش موجودة.</li>
         <li><b>محرر ST حقيقي</b>: تلوين للكود (كلمات، عناوين، بلوكات، أرقام، نصوص، تعليقات)، أرقام أسطر،
           السطر اللي فيه خطأ بيتعلّم أحمر برقمه، وإكمال تلقائي للعناوين (اكتب <code dir="ltr">Q0.</code> وTab يكمّل).
           وفيه لوحة <b>١٧ قالب جاهز</b> — IF وCASE وFOR وWHILE وREPEAT وTON وTOF وCTU وSET/RST وحافة وPID
@@ -771,9 +776,8 @@
           مفيش OPC UA، ومفيش اتصال مباشر من غير واحد من الاتنين.</li>
         <li>مفيش حسابات ولا مشاركة برامج بين الناس (البرنامج على جهازك بس).</li>
         <li>مفيش Instruction List (السلم وStructured Text وFBD وSFC موجودين وشغالين).</li>
-        <li>الـPOU دلوقتي: بلوكات جاهزة + instances + هياكل UDT، لكن <b>مفيش محرر رسومي لجسم البلوك</b>
-          ومفيش Function (FC) بترجّع قيمة — البلوك الوظيفي (FB) بس، وبيتوسّع لرنقات مش بتظهر في محرر السلم.
-          المصفوفات لسه أحادية البعد.</li>
+        <li>الـPOU دلوقتي: بلوكات جاهزة + instances + هياكل UDT، لكن <b>مفيش محرر رسومي لجسم البلوك</b>،
+          والبلوك الوظيفي (FB) بيتوسّع لرنقات مش بتظهر في محرر السلم. المصفوفات لسه أحادية البعد.</li>
         <li>محرر الشاشة بيبني أزرار ولمبات وأرقام وشرايط ونصوص بس — مفيش رسومات ولا صور ولا شاشات متعددة لكل برنامج.</li>
 
       </ul>
@@ -833,30 +837,30 @@
 <script src="vendor/RGBELoader.js?v=68"></script>
 <script src="vendor/GLTFLoader.js?v=68"></script>
 <script src="vendor/SkeletonUtils.js?v=68"></script>
-<script src="engine-v68.js?v=174"></script>
-<script src="plant.js?v=174"></script>
-<script src="process.js?v=174"></script>
-<script src="line.js?v=174"></script>
-<script src="bottling-v68.js?v=174"></script>
-<script src="st-v68.js?v=174"></script>
-<script src="sim-v87.js?v=174"></script>
-<script src="programs-v68.js?v=174"></script>
-<script src="xref.js?v=174"></script>
-<script src="modbus-real.js?v=174"></script>
-<script src="modbus.js?v=174"></script>
-<script src="fbd.js?v=174"></script>
-<script src="sfc.js?v=174"></script>
-<script src="verify.js?v=174"></script>
-<script src="projects.js?v=174"></script>
-<script src="hmi.js?v=174"></script>
-<script src="rt-v120.js?v=174"></script>
-<script src="hall3d-parts-v63.js?v=174"></script>
-<script src="hall3d-v63.js?v=174"></script>
-<script src="app-v68.js?v=174"></script>
-<script src="autotune.js?v=174"></script>
-<script src="pou.js?v=174"></script>
-<script src="pou-ui.js?v=174"></script>
-<script src="modbus-real-ui.js?v=174"></script>
+<script src="engine-v68.js?v=175"></script>
+<script src="plant.js?v=175"></script>
+<script src="process.js?v=175"></script>
+<script src="line.js?v=175"></script>
+<script src="bottling-v68.js?v=175"></script>
+<script src="st-v68.js?v=175"></script>
+<script src="sim-v87.js?v=175"></script>
+<script src="programs-v68.js?v=175"></script>
+<script src="xref.js?v=175"></script>
+<script src="modbus-real.js?v=175"></script>
+<script src="modbus.js?v=175"></script>
+<script src="fbd.js?v=175"></script>
+<script src="sfc.js?v=175"></script>
+<script src="verify.js?v=175"></script>
+<script src="projects.js?v=175"></script>
+<script src="hmi.js?v=175"></script>
+<script src="rt-v120.js?v=175"></script>
+<script src="hall3d-parts-v63.js?v=175"></script>
+<script src="hall3d-v63.js?v=175"></script>
+<script src="app-v68.js?v=175"></script>
+<script src="autotune.js?v=175"></script>
+<script src="pou.js?v=175"></script>
+<script src="pou-ui.js?v=175"></script>
+<script src="modbus-real-ui.js?v=175"></script>
 <div class="dlg-back" id="opdlg" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="opdlg-title">
     <div class="dlg-head">

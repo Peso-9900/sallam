@@ -42,5 +42,10 @@ const a = fs.readFileSync(path.join(root, 'engine.js'), 'utf8');
 const b = fs.readFileSync(path.join(root, 'engine-v68.js'), 'utf8');
 ok('engine.js = engine-v68.js', a === b);
 
+// نفس الحكاية للـST: المحرك في المتصفح بيحمّل st-v68.js، والاختبارات بتحمّل st.js
+const st1 = fs.readFileSync(path.join(root, 'st.js'), 'utf8');
+const st2 = fs.readFileSync(path.join(root, 'st-v68.js'), 'utf8');
+ok('st.js = st-v68.js', st1 === st2);
+
 console.log('\nنجح: ' + pass + ' · فشل: ' + fail);
 process.exit(fail ? 1 : 0);
