@@ -3554,56 +3554,6 @@
   var hmiEdit = false;
   var hmiSel = null;
 
-  // مخزن الشاشات: الشاشة النشطة هي نفسها state.program.hmi اللي كل الكود بيستخدمها،
-  // والمخزن ده نسخة من كل شاشة عشان التبديل مايلمسش أي مسار رسم موجود.
-  function hmiStore() {
-    if (!Array.isArray(state.program.hmis)) state.program.hmis = [];
-    return state.program.hmis;
-  }
-
-  function hmiSnapshotInto(scr) {
-    return {
-      id: scr.id, name: scr.name, w: scr.w, h: scr.h,
-      elements: JSON.parse(JSON.stringify(scr.elements || []))
-    };
-  }
-
-  function hmiSyncCurrent() {
-    var scr = state.program.hmi;
-    if (!scr) return;
-    var list = hmiStore();
-    var idx = -1;
-    list.forEach(function (s, i) { if (s.id === scr.id) idx = i; });
-    if (idx >= 0) list[idx] = hmiSnapshotInto(scr);
-    else list.push(hmiSnapshotInto(scr));
-  }
-
-  function hmiSwitchTo(id) {
-    hmiSyncCurrent();
-    var list = hmiStore();
-    var target = null;
-    list.forEach(function (s) { if (s.id === id) target = s; });
-    if (!target) return;
-    var scr = state.program.hmi;
-    scr.id = target.id;
-    scr.name = target.name;
-    scr.w = target.w || scr.w;
-    scr.h = target.h || scr.h;
-    scr.elements = JSON.parse(JSON.stringify(target.elements || []));
-    hmiSel = null;
-    saveStore();
-    renderHMI();
-  }
-
-  function hmiNewScreen() {
-    hmiSyncCurrent();
-    var list = hmiStore();
-    var id = 'scr' + Date.now().toString(36);
-    list.push({ id: id, name: 'شاشة ' + (list.length + 1), w: 900, h: 540, elements: [] });
-    hmiSwitchTo(id);
-    toast('شاشة جديدة — ضيف عناصرها من وضع التحرير');
-  }
-
   function hmiScreen() {
     if (!state.program.hmi) {
       state.program.hmi = PlcHMI.defaultScreen(state.program);
@@ -3758,21 +3708,6 @@
     var host = $('#hmi-host');
     if (!host || !state.program) return;
     var screen = state.program.hmi || PlcHMI.defaultScreen(state.program);
-    state.program.hmi = screen;
-    if (!screen.name) screen.name = 'شاشة ١';
-    hmiSyncCurrent();
-    var selScr = $('#hmi-screen-sel');
-    if (selScr) {
-      var listScr = hmiStore();
-      var html = listScr.map(function (s, i) {
-        return '<option value="' + s.id + '">' + (s.name || ('شاشة ' + (i + 1))) + '</option>';
-      }).join('');
-      if (selScr.innerHTML !== html) selScr.innerHTML = html;
-      selScr.value = screen.id;
-      if (!selScr._w) { selScr._w = 1; selScr.addEventListener('change', function () { hmiSwitchTo(this.value); }); }
-    }
-    var addScr = $('#hmi-add-screen');
-    if (addScr && !addScr._w) { addScr._w = 1; addScr.addEventListener('click', hmiNewScreen); }
     if (hmiEdit) {
       hmiRenderEditor(host, screen);
       hmiRenderInspector();
