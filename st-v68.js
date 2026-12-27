@@ -35,6 +35,8 @@
 
   var FB_TYPES = { TON: 1, TOF: 1, CTU: 1, CTD: 1, R_TRIG: 1, F_TRIG: 1, RS: 1, SR: 1, PID: 1 };
 
+  var FUNCS = { RST: 1, SET: 1, ABS: 1, MIN: 1, MAX: 1, LIMIT: 1, INT: 1, REAL: 1, SQRT: 1, LEN: 1, CONCAT: 1 };
+
   var AR_ERR = {
     'unexpected': 'حاجة مش متوقعة',
     'expect': 'متوقع',
@@ -1036,7 +1038,81 @@
     };
   }
 
+
+  /* ------------------------------------------------------------------ */
+  /* تلوين الكود (للمحرر) — دالة نقية بترجّع HTML، عشان تتختبر لوحدها      */
+  /* ------------------------------------------------------------------ */
+
+  var AR_RUN = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+(?:[\s،؛؟!.,:()\-]*[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+)*/g;
+
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function bidi(s) { return String(s).replace(AR_RUN, function (m) { return '\u2066' + m + '\u2069'; }); }
+
+  // أسماء العناوين اللي بنلوّنها: بتات، كلمات، أرقام عائمة، مؤقتات وعدادات
+  var HL_ADDR = /^([IQM][0-3]\.[0-7]|MW(1[0-5]|[0-9])|MD([0-9]|[1-5][0-9]|6[0-3])|[TC][1-4](\.(DN|EN|TT))?)$/i;
+
+  function highlight(code) {
+    var text = String(code == null ? '' : code);
+    var lines = [''];
+    function push(html) {
+      var parts = String(html).split('\n');
+      for (var k = 0; k < parts.length; k++) {
+        if (k > 0) lines.push('');
+        lines[lines.length - 1] += parts[k];
+      }
+    }
+    var i = 0, n = text.length;
+    while (i < n) {
+      var c = text[i];
+      var two = text.substr(i, 2);
+      if (two === '(*') {
+        var end = text.indexOf('*)', i + 2);
+        var body = end < 0 ? text.slice(i) : text.slice(i, end + 2);
+        push('<span class="tk-cmt">' + bidi(esc(body)) + '</span>');
+        i += body.length;
+        continue;
+      }
+      if (c === "'") {
+        var j = i + 1;
+        while (j < n) {
+          if (text[j] === "'" && text[j + 1] === "'") { j += 2; continue; }
+          if (text[j] === "'") { j++; break; }
+          if (text[j] === '\n') break;
+          j++;
+        }
+        push('<span class="tk-str">' + bidi(esc(text.slice(i, j))) + '</span>');
+        i = j;
+        continue;
+      }
+      if (/[0-9]/.test(c)) {
+        var m = /^[0-9]+(\.[0-9]+)?/.exec(text.slice(i));
+        push('<span class="tk-num">' + esc(m[0]) + '</span>');
+        i += m[0].length;
+        continue;
+      }
+      if (/[A-Za-z_]/.test(c)) {
+        var id = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)?/.exec(text.slice(i))[0];
+        var up = id.toUpperCase();
+        if (HL_ADDR.test(id)) push('<span class="tk-addr">' + esc(id) + '</span>');
+        else if (KW[up]) push('<span class="tk-kw">' + esc(id) + '</span>');
+        else if (FB_TYPES[up]) push('<span class="tk-fb">' + esc(id) + '</span>');
+        else if (FUNCS && FUNCS[up]) push('<span class="tk-fn">' + esc(id) + '</span>');
+        else push('<span class="tk-id">' + esc(id) + '</span>');
+        i += id.length;
+        continue;
+      }
+      var op = /^(:=|<=|>=|<>|\*\*|[=<>+\-*/&;,()\[\].:])/.exec(text.slice(i));
+      if (op) { push('<span class="tk-op">' + esc(op[0]) + '</span>'); i += op[0].length; continue; }
+      push(esc(c));
+      i++;
+    }
+    return lines.map(function (l, idx) {
+      return '<span class="cl" data-line="' + (idx + 1) + '">' + (l || '') + '</span>';
+    }).join('\n');
+  }
+
   return {
+    highlight: highlight,
     compile: compile,
     prepare: prepare,
     Runtime: Runtime,

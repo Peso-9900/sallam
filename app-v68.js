@@ -1927,18 +1927,96 @@
   // عوازل اتجاهية (LRI…PDI) عشان يترسم صح جوه محرر لاتيني.
   var AR_RUN = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+(?:[\s،؛؟!.,:()\-]*[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+)*/g;
 
+  var stErrLines = [];
+
+  function stSyncScroll() {
+    var ta = $('#ed-st-code'), view = $('#ed-st-view'), gut = $('#ed-st-gutter');
+    if (!ta) return;
+    if (view) { view.scrollTop = ta.scrollTop; view.scrollLeft = ta.scrollLeft; }
+    if (gut) gut.scrollTop = ta.scrollTop;
+  }
+
+  function markStErrors() {
+    var view = $('#ed-st-view');
+    if (!view) return;
+    var set = {};
+    stErrLines.forEach(function (n) { set[n] = 1; });
+    Array.prototype.forEach.call(view.querySelectorAll('.cl'), function (el) {
+      var n = parseInt(el.getAttribute('data-line'), 10);
+      if (set[n]) el.classList.add('cl-err'); else el.classList.remove('cl-err');
+    });
+  }
+
   function renderCodeView() {
-    var ta = $('#ed-st-code'), view = $('#ed-st-view');
+    var ta = $('#ed-st-code'), view = $('#ed-st-view'), gut = $('#ed-st-gutter');
     if (!ta || !view) return;
-    var lines = ta.value.split('\n');
-    var html = lines.map(function (line) {
-      var esc = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      esc = esc.replace(AR_RUN, function (m) { return '\u2066' + m + '\u2069'; });
-      return '<span dir="ltr">' + esc + '</span>';
-    }).join('\n');
-    view.innerHTML = html;
-    view.scrollTop = ta.scrollTop;
-    view.scrollLeft = ta.scrollLeft;
+    var code = ta.value;
+    if (typeof PlcST !== 'undefined' && PlcST.highlight) {
+      view.innerHTML = PlcST.highlight(code);
+    } else {
+      view.innerHTML = code.split('\n').map(function (line, idx) {
+        var esc = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        esc = esc.replace(AR_RUN, function (m) { return '\u2066' + m + '\u2069'; });
+        return '<span class="cl" data-line="' + (idx + 1) + '"><span dir="ltr">' + esc + '</span></span>';
+      }).join('\n');
+    }
+    if (gut) {
+      var n = code.split('\n').length;
+      var nums = [];
+      for (var k = 1; k <= n; k++) nums.push(k);
+      gut.textContent = nums.join('\n');
+    }
+    stSyncScroll();
+    markStErrors();
+  }
+
+  // إكمال العناوين والكلمات: بيقترح على حسب الكلمة اللي تحت المؤشر
+  function stSuggest() {
+    var box = $('#ed-st-suggest'), ta = $('#ed-st-code');
+    if (!box || !ta) return;
+    var upto = ta.value.slice(0, ta.selectionStart);
+    var m = /[A-Za-z_][A-Za-z0-9_.]*$/.exec(upto);
+    box.innerHTML = '';
+    if (!m || m[0].length < 1) { box.hidden = true; return; }
+    var pre = m[0].toUpperCase();
+    var cands = [];
+    var dl = $('#addr-list');
+    if (dl) {
+      Array.prototype.forEach.call(dl.options, function (o) {
+        var v = String(o.value || '').toUpperCase();
+        if (v && v.indexOf(pre) === 0 && v !== pre) cands.push(v);
+      });
+    }
+    Object.keys(PlcST && PlcST.KW ? PlcST.KW : {}).forEach(function (k) {
+      if (k.indexOf(pre) === 0 && k !== pre) cands.push(k);
+    });
+    cands = cands.filter(function (v, idx) { return cands.indexOf(v) === idx; }).slice(0, 8);
+    if (!cands.length) { box.hidden = true; return; }
+    var hint = h('span', { class: 'sg-hint', text: 'إكمال (Tab)' });
+    box.appendChild(hint);
+    cands.forEach(function (cand) {
+      box.appendChild(h('button', {
+        class: 'sg', type: 'button', text: cand,
+        onclick: function () { stApplySuggestion(cand); }
+      }));
+    });
+    box.hidden = false;
+  }
+
+  function stApplySuggestion(word) {
+    var ta = $('#ed-st-code');
+    if (!ta) return;
+    var a = ta.selectionStart, upto = ta.value.slice(0, a);
+    var m = /[A-Za-z_][A-Za-z0-9_.]*$/.exec(upto);
+    if (!m) return;
+    var start = a - m[0].length;
+    ta.value = ta.value.slice(0, start) + word + ta.value.slice(a);
+    ta.selectionStart = ta.selectionEnd = start + word.length;
+    var box = $('#ed-st-suggest');
+    if (box) box.hidden = true;
+    renderCodeView();
+    applyST(ta.value, { silent: true });
+    ta.focus();
   }
 
   function editorMode() {
@@ -1985,6 +2063,8 @@
   function applyST(code, opts) {
     var errsBox = $('#ed-st-errors');
     var res = (typeof PlcST !== 'undefined') ? PlcST.compile(code) : { ok: false, errors: [{ line: 1, msg: 'مترجم ST مش محمّل' }] };
+    stErrLines = (res.errors || []).map(function (e) { return e.line; });
+    markStErrors();
     if (errsBox) {
       errsBox.innerHTML = '';
       if (!res.ok) {
@@ -2233,19 +2313,43 @@
           renderCodeView();
           timer = setTimeout(function () { applyST(self.value, { silent: true }); }, 500);
         });
-        code.addEventListener('scroll', function () { renderCodeView(); });
+        code.addEventListener('scroll', function () { stSyncScroll(); });
         code.addEventListener('keydown', function (e) {
+          var sg = $('#ed-st-suggest');
+          var hasSg = sg && !sg.hidden;
           if (e.key === 'Tab') {
             e.preventDefault();
+            if (hasSg) { stApplySuggestion(sg.querySelector('.sg').textContent); return; }
             var t = this, a = t.selectionStart, b = t.selectionEnd;
             t.value = t.value.slice(0, a) + '  ' + t.value.slice(b);
             t.selectionStart = t.selectionEnd = a + 2;
+            renderCodeView();
+          }
+          if (e.key === 'Escape' && hasSg) { sg.hidden = true; }
+          if (e.key === 'Enter') {
+            var pos = this.selectionStart;
+            var lineStart = this.value.lastIndexOf('\n', pos - 1) + 1;
+            var line = this.value.slice(lineStart, pos);
+            var ind = (/^[ \t]*/.exec(line) || [''])[0];
+            if (/\b(THEN|DO|ELSE|VAR|END_VAR)\s*$/i.test(line.trim()) || /\b(THEN|DO)\s*$/i.test(line)) ind += '  ';
+            e.preventDefault();
+            this.value = this.value.slice(0, pos) + '\n' + ind + this.value.slice(this.selectionEnd);
+            this.selectionStart = this.selectionEnd = pos + 1 + ind.length;
+            renderCodeView();
+            clearTimeout(code._t2);
+            code._t2 = setTimeout(function () { applyST(code.value, { silent: true }); }, 400);
           }
           if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
             e.preventDefault();
             applyST(this.value, { reload: true });
           }
         });
+        code.addEventListener('keyup', function (e) {
+          if (e.key === 'Tab' || e.key === 'Enter' || e.key === 'Escape') return;
+          stSuggest();
+        });
+        code.addEventListener('click', function () { stSuggest(); });
+        code.addEventListener('blur', function () { var sg = $('#ed-st-suggest'); if (sg) sg.hidden = true; });
       }
       applyST(state.program.st || '', { silent: true });
     }
