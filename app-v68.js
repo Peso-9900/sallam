@@ -3554,17 +3554,63 @@
   var hmiEdit = false;
   var hmiSel = null;
 
-  function hmiScreen() {
-    if (!state.program.hmi) {
-      state.program.hmi = PlcHMI.defaultScreen(state.program);
-      state.program.hmi.id = 'custom';
+  // شاشات متعددة: كل شاشة كائن مستقل في hmis، والمؤشر hmiId بيقول النشطة.
+  // state.program.hmi بيفضل يشاور على نفس كائن الشاشة النشطة (مرجع، مش نسخة)
+  // عشان كل كود الرسم والتعديل القديم يشتغل زي ما هو.
+  function hmiScreens() {
+    var p = state.program;
+    if (!Array.isArray(p.hmis) || !p.hmis.length) {
+      var base = p.hmi || PlcHMI.defaultScreen(p);
+      base.id = base.id || 'custom';
+      base.name = base.name || 'شاشة ١';
+      p.hmis = [base];
+      p.hmiId = base.id;
     }
+    p.hmis.forEach(function (s, i) {
+      if (!s.id) s.id = 'scr' + i;
+      if (!s.name) s.name = 'شاشة ' + (i + 1);
+    });
+    var active = null;
+    p.hmis.forEach(function (s) { if (s.id === p.hmiId) active = s; });
+    if (!active) active = p.hmis[0];
+    if (p.hmiId !== active.id || (window.__hmiLog && window.__hmiLog.length < 40)) {
+      window.__hmiLog = window.__hmiLog || [];
+      window.__hmiLog.push({ id: active.id, ids: p.hmis.map(function (x) { return x.id; }), stack: (new Error()).stack.split('\n').slice(2, 5).join(' | ') });
+    }
+    p.hmiId = active.id;
+    p.hmi = active;
+    return p.hmis;
+  }
+
+  function hmiScreen() {
+    hmiScreens();
     return state.program.hmi;
+  }
+
+  function hmiSwitchTo(id) {
+    state.program.hmiId = id;
+    hmiSel = null;
+    var target = null;
+    hmiScreens().forEach(function (x) { if (x.id === id) target = x; });
+    if (target) state.program.hmi = target;
+    saveStore();
+    renderHMI();
+  }
+
+  function hmiNewScreen() {
+    var list = hmiScreens();
+    var id = 'scr' + Date.now().toString(36);
+    list.push({ id: id, name: 'شاشة ' + (list.length + 1), w: 900, h: 540, elements: [] });
+    hmiSwitchTo(id);
+    toast('شاشة جديدة — ضيف عناصرها من وضع التحرير');
   }
 
   function hmiSave() {
     state.program.hmi = hmiScreen();
-    state.program.hmi.id = 'custom';
+    // ممنوع نغيّر id الشاشة هنا: تغييره بيكسر ربطها بالمصفوفة، والشاشة النشطة
+    // بترجع للشاشة المولّدة تلقائيًا.
+    if (!state.program.hmi.id) state.program.hmi.id = 'custom';
+    state.program.hmiId = state.program.hmi.id;
     saveStore();
     var bindEl = $('#hmi-bind');
     if (bindEl) bindEl.textContent = 'محفوظة مع البرنامج';
@@ -3707,7 +3753,19 @@
   function renderHMI() {
     var host = $('#hmi-host');
     if (!host || !state.program) return;
-    var screen = state.program.hmi || PlcHMI.defaultScreen(state.program);
+    var allScreens = hmiScreens();
+    var screen = state.program.hmi;
+    var selScr = $('#hmi-screen-sel');
+    if (selScr) {
+      var html = allScreens.map(function (s, i) {
+        return '<option value="' + s.id + '">' + (s.name || ('شاشة ' + (i + 1))) + '</option>';
+      }).join('');
+      if (selScr.innerHTML !== html) selScr.innerHTML = html;
+      selScr.value = screen.id;
+      if (!selScr._w) { selScr._w = 1; selScr.addEventListener('change', function () { hmiSwitchTo(this.value); }); }
+    }
+    var addScr = $('#hmi-add-screen');
+    if (addScr && !addScr._w) { addScr._w = 1; addScr.addEventListener('click', hmiNewScreen); }
     if (hmiEdit) {
       hmiRenderEditor(host, screen);
       hmiRenderInspector();
