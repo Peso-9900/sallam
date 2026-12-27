@@ -1405,6 +1405,79 @@
     return bar;
   }
 
+  /* ==================== مكتبة البلوكات (بين كل البرامج) ==================== */
+  var blockLib = [];
+
+  function blocksPersist() {
+    try { localStorage.setItem(window.PlcBlocks.KEY, JSON.stringify(blockLib)); } catch (e) {}
+  }
+
+  function blocksLoad() {
+    try { blockLib = window.PlcBlocks.load(localStorage.getItem(window.PlcBlocks.KEY)); } catch (e) { blockLib = []; }
+  }
+
+  function blocksRender() {
+    if (!blockLib._loaded) { blocksLoad(); blockLib._loaded = true; }
+    var host = $('#block-lib-list');
+    if (!host) return;
+    host.innerHTML = '';
+    if (!blockLib.length) {
+      host.appendChild(h('div', { class: 'blk-meta', text: 'المكتبة فاضية — حدد رنق واكتب اسمه واضغط «احفظ الرنق المحدد».' }));
+      return;
+    }
+    blockLib.forEach(function (b) {
+      host.appendChild(h('div', { class: 'blk-row' }, [
+        h('div', { class: 'blk-txt' }, [
+          h('div', { class: 'blk-name', text: b.name }),
+          h('div', { class: 'blk-meta', text: (b.nodes ? b.nodes.length : 0) + ' عنصر · مخرج ' + ((b.out && b.out.addr) || '—') })
+        ]),
+        h('div', { class: 'blk-acts' }, [
+          h('button', { type: 'button', text: 'أدرج', onclick: function () { blocksInsert(b.id); } }),
+          h('button', { type: 'button', class: 'danger', text: 'احذف', onclick: function () { blocksDelete(b.id); } })
+        ])
+      ]));
+    });
+  }
+
+  function blocksSaveCurrent() {
+    if (typeof window.PlcBlocks === 'undefined') { toast('مكتبة البلوكات مش محمّلة', true); return; }
+    var idx = selRungIdx;
+    if (idx < 0 || !state.program.rungs[idx]) idx = state.program.rungs.length - 1;
+    var rung = state.program.rungs[idx];
+    if (!rung) { toast('مفيش رنق يتحفظ', true); return; }
+    var nameEl = $('#block-name');
+    var name = nameEl ? nameEl.value.trim() : '';
+    if (!name) { toast('اكتب اسم للبلوك الأول', true); if (nameEl) nameEl.focus(); return; }
+    try {
+      var blk = window.PlcBlocks.make(rung, name);
+      blockLib = window.PlcBlocks.add(blockLib, blk);
+      blocksPersist();
+      blocksRender();
+      if (nameEl) nameEl.value = '';
+      toast('اتحفظ في المكتبة: ' + blk.name);
+    } catch (e) { toast(e.message || 'مقدرتش أحفظ البلوك', true); }
+  }
+
+  function blocksInsert(id) {
+    var blk = null;
+    blockLib.forEach(function (b) { if (b.id === id) blk = b; });
+    if (!blk) return;
+    var rung = window.PlcBlocks.fresh(blk, function (p) { return Plc.newId(p); });
+    var at = selRungIdx >= 0 ? selRungIdx + 1 : state.program.rungs.length;
+    state.program.rungs.splice(at, 0, rung);
+    selRungIdx = at;
+    changed();
+    renderEditor();
+    toast('اتدرج: ' + blk.name);
+  }
+
+  function blocksDelete(id) {
+    blockLib = window.PlcBlocks.remove(blockLib, id);
+    blocksPersist();
+    blocksRender();
+    toast('البلوك اتشال من المكتبة');
+  }
+
   function cloneNode(n) {
     var c = JSON.parse(JSON.stringify(n));
     (function reid(x) {
@@ -2700,6 +2773,15 @@
     var bu = $('#btn-undo'), br = $('#btn-redo');
     if (bu) bu.addEventListener('click', undoEdit);
     if (br) br.addEventListener('click', redoEdit);
+    blocksRender();
+    if (!document._blkWired) {
+      document._blkWired = 1;
+      blocksLoad();
+      var sb = $('#btn-save-block');
+      if (sb) sb.addEventListener('click', blocksSaveCurrent);
+      var bn = $('#block-name');
+      if (bn) bn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); blocksSaveCurrent(); } });
+    }
     if (!document._histWired) {
       document._histWired = 1;
       document.addEventListener('keydown', function (e) {

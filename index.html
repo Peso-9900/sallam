@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fonts/fonts.css?v=68">
-<link rel="stylesheet" href="style-v93.css?v=181">
+<link rel="stylesheet" href="style-v93.css?v=182">
 <title>سلم — محاكي PLC</title>
 </head>
 <body>
@@ -570,6 +570,17 @@
       <datalist id="addr-list"></datalist>
       <div id="rungs-editor"></div>
       <button class="btn btn-ghost btn-block" id="btn-add-rung">+ رنق جديد</button>
+      <div class="card" id="block-lib-card">
+        <div class="card-head">
+          <span class="card-title">مكتبة البلوكات</span>
+          <span class="card-note">بتتشارك بين كل البرامج — احفظ رنق وارسمه في أي برنامج تاني</span>
+        </div>
+        <div class="block-lib-bar">
+          <input class="input" id="block-name" placeholder="اسم البلوك (مثال: قفل ذاتي بأوفرلود)">
+          <button class="btn btn-sm" id="btn-save-block" type="button">احفظ الرنق المحدد</button>
+        </div>
+        <div class="block-lib-list" id="block-lib-list"></div>
+      </div>
       <div id="ed-fbd-wrap" hidden>
         <div class="fbd-blocks" id="fbd-blocks"></div>
         <button class="btn btn-ghost btn-sm" id="btn-add-block" type="button">+ بلوك جديد</button>
@@ -715,6 +726,9 @@
           في الرنق من علامة + اللي بين العناصر، وطلّع/نزّل الرنق أو كرّره أو ضيف رنق فوقه.
           التفريعات المتوازية (OR) بتتداخل: تختار «تفريع OR» من المكتبة وتدوس على + اللي جوه فرع،
           فيبقى عندك فرع جوه فرع — والتنفيذ بيمشي على نفس العمق.</li>
+        <li><b>مكتبة بلوكات بتتشارك بين كل البرامج</b>: حدد رنق، اكتب اسمه، واضغط «احفظ الرنق المحدد» —
+          البلوك بيتخزن في المتصفح وبيظهر في المكتبة جوه المحرر، وتقدر تدرجه في أي برنامج تاني بضغطة.
+          الإدراج بينشئ نسخة جديدة بمعرّفات جديدة، فالمنطق بيتنقل من غير ما يتعارض مع عناصر البرنامج.</li>
         <li><b>SFC</b>: خطوات وانتقالات وأفعال، وكل خطوة بيتها (M1.x) بتتكتب كرنق سلم بيتنفّذ
           في نفس دورة المسح — فالتسلسل بيقود المخارج الحقيقية.</li>
         <li><b>محرر شاشات بالسحب</b>: تضيف زرار/لمبة/رقم/شريط/نص، تسحبهم بأي مكان، تربط كل عنصر بعنوان،
@@ -808,7 +822,7 @@
         <li>مفيش حسابات ولا مشاركة برامج بين الناس (البرنامج على جهازك بس).</li>
 
         <li>محرر السلم: مفيش سحب جماعي لعناصر متعددة مرة واحدة (التحديد المتعدد والمسح الجماعي موجودين،
-          بس السحب بيحرّك عنصر واحد)، ومفيش مكتبة بلوكات مشتركة بين البرامج.</li>
+          بس السحب بيحرّك عنصر واحد).</li>
         <li>الـPOU دلوقتي: بلوكات جاهزة + instances + هياكل UDT، لكن <b>مفيش محرر رسومي لجسم البلوك</b>،
           والبلوك الوظيفي (FB) بيتوسّع لرنقات مش بتظهر في محرر السلم. المصفوفات لسه أحادية البعد.</li>
         <li>محرر الشاشة بيبني أزرار ولمبات وأرقام وشرايط ونصوص بس — مفيش رسومات ولا صور، ومفيش لسه
@@ -871,31 +885,32 @@
 <script src="vendor/RGBELoader.js?v=68"></script>
 <script src="vendor/GLTFLoader.js?v=68"></script>
 <script src="vendor/SkeletonUtils.js?v=68"></script>
-<script src="engine-v68.js?v=181"></script>
-<script src="plant.js?v=181"></script>
-<script src="process.js?v=181"></script>
-<script src="line.js?v=181"></script>
-<script src="bottling-v68.js?v=181"></script>
-<script src="st-v68.js?v=181"></script>
-<script src="sim-v87.js?v=181"></script>
-<script src="programs-v68.js?v=181"></script>
-<script src="xref.js?v=181"></script>
-<script src="modbus-real.js?v=181"></script>
-<script src="modbus.js?v=181"></script>
-<script src="fbd.js?v=181"></script>
-<script src="sfc.js?v=181"></script>
-<script src="il.js?v=181"></script>
-<script src="verify.js?v=181"></script>
-<script src="projects.js?v=181"></script>
-<script src="hmi.js?v=181"></script>
-<script src="rt-v120.js?v=181"></script>
-<script src="hall3d-parts-v63.js?v=181"></script>
-<script src="hall3d-v63.js?v=181"></script>
-<script src="app-v68.js?v=181"></script>
-<script src="autotune.js?v=181"></script>
-<script src="pou.js?v=181"></script>
-<script src="pou-ui.js?v=181"></script>
-<script src="modbus-real-ui.js?v=181"></script>
+<script src="engine-v68.js?v=182"></script>
+<script src="plant.js?v=182"></script>
+<script src="process.js?v=182"></script>
+<script src="line.js?v=182"></script>
+<script src="bottling-v68.js?v=182"></script>
+<script src="st-v68.js?v=182"></script>
+<script src="sim-v87.js?v=182"></script>
+<script src="programs-v68.js?v=182"></script>
+<script src="xref.js?v=182"></script>
+<script src="modbus-real.js?v=182"></script>
+<script src="modbus.js?v=182"></script>
+<script src="fbd.js?v=182"></script>
+<script src="sfc.js?v=182"></script>
+<script src="il.js?v=182"></script>
+<script src="verify.js?v=182"></script>
+<script src="projects.js?v=182"></script>
+<script src="blocks.js?v=182"></script>
+<script src="hmi.js?v=182"></script>
+<script src="rt-v120.js?v=182"></script>
+<script src="hall3d-parts-v63.js?v=182"></script>
+<script src="hall3d-v63.js?v=182"></script>
+<script src="app-v68.js?v=182"></script>
+<script src="autotune.js?v=182"></script>
+<script src="pou.js?v=182"></script>
+<script src="pou-ui.js?v=182"></script>
+<script src="modbus-real-ui.js?v=182"></script>
 <div class="dlg-back" id="opdlg" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="opdlg-title">
     <div class="dlg-head">

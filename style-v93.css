@@ -1611,3 +1611,20 @@ body.dragging { cursor: grabbing; }
 .st-err { cursor: pointer; }
 .st-err:hover { border-color: #ff6b60; }
 .code-view .gut-err { color: #ff6b60; font-weight: 700; }
+
+/* ===== مكتبة البلوكات ===== */
+.block-lib-bar { display: flex; gap: 8px; align-items: center; margin: 6px 0 10px; flex-wrap: wrap; }
+.block-lib-bar .input { flex: 1 1 220px; }
+.block-lib-list { display: grid; gap: 6px; }
+.blk-row {
+  display: flex; align-items: center; gap: 8px; justify-content: space-between;
+  border: 1px solid #242b33; border-radius: 8px; padding: 7px 9px; background: #141920;
+}
+.blk-name { font-size: 12.5px; color: #e7edf4; font-weight: 700; }
+.blk-meta { font-size: 11px; color: #7d8b9c; }
+.blk-acts { display: flex; gap: 6px; flex: none; }
+.blk-acts button {
+  font-family: inherit; font-size: 12px; cursor: pointer; border-radius: 7px; padding: 5px 10px;
+  background: #1f2731; color: #ffd479; border: 1px solid #33404d;
+}
+.blk-acts button.danger { color: #ff9a92; border-color: #4a2b2b; }
