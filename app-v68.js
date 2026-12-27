@@ -1972,6 +1972,33 @@
     }
     stSyncScroll();
     markStErrors();
+    markGutterErrors();
+  }
+
+  // روح لسطر معيّن في المحرر وحدد مكان الخطأ
+  function stGotoLine(line, col) {
+    var ta = $('#ed-st-code');
+    if (!ta) return;
+    var lines = ta.value.split('\n');
+    var target = Math.max(1, Math.min(line || 1, lines.length));
+    var start = 0;
+    for (var i = 0; i < target - 1; i++) start += lines[i].length + 1;
+    var pos = start + Math.max(0, (col || 1) - 1);
+    ta.focus();
+    ta.setSelectionRange(pos, pos + 1);
+    var lh = parseFloat(getComputedStyle(ta).lineHeight) || 22;
+    ta.scrollTop = Math.max(0, (target - 3) * lh);
+    stSyncScroll();
+  }
+
+  function markGutterErrors() {
+    var gut = $('#ed-st-gutter');
+    if (!gut) return;
+    var set = {};
+    stErrLines.forEach(function (n) { set[n] = 1; });
+    gut.innerHTML = gut.textContent.split('\n').map(function (num, i) {
+      return set[i + 1] ? '<span class="gut-err">' + num + '</span>' : num;
+    }).join('\n');
   }
 
   // لوحة القوالب: كل قالب معروض هنا لازم يترجم فعلًا (test/st-templates.test.js)
@@ -2098,11 +2125,16 @@
     var res = (typeof PlcST !== 'undefined') ? PlcST.compile(code) : { ok: false, errors: [{ line: 1, msg: 'مترجم ST مش محمّل' }] };
     stErrLines = (res.errors || []).map(function (e) { return e.line; });
     markStErrors();
+    markGutterErrors();
     if (errsBox) {
       errsBox.innerHTML = '';
       if (!res.ok) {
         res.errors.slice(0, 8).forEach(function (e) {
-          errsBox.appendChild(h('div', { class: 'st-err', text: 'سطر ' + e.line + ':' + (e.col || 1) + ' — ' + e.msg }));
+          errsBox.appendChild(h('div', {
+            class: 'st-err', text: 'سطر ' + e.line + ':' + (e.col || 1) + ' — ' + e.msg,
+            title: 'دوس تروح للسطر ده',
+            onclick: function () { stGotoLine(e.line, e.col); }
+          }));
         });
       } else if (!opts || !opts.silent) {
         errsBox.appendChild(h('div', { class: 'st-ok', text: 'الكود سليم — بيتنفّذ مع دورة المسح.' }));

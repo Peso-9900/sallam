@@ -1607,3 +1607,7 @@ body.dragging { cursor: grabbing; }
   background: #1f2731; color: #ffd479; border: 1px solid #33404d; border-radius: 7px; padding: 5px 10px;
 }
 .tpl-ins:hover { border-color: #f0a92b; }
+
+.st-err { cursor: pointer; }
+.st-err:hover { border-color: #ff6b60; }
+.code-view .gut-err { color: #ff6b60; font-weight: 700; }
