@@ -125,6 +125,18 @@
     }).join(' ');
   }
 
+  // آخر N حدث من سجل الأعطال (الأحدث فوق)
+  function lastEvents(list, n) {
+    var arr = (list || []).slice();
+    arr.reverse();
+    return arr.slice(0, n || 6);
+  }
+
+  function fmtEventTime(ms) {
+    var s = (Number(ms) || 0) / 1000;
+    return s.toFixed(1) + 'ث';
+  }
+
   function el(tag, cls, parent) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -137,6 +149,35 @@
     e.style.top = (node.y / s.h * 100) + '%';
     e.style.width = (node.w / s.w * 100) + '%';
     e.style.height = (node.h / s.h * 100) + '%';
+  }
+
+  function fillAlarm(r, rt) {
+    var evs = (rt && rt.events) ? rt.events() : [];
+    var shown = lastEvents(evs, r.node.rows || 6);
+    var key = shown.map(function (x) { return x.t + ':' + x.text; }).join('|');
+    if (key === r.lastKey) return;
+    r.lastKey = key;
+    r.listEl.innerHTML = '';
+    if (!shown.length) {
+      var empty = document.createElement('div');
+      empty.className = 'hmi-alarm-row';
+      empty.textContent = 'مفيش أحداث';
+      r.listEl.appendChild(empty);
+      return;
+    }
+    shown.forEach(function (ev2) {
+      var row = document.createElement('div');
+      row.className = 'hmi-alarm-row' + (ev2.kind === 'fault' || ev2.kind === 'estop' ? ' bad' : '');
+      var t2 = document.createElement('span');
+      t2.className = 'hmi-alarm-t';
+      t2.textContent = fmtEventTime(ev2.t);
+      var x2 = document.createElement('span');
+      x2.className = 'hmi-alarm-x';
+      x2.textContent = ev2.text || '';
+      row.appendChild(t2);
+      row.appendChild(x2);
+      r.listEl.appendChild(row);
+    });
   }
 
   function render(host, screen, rt) {
@@ -220,6 +261,16 @@
           refs.push({ el: e, node: node, kind: 'trend', polyEl: poly, valEl: readT });
           break;
         }
+        case 'alarm': {
+          e = el('div', 'hmi-alarm', scr);
+          place(node, e, screen);
+          if (node.label) el('span', 'hmi-alarm-label', e).textContent = node.label;
+          var alist = el('div', 'hmi-alarm-list', e);
+          var aref = { el: e, node: node, kind: 'alarm', listEl: alist, lastKey: null };
+          refs.push(aref);
+          fillAlarm(aref, rt);
+          break;
+        }
         case 'button': {
           e = el('button', 'hmi-btn', scr);
           e.type = 'button';
@@ -273,6 +324,8 @@
           r.el.classList.toggle('on', !!v);
         } else if (r.kind === 'numeric') {
           r.valEl.textContent = fmt(v, r.node);
+        } else if (r.kind === 'alarm') {
+          fillAlarm(r, rt);
         } else if (r.kind === 'trend') {
           var key = r.node.id || 'trend';
           var buf = trends[key] || (trends[key] = []);
@@ -307,7 +360,8 @@
 
   root.PlcHMI = {
     render: render, defaultScreen: defaultScreen, COLORS: COLORS,
-    pushSample: pushSample, toPoints: toPoints, trends: trends
+    pushSample: pushSample, toPoints: toPoints, trends: trends,
+    lastEvents: lastEvents, fmtEventTime: fmtEventTime
   };
   // في Node (الاختبارات) بنصدّر نفس الواجهة
   if (typeof module === 'object' && module.exports) module.exports = root.PlcHMI;

@@ -1637,3 +1637,12 @@ body.dragging { cursor: grabbing; }
 .hmi-trend-line { vector-effect: non-scaling-stroke; }
 .hmi-trend-val { position: absolute; top: 4px; left: 8px; font-size: calc(11px * var(--hs));
   color: #ffd479; font-variant-numeric: tabular-nums; direction: ltr; }
+
+/* ===== HMI: إنذارات ===== */
+.hmi-alarm { position: absolute; background: #0d1116; border: 1px solid #2c333c; border-radius: 8px;
+  padding: 6px 8px; overflow: hidden; display: flex; flex-direction: column; gap: 3px; }
+.hmi-alarm-label { font-size: calc(11px * var(--hs)); color: #8b96a3; }
+.hmi-alarm-list { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
+.hmi-alarm-row { display: flex; gap: 6px; font-size: calc(11px * var(--hs)); color: #c8d2dd; }
+.hmi-alarm-row.bad .hmi-alarm-x { color: #ff9a92; }
+.hmi-alarm-t { color: #6b7684; min-width: 42px; direction: ltr; text-align: left; }

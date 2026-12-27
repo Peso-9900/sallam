@@ -3708,6 +3708,7 @@
     else if (type === 'numeric') node = Object.assign(base, { type: 'numeric', w: 180, h: 66, label: 'قيمة', bind: 'MW10' });
     else if (type === 'bar') node = Object.assign(base, { type: 'bar', w: 240, h: 60, label: 'نسبة', bind: 'MW10', min: 0, max: 100 });
     else if (type === 'trend') node = Object.assign(base, { type: 'trend', w: 360, h: 170, label: 'منسوب الخزان', bind: 'MW10', min: 0, max: 100, samples: 120, color: 'blue' });
+    else if (type === 'alarm') node = Object.assign(base, { type: 'alarm', w: 380, h: 170, label: 'سجل الأعطال', rows: 6 });
     else node = Object.assign(base, { type: 'text', w: 240, h: 34, text: 'نص', size: 16, color: '#e8eef6' });
     scr.elements.push(node);
     hmiSel = node.id;
@@ -3810,6 +3811,7 @@
     if (node.type !== 'text') field('العنوان (bind)', 'bind', { ltr: true, placeholder: 'M0.0' });
     if (node.type === 'bar' || node.type === 'trend') { field('أقل قيمة', 'min', { num: true, ltr: true }); field('أكبر قيمة', 'max', { num: true, ltr: true }); }
     if (node.type === 'trend') field('عدد النقاط', 'samples', { num: true, ltr: true });
+    if (node.type === 'alarm') field('عدد الصفوف', 'rows', { num: true, ltr: true });
     box.appendChild(h('button', {
       class: 'btn btn-ghost btn-sm', text: 'احذف العنصر', type: 'button',
       onclick: function () { hmiDelete(node.id); }

@@ -159,6 +159,21 @@
       var c = rt.snap.counters[String(addr).toUpperCase()];
       return c ? { acc: c.acc, preset: c.preset, dn: !!c.dn } : null;
     };
+    // سجل الأحداث جاي من المصنع: خط التعبئة عنده log كامل، ومصنع العملية عنده أعلام إنذار
+    rt.events = function () {
+      var sn = rt.snap || {};
+      if (sn.bottling && sn.bottling.events && sn.bottling.events.length) return sn.bottling.events;
+      if (sn.plant && sn.plant.events && sn.plant.events.length) return sn.plant.events;
+      var pr = sn.process;
+      if (!pr) return [];
+      var out = [], tm = pr.timeMs || 0, al = pr.alarms || {};
+      if (pr.tripDry) out.push({ t: tm, kind: 'fault', text: 'حماية الجفاف فصلت المضخة' });
+      if (pr.tripOverload) out.push({ t: tm, kind: 'fault', text: 'الأوفرلود فصل المضخة' });
+      if (al.highPressure) out.push({ t: tm, kind: 'alarm', text: 'الضغط فوق الحد' });
+      if (al.highLevel) out.push({ t: tm, kind: 'alarm', text: 'المنسوب فوق الحد' });
+      if (al.lowLevel) out.push({ t: tm, kind: 'alarm', text: 'المنسوب تحت الحد' });
+      return out;
+    };
     rt.live = function (id) { return !!rt.snap.live[id]; };
     rt.rungLive = function (id) { return !!rt.snap.rungLive[id]; };
 
