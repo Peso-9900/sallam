@@ -3861,7 +3861,7 @@
       hmiRenderEditor(host, screen);
       hmiRenderInspector();
     } else {
-      hmiView = PlcHMI.render(host, screen, rt);
+      hmiView = PlcHMI.render(host, screen, rt, { histKey: (state.program.id || 'prog') + ':' + (screen.id || 's1') });
       hmiRenderInspector();
     }
     var nameEl = $('#hmi-name');

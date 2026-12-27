@@ -112,6 +112,47 @@
     return buf;
   }
 
+  /* ---- أرشفة عينات الرسم على الجهاز: تفضل موجودة بعد إعادة تحميل الصفحة ---- */
+  var HIST_PREFIX = 'sallam.hmi.hist.';
+
+  function trimHist(arr, cap) {
+    var out = [];
+    var list = Array.isArray(arr) ? arr : [];
+    for (var i = 0; i < list.length; i++) {
+      var v = Number(list[i]);
+      if (isFinite(v)) out.push(v);
+    }
+    var lim = cap || 120;
+    if (out.length > lim) out = out.slice(out.length - lim);
+    return out;
+  }
+
+  function histStorage() {
+    try {
+      if (typeof localStorage === 'undefined' || !localStorage) return null;
+      return localStorage;
+    } catch (e) { return null; }
+  }
+
+  function loadHist(key, elId, cap) {
+    var st = histStorage();
+    if (!st || !key || !elId) return [];
+    try {
+      var raw = st.getItem(HIST_PREFIX + key + '.' + elId);
+      if (!raw) return [];
+      return trimHist(JSON.parse(raw), cap);
+    } catch (e) { return []; }
+  }
+
+  function saveHist(key, elId, buf) {
+    var st = histStorage();
+    if (!st || !key || !elId) return false;
+    try {
+      st.setItem(HIST_PREFIX + key + '.' + elId, JSON.stringify(trimHist(buf, buf.length || 1)));
+      return true;
+    } catch (e) { return false; }
+  }
+
   function toPoints(buf, w, h, min, max) {
     if (!buf.length) return '';
     var lo = typeof min === 'number' ? min : 0;
@@ -180,7 +221,9 @@
     });
   }
 
-  function render(host, screen, rt) {
+  function render(host, screen, rt, opts) {
+    opts = opts || {};
+    var histKey = opts.histKey || '';
     host.innerHTML = '';
     var frame = el('div', 'hmi-frame', host);
     var scr = el('div', 'hmi-screen', frame);
@@ -258,7 +301,12 @@
           svg.appendChild(poly);
           e.appendChild(svg);
           var readT = el('span', 'hmi-trend-val', e);
-          refs.push({ el: e, node: node, kind: 'trend', polyEl: poly, valEl: readT });
+          var tkey = node.id || 'trend';
+          var tbuf = trends[tkey] || (trends[tkey] = loadHist(histKey, tkey, node.samples || 120));
+          var tmin0 = typeof node.min === 'number' ? node.min : 0;
+          var tmax0 = typeof node.max === 'number' ? node.max : 100;
+          if (tbuf.length) poly.setAttribute('points', toPoints(tbuf, 300, 100, tmin0, tmax0));
+          refs.push({ el: e, node: node, kind: 'trend', polyEl: poly, valEl: readT, histKey: histKey, lastSave: 0 });
           break;
         }
         case 'alarm': {
@@ -334,6 +382,11 @@
           var tmax = typeof r.node.max === 'number' ? r.node.max : 100;
           r.polyEl.setAttribute('points', toPoints(buf, 300, 100, tmin, tmax));
           r.valEl.textContent = fmt(v, r.node);
+          var nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+          if (!r.lastSave || nowMs - r.lastSave > 2000) {
+            r.lastSave = nowMs;
+            saveHist(r.histKey, key, buf);
+          }
         } else if (r.kind === 'bar') {
           var min = typeof r.node.min === 'number' ? r.node.min : 0;
           var max = typeof r.node.max === 'number' ? r.node.max : 100;
@@ -347,6 +400,15 @@
 
     fit();
     update();
+    var flush = function () {
+      for (var j = 0; j < refs.length; j++) {
+        var rr = refs[j];
+        if (rr.kind !== 'trend') continue;
+        var kk = rr.node.id || 'trend';
+        if (trends[kk]) saveHist(rr.histKey, kk, trends[kk]);
+      }
+    };
+    if (root.addEventListener) root.addEventListener('pagehide', flush);
     var onResize = function () { fit(); };
     if (typeof ResizeObserver !== 'undefined') {
       var ro = new ResizeObserver(onResize);
@@ -361,6 +423,7 @@
   root.PlcHMI = {
     render: render, defaultScreen: defaultScreen, COLORS: COLORS,
     pushSample: pushSample, toPoints: toPoints, trends: trends,
+    trimHist: trimHist, loadHist: loadHist, saveHist: saveHist,
     lastEvents: lastEvents, fmtEventTime: fmtEventTime
   };
   // في Node (الاختبارات) بنصدّر نفس الواجهة
