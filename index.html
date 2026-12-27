@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fonts/fonts.css?v=68">
-<link rel="stylesheet" href="style-v93.css?v=171">
+<link rel="stylesheet" href="style-v93.css?v=172">
 <title>سلم — محاكي PLC</title>
 </head>
 <body>
@@ -713,6 +713,11 @@
           ونفس الذاكرة (I/Q/M/MW/T/C) ونفس المؤقتات والعدادات. مدعوم فيه: IF/ELSIF/ELSE، CASE، FOR…TO…BY،
           WHILE، REPEAT…UNTIL، EXIT، بلوكات TON/TOF/CTU/CTD/R_TRIG/F_TRIG/RS/SR، ودوال RST/SET/ABS/MIN/MAX/LIMIT،
           والأخطاء بتظهر بالعربي برقم السطر.</li>
+        <li><b>محرر ST حقيقي</b>: تلوين للكود (كلمات، عناوين، بلوكات، أرقام، نصوص، تعليقات)، أرقام أسطر،
+          السطر اللي فيه خطأ بيتعلّم أحمر برقمه، وإكمال تلقائي للعناوين (اكتب <code dir="ltr">Q0.</code> وTab يكمّل).
+          وفيه لوحة <b>١٧ قالب جاهز</b> — IF وCASE وFOR وWHILE وREPEAT وTON وTOF وCTU وSET/RST وحافة وPID
+          وARRAY وSTRING وعمليات بت — دوس «أدرج» ينزل الكود في مكان المؤشر ويتنفّذ على طول. كل قالب في اللوحة
+          عليه فحص إنه بيترجم فعلًا.</li>
         <li><b>مشغّل الموتور</b>: تلات أنماط — <b>مباشر DOL</b> (سرعة فورًا وتيار بدء عالي)،
           <b>Soft starter</b> (تيار محدود ٣× ومنحدر إقلاع)، و<b>VFD</b> (منحدر سرعة وتيار محدود ١.٥×).
           وزمن استجابة الصمام (فتح/قفل) بيتظبط من نفس الكارت: الفوهة بتاخد وقتها، والتعبئة مش بتبدأ
@@ -828,30 +833,30 @@
 <script src="vendor/RGBELoader.js?v=68"></script>
 <script src="vendor/GLTFLoader.js?v=68"></script>
 <script src="vendor/SkeletonUtils.js?v=68"></script>
-<script src="engine-v68.js?v=171"></script>
-<script src="plant.js?v=171"></script>
-<script src="process.js?v=171"></script>
-<script src="line.js?v=171"></script>
-<script src="bottling-v68.js?v=171"></script>
-<script src="st-v68.js?v=171"></script>
-<script src="sim-v87.js?v=171"></script>
-<script src="programs-v68.js?v=171"></script>
-<script src="xref.js?v=171"></script>
-<script src="modbus-real.js?v=171"></script>
-<script src="modbus.js?v=171"></script>
-<script src="fbd.js?v=171"></script>
-<script src="sfc.js?v=171"></script>
-<script src="verify.js?v=171"></script>
-<script src="projects.js?v=171"></script>
-<script src="hmi.js?v=171"></script>
-<script src="rt-v120.js?v=171"></script>
-<script src="hall3d-parts-v63.js?v=171"></script>
-<script src="hall3d-v63.js?v=171"></script>
-<script src="app-v68.js?v=171"></script>
-<script src="autotune.js?v=171"></script>
-<script src="pou.js?v=171"></script>
-<script src="pou-ui.js?v=171"></script>
-<script src="modbus-real-ui.js?v=171"></script>
+<script src="engine-v68.js?v=172"></script>
+<script src="plant.js?v=172"></script>
+<script src="process.js?v=172"></script>
+<script src="line.js?v=172"></script>
+<script src="bottling-v68.js?v=172"></script>
+<script src="st-v68.js?v=172"></script>
+<script src="sim-v87.js?v=172"></script>
+<script src="programs-v68.js?v=172"></script>
+<script src="xref.js?v=172"></script>
+<script src="modbus-real.js?v=172"></script>
+<script src="modbus.js?v=172"></script>
+<script src="fbd.js?v=172"></script>
+<script src="sfc.js?v=172"></script>
+<script src="verify.js?v=172"></script>
+<script src="projects.js?v=172"></script>
+<script src="hmi.js?v=172"></script>
+<script src="rt-v120.js?v=172"></script>
+<script src="hall3d-parts-v63.js?v=172"></script>
+<script src="hall3d-v63.js?v=172"></script>
+<script src="app-v68.js?v=172"></script>
+<script src="autotune.js?v=172"></script>
+<script src="pou.js?v=172"></script>
+<script src="pou-ui.js?v=172"></script>
+<script src="modbus-real-ui.js?v=172"></script>
 <div class="dlg-back" id="opdlg" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="opdlg-title">
     <div class="dlg-head">
