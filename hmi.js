@@ -219,6 +219,15 @@
     return out.slice(0, lim);
   }
 
+  // فلترة العرض: 'all' كل حاجة، 'bad' الأعطال والـE-stop والأوفرلود بس
+  function filterEvents(list, mode) {
+    var arr = Array.isArray(list) ? list : [];
+    if (mode !== 'bad') return arr.slice();
+    return arr.filter(function (e) {
+      return e && (e.kind === 'fault' || e.kind === 'estop' || e.kind === 'overload');
+    });
+  }
+
   function fmtWall(ms) {
     var d = new Date(Number(ms) || 0);
     var hh = d.getHours(), mm = d.getMinutes();
@@ -264,12 +273,13 @@
     var hist = mergeAlarmHist(loadJSON(storeKey, []), incoming, SESSION, 200);
     var nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     if (!r.lastSave || nowMs - r.lastSave > 2000) { r.lastSave = nowMs; saveJSON(storeKey, hist); }
-    var rows = groupAlarmRows(hist, SESSION).slice(0, (r.node.rows || 6));
+    var mode = r.node.filter || 'all';
+    var rows = groupAlarmRows(filterEvents(hist, mode), SESSION).slice(0, (r.node.rows || 6));
     r.listEl.innerHTML = '';
     if (!rows.length) {
       var empty = document.createElement('div');
       empty.className = 'hmi-alarm-row';
-      empty.textContent = 'مفيش أحداث';
+      empty.textContent = mode === 'bad' ? 'مفيش أعطال' : 'مفيش أحداث';
       r.listEl.appendChild(empty);
       return;
     }
@@ -498,7 +508,7 @@
     render: render, defaultScreen: defaultScreen, COLORS: COLORS,
     pushSample: pushSample, toPoints: toPoints, trends: trends,
     trimHist: trimHist, loadHist: loadHist, saveHist: saveHist,
-    mergeAlarmHist: mergeAlarmHist, groupAlarmRows: groupAlarmRows, fmtWall: fmtWall,
+    mergeAlarmHist: mergeAlarmHist, groupAlarmRows: groupAlarmRows, fmtWall: fmtWall, filterEvents: filterEvents,
     session: function () { return SESSION; },
     lastEvents: lastEvents, fmtEventTime: fmtEventTime
   };

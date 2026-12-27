@@ -3813,10 +3813,19 @@
     }
     if (node.type === 'text') field('النص', 'text');
     else field('الاسم', 'label');
-    if (node.type !== 'text') field('العنوان (bind)', 'bind', { ltr: true, placeholder: 'M0.0' });
+    if (node.type !== 'text' && node.type !== 'alarm') field('العنوان (bind)', 'bind', { ltr: true, placeholder: 'M0.0' });
     if (node.type === 'bar' || node.type === 'trend') { field('أقل قيمة', 'min', { num: true, ltr: true }); field('أكبر قيمة', 'max', { num: true, ltr: true }); }
     if (node.type === 'trend') field('عدد النقاط', 'samples', { num: true, ltr: true });
-    if (node.type === 'alarm') field('عدد الصفوف', 'rows', { num: true, ltr: true });
+    if (node.type === 'alarm') {
+      field('عدد الصفوف', 'rows', { num: true, ltr: true });
+      var sel = h('select', { class: 'input' }, [
+        h('option', { value: 'all', text: 'كل الأحداث' }),
+        h('option', { value: 'bad', text: 'الأعطال بس' })
+      ]);
+      sel.value = node.filter || 'all';
+      sel.addEventListener('change', function () { node.filter = sel.value; hmiSave(); renderHMI(); });
+      box.appendChild(h('label', { class: 'hmi-field' }, [h('span', { text: 'يعرض' }), sel]));
+    }
     box.appendChild(h('button', {
       class: 'btn btn-ghost btn-sm', text: 'احذف العنصر', type: 'button',
       onclick: function () { hmiDelete(node.id); }
