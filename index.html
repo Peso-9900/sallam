@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fonts/fonts.css?v=68">
-<link rel="stylesheet" href="style-v93.css?v=180">
+<link rel="stylesheet" href="style-v93.css?v=181">
 <title>سلم — محاكي PLC</title>
 </head>
 <body>
@@ -712,7 +712,9 @@
         <li><b>FBD</b>: بلوكات AND/OR/NOT وTON/TOF/CTU/COIL، وكل بلوك بيتحوّل لرنق سلم بنفس معناه
           فبيتنفّذ على الماكينة زي أي برنامج سلم — مش رسمة.</li>
         <li><b>محرر السلم</b>: اضغط على أي عنصر في الرنق وحدده، امسحه بـDelete، وحط تلامس في أي مكان
-          في الرنق من علامة + اللي بين العناصر، وطلّع/نزّل الرنق أو كرّره أو ضيف رنق فوقه.</li>
+          في الرنق من علامة + اللي بين العناصر، وطلّع/نزّل الرنق أو كرّره أو ضيف رنق فوقه.
+          التفريعات المتوازية (OR) بتتداخل: تختار «تفريع OR» من المكتبة وتدوس على + اللي جوه فرع،
+          فيبقى عندك فرع جوه فرع — والتنفيذ بيمشي على نفس العمق.</li>
         <li><b>SFC</b>: خطوات وانتقالات وأفعال، وكل خطوة بيتها (M1.x) بتتكتب كرنق سلم بيتنفّذ
           في نفس دورة المسح — فالتسلسل بيقود المخارج الحقيقية.</li>
         <li><b>محرر شاشات بالسحب</b>: تضيف زرار/لمبة/رقم/شريط/نص، تسحبهم بأي مكان، تربط كل عنصر بعنوان،
@@ -805,6 +807,8 @@
           مفيش OPC UA، ومفيش اتصال مباشر من غير واحد من الاتنين.</li>
         <li>مفيش حسابات ولا مشاركة برامج بين الناس (البرنامج على جهازك بس).</li>
 
+        <li>محرر السلم: مفيش سحب جماعي لعناصر متعددة مرة واحدة (التحديد المتعدد والمسح الجماعي موجودين،
+          بس السحب بيحرّك عنصر واحد)، ومفيش مكتبة بلوكات مشتركة بين البرامج.</li>
         <li>الـPOU دلوقتي: بلوكات جاهزة + instances + هياكل UDT، لكن <b>مفيش محرر رسومي لجسم البلوك</b>،
           والبلوك الوظيفي (FB) بيتوسّع لرنقات مش بتظهر في محرر السلم. المصفوفات لسه أحادية البعد.</li>
         <li>محرر الشاشة بيبني أزرار ولمبات وأرقام وشرايط ونصوص بس — مفيش رسومات ولا صور، ومفيش لسه
@@ -867,31 +871,31 @@
 <script src="vendor/RGBELoader.js?v=68"></script>
 <script src="vendor/GLTFLoader.js?v=68"></script>
 <script src="vendor/SkeletonUtils.js?v=68"></script>
-<script src="engine-v68.js?v=180"></script>
-<script src="plant.js?v=180"></script>
-<script src="process.js?v=180"></script>
-<script src="line.js?v=180"></script>
-<script src="bottling-v68.js?v=180"></script>
-<script src="st-v68.js?v=180"></script>
-<script src="sim-v87.js?v=180"></script>
-<script src="programs-v68.js?v=180"></script>
-<script src="xref.js?v=180"></script>
-<script src="modbus-real.js?v=180"></script>
-<script src="modbus.js?v=180"></script>
-<script src="fbd.js?v=180"></script>
-<script src="sfc.js?v=180"></script>
-<script src="il.js?v=180"></script>
-<script src="verify.js?v=180"></script>
-<script src="projects.js?v=180"></script>
-<script src="hmi.js?v=180"></script>
-<script src="rt-v120.js?v=180"></script>
-<script src="hall3d-parts-v63.js?v=180"></script>
-<script src="hall3d-v63.js?v=180"></script>
-<script src="app-v68.js?v=180"></script>
-<script src="autotune.js?v=180"></script>
-<script src="pou.js?v=180"></script>
-<script src="pou-ui.js?v=180"></script>
-<script src="modbus-real-ui.js?v=180"></script>
+<script src="engine-v68.js?v=181"></script>
+<script src="plant.js?v=181"></script>
+<script src="process.js?v=181"></script>
+<script src="line.js?v=181"></script>
+<script src="bottling-v68.js?v=181"></script>
+<script src="st-v68.js?v=181"></script>
+<script src="sim-v87.js?v=181"></script>
+<script src="programs-v68.js?v=181"></script>
+<script src="xref.js?v=181"></script>
+<script src="modbus-real.js?v=181"></script>
+<script src="modbus.js?v=181"></script>
+<script src="fbd.js?v=181"></script>
+<script src="sfc.js?v=181"></script>
+<script src="il.js?v=181"></script>
+<script src="verify.js?v=181"></script>
+<script src="projects.js?v=181"></script>
+<script src="hmi.js?v=181"></script>
+<script src="rt-v120.js?v=181"></script>
+<script src="hall3d-parts-v63.js?v=181"></script>
+<script src="hall3d-v63.js?v=181"></script>
+<script src="app-v68.js?v=181"></script>
+<script src="autotune.js?v=181"></script>
+<script src="pou.js?v=181"></script>
+<script src="pou-ui.js?v=181"></script>
+<script src="modbus-real-ui.js?v=181"></script>
 <div class="dlg-back" id="opdlg" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="opdlg-title">
     <div class="dlg-head">
