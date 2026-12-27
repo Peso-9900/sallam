@@ -1559,8 +1559,7 @@ body.dragging { cursor: grabbing; }
   box-sizing: border-box; text-align: right; overflow: hidden;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px; line-height: 1.7; color: #4d5865; white-space: pre;
-  background: #0a0e12; border: 1px solid #2a333d; border-radius: 10px 0 0 10px;
-  border-right: none; user-select: none;
+  background: transparent; border: none; user-select: none; z-index: 3;
 }
 .code-wrap .code-view, .code-wrap .code-area { padding-left: 56px; }
 .code-view .tk-kw { color: #ff9f43; font-weight: 700; }

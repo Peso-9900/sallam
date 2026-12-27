@@ -1960,6 +1960,10 @@
         return '<span class="cl" data-line="' + (idx + 1) + '"><span dir="ltr">' + esc + '</span></span>';
       }).join('\n');
     }
+    // الطول بيتظبط على صندوق الكتابة نفسه، عشان مايفضلش شريط زيادة تحت المحرر
+    var boxH = ta.offsetHeight + 'px';
+    view.style.height = boxH;
+    if (gut) gut.style.height = boxH;
     if (gut) {
       var n = code.split('\n').length;
       var nums = [];
