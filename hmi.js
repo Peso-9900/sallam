@@ -178,6 +178,68 @@
     return s.toFixed(1) + 'ث';
   }
 
+  /* ---- سجل إنذارات بيفضل بعد إعادة التحميل: جلسة حالية + جلسات سابقة ---- */
+  var ALARM_PREFIX = 'sallam.hmi.alarms.';
+  var SESSION = Date.now();
+
+  function loadJSON(key, fallback) {
+    var st = histStorage();
+    if (!st || !key) return fallback;
+    try {
+      var raw = st.getItem(key);
+      if (!raw) return fallback;
+      var v = JSON.parse(raw);
+      return v === null || v === undefined ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+
+  function saveJSON(key, val) {
+    var st = histStorage();
+    if (!st || !key) return false;
+    try { st.setItem(key, JSON.stringify(val)); return true; } catch (e) { return false; }
+  }
+
+  // دمج الجديد مع المحفوظ: الأحدث الأول، بدون تكرار، ومحدود بعدد
+  function mergeAlarmHist(old, incoming, session, cap) {
+    var lim = cap || 200;
+    var seen = {};
+    var out = [];
+    function push(e) {
+      if (!e || typeof e.text !== 'string' || !e.text) return;
+      var k = e.s + '|' + e.t + '|' + e.text;
+      if (seen[k]) return;
+      seen[k] = 1;
+      out.push({ s: e.s, t: Number(e.t) || 0, w: Number(e.w) || 0, kind: e.kind || '', text: e.text });
+    }
+    (Array.isArray(old) ? old : []).forEach(push);
+    (Array.isArray(incoming) ? incoming : []).slice().reverse().forEach(function (e) {
+      push({ s: session, t: e.t, w: e.w, kind: e.kind, text: e.text });
+    });
+    out.sort(function (a, b) { return (b.s - a.s) || (b.t - a.t); });
+    return out.slice(0, lim);
+  }
+
+  function fmtWall(ms) {
+    var d = new Date(Number(ms) || 0);
+    var hh = d.getHours(), mm = d.getMinutes();
+    return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+  }
+
+  // تحويل السجل لصفوف عرض: أحداث الجلسة الحالية، وبعدين فاصل، وبعدين الأقدم
+  function groupAlarmRows(list, session) {
+    var rows = [];
+    var older = 0;
+    (list || []).forEach(function (e) {
+      var cur = e.s === session;
+      if (!cur && !older) {
+        rows.push({ type: 'divider', label: 'جلسات سابقة' });
+        older = 1;
+      }
+      rows.push({ type: 'event', t: e.t, w: e.w, kind: e.kind, text: e.text, current: cur });
+    });
+    return rows;
+  }
+
   function el(tag, cls, parent) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -194,30 +256,42 @@
 
   function fillAlarm(r, rt) {
     var evs = (rt && rt.events) ? rt.events() : [];
-    var shown = lastEvents(evs, r.node.rows || 6);
-    var key = shown.map(function (x) { return x.t + ':' + x.text; }).join('|');
+    var key = evs.map(function (x) { return x.t + ':' + x.text; }).join('|');
     if (key === r.lastKey) return;
     r.lastKey = key;
+    var storeKey = ALARM_PREFIX + (r.histKey || '') + '.' + (r.node.id || 'alarm');
+    var incoming = evs.map(function (e) { return { t: e.t, kind: e.kind, text: e.text, w: Date.now() }; });
+    var hist = mergeAlarmHist(loadJSON(storeKey, []), incoming, SESSION, 200);
+    var nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    if (!r.lastSave || nowMs - r.lastSave > 2000) { r.lastSave = nowMs; saveJSON(storeKey, hist); }
+    var rows = groupAlarmRows(hist, SESSION).slice(0, (r.node.rows || 6));
     r.listEl.innerHTML = '';
-    if (!shown.length) {
+    if (!rows.length) {
       var empty = document.createElement('div');
       empty.className = 'hmi-alarm-row';
       empty.textContent = 'مفيش أحداث';
       r.listEl.appendChild(empty);
       return;
     }
-    shown.forEach(function (ev2) {
-      var row = document.createElement('div');
-      row.className = 'hmi-alarm-row' + (ev2.kind === 'fault' || ev2.kind === 'estop' ? ' bad' : '');
+    rows.forEach(function (row) {
+      if (row.type === 'divider') {
+        var dv = document.createElement('div');
+        dv.className = 'hmi-alarm-sep';
+        dv.textContent = row.label;
+        r.listEl.appendChild(dv);
+        return;
+      }
+      var el2 = document.createElement('div');
+      el2.className = 'hmi-alarm-row' + (row.kind === 'fault' || row.kind === 'estop' ? ' bad' : '') + (row.current ? '' : ' old');
       var t2 = document.createElement('span');
       t2.className = 'hmi-alarm-t';
-      t2.textContent = fmtEventTime(ev2.t);
+      t2.textContent = row.current ? fmtEventTime(row.t) : fmtWall(row.w);
       var x2 = document.createElement('span');
       x2.className = 'hmi-alarm-x';
-      x2.textContent = ev2.text || '';
-      row.appendChild(t2);
-      row.appendChild(x2);
-      r.listEl.appendChild(row);
+      x2.textContent = row.text || '';
+      el2.appendChild(t2);
+      el2.appendChild(x2);
+      r.listEl.appendChild(el2);
     });
   }
 
@@ -314,7 +388,7 @@
           place(node, e, screen);
           if (node.label) el('span', 'hmi-alarm-label', e).textContent = node.label;
           var alist = el('div', 'hmi-alarm-list', e);
-          var aref = { el: e, node: node, kind: 'alarm', listEl: alist, lastKey: null };
+          var aref = { el: e, node: node, kind: 'alarm', listEl: alist, lastKey: null, histKey: histKey, lastSave: 0 };
           refs.push(aref);
           fillAlarm(aref, rt);
           break;
@@ -424,6 +498,8 @@
     render: render, defaultScreen: defaultScreen, COLORS: COLORS,
     pushSample: pushSample, toPoints: toPoints, trends: trends,
     trimHist: trimHist, loadHist: loadHist, saveHist: saveHist,
+    mergeAlarmHist: mergeAlarmHist, groupAlarmRows: groupAlarmRows, fmtWall: fmtWall,
+    session: function () { return SESSION; },
     lastEvents: lastEvents, fmtEventTime: fmtEventTime
   };
   // في Node (الاختبارات) بنصدّر نفس الواجهة

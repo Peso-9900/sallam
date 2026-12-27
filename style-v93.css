@@ -1646,3 +1646,7 @@ body.dragging { cursor: grabbing; }
 .hmi-alarm-row { display: flex; gap: 6px; font-size: calc(11px * var(--hs)); color: #c8d2dd; }
 .hmi-alarm-row.bad .hmi-alarm-x { color: #ff9a92; }
 .hmi-alarm-t { color: #6b7684; min-width: 42px; direction: ltr; text-align: left; }
+
+.hmi-alarm-row.old .hmi-alarm-x { color: #93a0ae; }
+.hmi-alarm-sep { font-size: calc(10px * var(--hs)); color: #6b7684; border-top: 1px solid #232a32;
+  padding-top: 3px; margin-top: 2px; }
