@@ -16,13 +16,15 @@ function refs(text, re) {
   return out;
 }
 const htmlRefs = refs(html, /src="([A-Za-z0-9._-]+\.js)\?v=(\d+)"/g);
+const cssRefs = refs(html, /href="([A-Za-z0-9._-]+\.css)\?v=(\d+)"/g);
 const workerRefs = refs(worker, /'([A-Za-z0-9._-]+\.js)\?v=(\d+)'/g);
 
-const versions = new Set(htmlRefs.concat(workerRefs).map(r => r.v));
+const versions = new Set(htmlRefs.concat(workerRefs).concat(cssRefs).map(r => r.v));
 console.log('  عدد المراجع: index=' + htmlRefs.length + ' worker=' + workerRefs.length + ' · النسخ: ' + [...versions].join(','));
 ok('كل السكربتات في index.html ليها رقم نسخة', htmlRefs.length >= 20, htmlRefs.length);
 ok('كل importScripts في الـworker ليها رقم نسخة', workerRefs.length >= 4, workerRefs.length);
 ok('رقم نسخة واحد لكل الملفات', versions.size === 1, [...versions]);
+ok('ملفات CSS بنفس رقم نسخة السكربتات (وإلا الكاش بيمسك CSS قديم)', cssRefs.length >= 1 && cssRefs.every(r => versions.has(r.v)), cssRefs);
 
 const missing = htmlRefs.filter(r => !fs.existsSync(path.join(root, r.file))).map(r => r.file);
 ok('كل ملف مذكور في index.html موجود فعلاً', missing.length === 0, missing);
