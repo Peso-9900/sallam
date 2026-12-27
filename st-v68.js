@@ -1111,7 +1111,33 @@
     }).join('\n');
   }
 
+
+  /* ------------------------------------------------------------------ */
+  /* قوالب جاهزة للمحرر — كل قالب لازم يترجم فعلًا (فيه اختبار بيمنع غيره) */
+  /* ------------------------------------------------------------------ */
+
+  var TEMPLATES = [
+    { id: 'assign', title: 'تعيين بسيط', note: 'مخرج = شرط', code: 'Q0.0 := I0.0 AND NOT I0.1;' },
+    { id: 'latch', title: 'قفل ذاتي', note: 'تشغيل/إيقاف مع أوفرلود', code: 'Q0.0 := (I0.0 OR Q0.0) AND NOT I0.1 AND NOT I0.2;' },
+    { id: 'if', title: 'IF / ELSIF / ELSE', note: 'تفريع حسب شرط', code: 'IF MW10 > 70 THEN\n  Q0.5 := TRUE;\nELSIF MW10 < 20 THEN\n  Q0.5 := TRUE;\nELSE\n  Q0.5 := FALSE;\nEND_IF' },
+    { id: 'case', title: 'CASE', note: 'اختيار حسب قيمة', code: 'CASE MW10 OF\n  0: Q0.0 := FALSE;\n  1..30: Q0.0 := TRUE;\nELSE\n  Q0.0 := FALSE;\nEND_CASE' },
+    { id: 'for', title: 'FOR', note: 'تكرار بعدد معروف', code: 'FOR MW12 := 0 TO 4 BY 1 DO\n  MW13 := MW13 + 1;\nEND_FOR' },
+    { id: 'while', title: 'WHILE', note: 'تكرار طول ما الشرط صح', code: 'WHILE MW13 < 5 DO\n  MW13 := MW13 + 1;\nEND_WHILE' },
+    { id: 'repeat', title: 'REPEAT', note: 'تنفيذ مرة وبعدين اختبار الشرط', code: 'REPEAT\n  MW13 := MW13 + 1;\nUNTIL MW13 >= 5\nEND_REPEAT' },
+    { id: 'ton', title: 'TON — تأخير وصل', note: 'مخرج بعد ٢ ثانية', code: 'TON(T1, 2000);\nQ0.3 := T1.DN AND I0.0;' },
+    { id: 'tof', title: 'TOF — تأخير فصل', note: 'يفضل شغال ٥ ث بعد الإيقاف', code: 'TOF(T2, 5000);\nQ0.3 := T2.DN OR Q0.0;' },
+    { id: 'ctu', title: 'CTU — عدّاد', note: 'يعدّ ٥ قطع ويقف', code: 'CTU(C1, 5);\nQ0.4 := C1.DN;\nIF I0.4 THEN\n  RST(C1);\nEND_IF' },
+    { id: 'setrst', title: 'SET / RST', note: 'تثبيت وتصفير بت', code: 'IF I0.0 THEN\n  SET(Q0.4);\nEND_IF\nIF I0.1 THEN\n  RST(Q0.4);\nEND_IF' },
+    { id: 'edge', title: 'حافة صاعدة', note: 'تنفيذ مرة واحدة مع كل ضغطة', code: 'IF I0.0 AND NOT M1.0 THEN\n  CTU(C1, 99);\nEND_IF;\nM1.0 := I0.0;' },
+    { id: 'cmp', title: 'مقارنة ورياضيات', note: 'حساب على كلمات MW', code: 'MW15 := MW10 * 2 + 5;\nQ0.2 := MW15 > 100;' },
+    { id: 'bits', title: 'عمليات بت', note: 'إزاحة وAND', code: 'MW11 := SHL(MW10, 1);\nMW12 := WAND(MW11, 255);' },
+    { id: 'pid', title: 'PID — حلقة كاملة', note: 'منسوب الخزان على نقطة ضبط', code: 'VAR\n  loop : PID;\nEND_VAR\nIF MW13 = 0 THEN\n  MW13 := 55;\nEND_IF\nloop(PV := MW10, SP := MW13, KP := 2.5, KI := 0.6, KD := 0.4, MIN := 0, MAX := 100);\nMW12 := loop.OUT;\nQ0.3 := MW12 > 2;' },
+    { id: 'array', title: 'ARRAY — سجل إزاحة', note: 'آخر ٨ قراءات في مصفوفة', code: 'VAR\n  hist : ARRAY[0..7] OF INT;\n  i : INT;\nEND_VAR\nIF I0.5 AND NOT M1.0 THEN\n  FOR i := 0 TO 6 DO\n    hist[7 - i] := hist[6 - i];\n  END_FOR;\n  hist[0] := MW10;\nEND_IF;\nM1.0 := I0.5;' },
+    { id: 'string', title: 'STRING', note: 'دمج نص', code: "VAR\n  msg : STRING[24];\nEND_VAR\nmsg := CONCAT('عبوة ', 'تمام');" }
+  ];
+
   return {
+    TEMPLATES: TEMPLATES,
     highlight: highlight,
     compile: compile,
     prepare: prepare,

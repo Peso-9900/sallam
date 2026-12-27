@@ -1974,6 +1974,35 @@
     markStErrors();
   }
 
+  // لوحة القوالب: كل قالب معروض هنا لازم يترجم فعلًا (test/st-templates.test.js)
+  function stInsert(code) {
+    var ta = $('#ed-st-code');
+    if (!ta) return;
+    var a = ta.selectionStart, b = ta.selectionEnd;
+    var before = ta.value.slice(0, a), after = ta.value.slice(b);
+    var pad = before.length && !/\n$/.test(before) ? '\n' : '';
+    ta.value = before + pad + code + after;
+    ta.selectionStart = ta.selectionEnd = a + pad.length + code.length;
+    renderCodeView();
+    applyST(ta.value, { silent: false });
+    ta.focus();
+  }
+
+  function renderSTHelp() {
+    var grid = $('#ed-st-help-grid');
+    if (!grid || typeof PlcST === 'undefined' || !PlcST.TEMPLATES) return;
+    grid.innerHTML = '';
+    PlcST.TEMPLATES.forEach(function (t) {
+      grid.appendChild(h('div', { class: 'tpl' }, [
+        h('div', { class: 'tpl-txt' }, [
+          h('div', { class: 'tpl-title', text: t.title }),
+          h('div', { class: 'tpl-note', text: t.note })
+        ]),
+        h('button', { class: 'tpl-ins', type: 'button', text: 'أدرج', onclick: function () { stInsert(t.code); } })
+      ]));
+    });
+  }
+
   // إكمال العناوين والكلمات: بيقترح على حسب الكلمة اللي تحت المؤشر
   function stSuggest() {
     var box = $('#ed-st-suggest'), ta = $('#ed-st-code');
@@ -2307,6 +2336,7 @@
     if (mode === 'st') {
       var code = $('#ed-st-code');
       if (code && code.value !== (state.program.st || '')) code.value = state.program.st || '';
+      renderSTHelp();
       renderCodeView();
       if (code && !code._wired) {
         code._wired = 1;
