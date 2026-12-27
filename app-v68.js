@@ -3658,6 +3658,7 @@
     Object.keys(prog).forEach(function (k) { tmp[k] = prog[k]; });
     tmp.name = 'جسم البلوك — ' + (pou.name || 'بدون اسم');
     tmp.desc = 'بتكتب الجسم هنا بعناوين رموز زي %start% — الـinstance بيدّي كل رمز عنوانه وقت التشغيل.';
+    tmp.note = 'الجسم ده بيتنفّذ مرة لكل instance من البلوك ده. الأزرار وأحداث الماكينة (تشغيل/إيقاف/أوفرلود) بتتحدد في البرنامج الرئيسي، والجسم بياخدها كمدخلات عبر رموزه.';
     tmp.rungs = pou.body;
     pouBody = { pou: pou, real: prog, tmp: tmp };
     state.program = tmp;
