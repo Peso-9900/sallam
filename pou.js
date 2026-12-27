@@ -131,6 +131,62 @@
     return out;
   }
 
+  /* ------------------------- بلوكات مخصصة يكتبها المستخدم ------------------------- */
+  // سطور زي: start = زرار تشغيل   |   T = المؤقت (timer)   |   preset = 3000
+  function parseParams(text) {
+    var out = [];
+    var lines = String(text || '').split(/\r?\n/);
+    lines.forEach(function (line) {
+      var t = line.trim();
+      if (!t || t.charAt(0) === '#') return;
+      var kind = '';
+      var km = /\(\s*(timer|counter|value)\s*\)\s*$/i.exec(t);
+      if (km) { kind = km[1].toLowerCase(); t = t.slice(0, km.index).trim(); }
+      var parts = t.split('=');
+      var name = (parts.shift() || '').trim();
+      if (!name) return;
+      var rest = parts.join('=').trim();
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return;
+      var pr = { name: name, label: rest || name, addr: true };
+      if (kind === 'timer' || kind === 'counter') pr.kind = kind;
+      if (kind === 'value') {
+        pr.addr = false;
+        pr.value = rest === '' ? 0 : (Number(rest) || 0);
+        pr.label = name;
+      }
+      out.push(pr);
+    });
+    return out;
+  }
+
+  function newPou(name, params) {
+    var nm = String(name || '').trim();
+    if (!nm) return null;
+    return { id: nid('fb'), name: nm, kind: 'fb', params: params || [], body: [] };
+  }
+
+  // عنوان مبدئي لكل رمز حسب نوعه — للمعاينة والفحص قبل ما الـinstance يدّي عنوان حقيقي
+  function paramDefaults(pou) {
+    var map = {};
+    ((pou && pou.params) || []).forEach(function (p) {
+      if (p.value !== undefined) { map[p.name] = p.value; return; }
+      if (p.kind === 'timer') { map[p.name] = 'T1'; return; }
+      if (p.kind === 'counter') { map[p.name] = 'C1'; return; }
+      map[p.name] = 'M0.0';
+    });
+    return map;
+  }
+
+  // نسخة من الجسم بعناوين مبدئية — للفحص والعرض بس، مش للتنفيذ
+  function previewRungs(pou) {
+    var map = paramDefaults(pou);
+    return ((pou && pou.body) || []).map(function (r) {
+      var copy = cloneWithMap(r, map);
+      copy.id = nid('r');
+      return copy;
+    });
+  }
+
   function findFb(program, typeId) {
     var list = (program.pous || []).concat(builtins());
     return list.filter(function (f) { return f.id === typeId; })[0] || null;
@@ -198,6 +254,7 @@
   return {
     SCHEMA: SCHEMA, builtins: builtins, normalize: normalize, migrate: migrate,
     expandAll: expandAll, expandInstance: expandInstance, findFb: findFb,
-    missingParams: missingParams, udtAddr: udtAddr, resolveUdtRefs: resolveUdtRefs
+    missingParams: missingParams, udtAddr: udtAddr, resolveUdtRefs: resolveUdtRefs,
+    parseParams: parseParams, newPou: newPou, paramDefaults: paramDefaults, previewRungs: previewRungs
   };
 });

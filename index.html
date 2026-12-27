@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fonts/fonts.css?v=68">
-<link rel="stylesheet" href="style-v93.css?v=187">
+<link rel="stylesheet" href="style-v93.css?v=188">
 <title>سلم — محاكي PLC</title>
 </head>
 <body>
@@ -529,6 +529,19 @@
       </div>
       <div class="mb-client" id="pou-params"></div>
       <div class="io-table" id="pou-list"></div>
+      <div class="card-head" style="margin-top:12px"><span class="card-title">بلوكات مخصصة (بتكتبها بنفسك)</span></div>
+      <p class="an-hint">اكتب اسم البلوك ورموزه، وبعدين «حرّر الجسم» يفتحلك محرر السلم على جسم البلوك.
+        كل رمز (زي <code>start</code>) بتحطه في المحرر بالشكل <code>%start%</code>، والـinstance بيدّي كل رمز عنوانه الحقيقي.</p>
+      <div class="mb-client">
+        <input id="pou-new-name" class="input" placeholder="اسم البلوك (مثال: قفل بمؤقت)">
+        <textarea id="pou-new-params" class="input" rows="3" placeholder="رموز البلوك، سطر لكل رمز:
+start = زرار تشغيل
+lamp = اللمبة
+T = المؤقت (timer)
+preset = 3000 (value)"></textarea>
+        <button class="btn btn-sm" id="pou-new-add" type="button">أنشئ بلوك</button>
+      </div>
+      <div class="io-table" id="pou-custom"></div>
       <div class="card-head" style="margin-top:12px"><span class="card-title">هياكل بيانات (UDT)</span></div>
       <div class="mb-client">
         <input id="udt-name" class="input" placeholder="اسم الهيكل (Motor)">
@@ -811,6 +824,11 @@
           عنوان حقيقي، ووقت التحميل بيتوسّع لرنقات عادية ورا رنقات البرنامج — نفس الماكينة ونفس السلوك.
           فيه ٣ بلوكات جاهزة (قفل ذاتي، لمبة بعد TON، عدّاد دفعة)، و<b>هياكل بيانات UDT</b> بتحوّل
           <code>Motor.speed</code> في ST لعنوان حقيقي. مخطط البرنامج بقى schemaVersion 3، والملفات القديمة بتترقّى لوحدها.</li>
+        <li><b>بلوكات مخصصة تكتبها بنفسك + محرر جسم البلوك</b>: اكتب اسم البلوك ورموزه (سطر لكل رمز:
+          <code>start = زرار تشغيل</code>، و<code>T = المؤقت (timer)</code> للنوع)، وبعدين «حرّر الجسم» بيفتح
+          <b>محرر السلم نفسه</b> على جسم البلوك — شريط أصفر فوق بيقولك إنك جوه الجسم وزرار للرجوع. جسم البلوك
+          بيتحفظ مع البرنامج، والـinstance بيدّي كل رمز عنوانه الحقيقي وبيتوسّع لرنقات بتنفّذ فعلاً (اتأكد:
+          بلوك مخصص بقفل بسيط شغّل Q0.6 لما دخله Q0.0 بقى TRUE).</li>
         <li><b>Modbus حقيقي</b>: إطارات Modbus TCP (MBAP+PDU) وModbus RTU بCRC محسوبة في الصفحة،
           على قناتين حقيقيتين: جسر WebSocket بيوصّل TCP لجهاز على الشبكة، أو Web Serial على USB-RS485 من غير جسر.
           والحالة مابتقولش «متصل» غير لما القناة تفتح فعلاً وترد.</li>
@@ -833,8 +851,9 @@
 
         <li>محرر السلم: مفيش سحب جماعي لعناصر متعددة مرة واحدة (التحديد المتعدد والمسح الجماعي موجودين،
           بس السحب بيحرّك عنصر واحد).</li>
-        <li>الـPOU دلوقتي: بلوكات جاهزة + instances + هياكل UDT، لكن <b>مفيش محرر رسومي لجسم البلوك</b>،
-          والبلوك الوظيفي (FB) بيتوسّع لرنقات مش بتظهر في محرر السلم. المصفوفات لسه أحادية البعد.</li>
+        <li>الـPOU: بلوكات جاهزة + بلوكات مخصصة بجسم يتحرر في محرر السلم + instances + UDT. القيود: الرموز
+          بتتكتب بالشكل <code>%name%</code> يدوي، ومفيش تحرير لرموز بلوك موجود بعد إنشائه، والرنقات الموسّعة
+          للتنفيذ بس ومابتظهرش في محرر السلم. المصفوفات لسه أحادية البعد.</li>
         <li>محرر الشاشة بيبني أزرار ولمبات وأرقام وشرايط ونصوص ورسم بياني (trend) وسجل إنذارات — مفيش
           رسومات ولا صور. سجل الإنذارات للعرض بس: مفيش تأكيد (ack) ولا كتم ولا بحث جوه السجل، والأرشيف
           محدود بآخر ٢٠٠ حدث (والرسم بآخر نقاطه). الأرشفة على الجهاز ده: مسح بيانات المتصفح بيمسحها.</li>
@@ -896,32 +915,32 @@
 <script src="vendor/RGBELoader.js?v=68"></script>
 <script src="vendor/GLTFLoader.js?v=68"></script>
 <script src="vendor/SkeletonUtils.js?v=68"></script>
-<script src="engine-v68.js?v=187"></script>
-<script src="plant.js?v=187"></script>
-<script src="process.js?v=187"></script>
-<script src="line.js?v=187"></script>
-<script src="bottling-v68.js?v=187"></script>
-<script src="st-v68.js?v=187"></script>
-<script src="sim-v87.js?v=187"></script>
-<script src="programs-v68.js?v=187"></script>
-<script src="xref.js?v=187"></script>
-<script src="modbus-real.js?v=187"></script>
-<script src="modbus.js?v=187"></script>
-<script src="fbd.js?v=187"></script>
-<script src="sfc.js?v=187"></script>
-<script src="il.js?v=187"></script>
-<script src="verify.js?v=187"></script>
-<script src="projects.js?v=187"></script>
-<script src="blocks.js?v=187"></script>
-<script src="hmi.js?v=187"></script>
-<script src="rt-v120.js?v=187"></script>
-<script src="hall3d-parts-v63.js?v=187"></script>
-<script src="hall3d-v63.js?v=187"></script>
-<script src="app-v68.js?v=187"></script>
-<script src="autotune.js?v=187"></script>
-<script src="pou.js?v=187"></script>
-<script src="pou-ui.js?v=187"></script>
-<script src="modbus-real-ui.js?v=187"></script>
+<script src="engine-v68.js?v=188"></script>
+<script src="plant.js?v=188"></script>
+<script src="process.js?v=188"></script>
+<script src="line.js?v=188"></script>
+<script src="bottling-v68.js?v=188"></script>
+<script src="st-v68.js?v=188"></script>
+<script src="sim-v87.js?v=188"></script>
+<script src="programs-v68.js?v=188"></script>
+<script src="xref.js?v=188"></script>
+<script src="modbus-real.js?v=188"></script>
+<script src="modbus.js?v=188"></script>
+<script src="fbd.js?v=188"></script>
+<script src="sfc.js?v=188"></script>
+<script src="il.js?v=188"></script>
+<script src="verify.js?v=188"></script>
+<script src="projects.js?v=188"></script>
+<script src="blocks.js?v=188"></script>
+<script src="hmi.js?v=188"></script>
+<script src="rt-v120.js?v=188"></script>
+<script src="hall3d-parts-v63.js?v=188"></script>
+<script src="hall3d-v63.js?v=188"></script>
+<script src="app-v68.js?v=188"></script>
+<script src="autotune.js?v=188"></script>
+<script src="pou.js?v=188"></script>
+<script src="pou-ui.js?v=188"></script>
+<script src="modbus-real-ui.js?v=188"></script>
 <div class="dlg-back" id="opdlg" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="opdlg-title">
     <div class="dlg-head">

@@ -119,6 +119,71 @@
     renderList();
   }
 
+  function renderCustom() {
+    var p = program(); if (!p) return;
+    var box = el('pou-custom'); if (!box) return;
+    box.innerHTML = '';
+    var list = p.pous || [];
+    if (!list.length) {
+      box.innerHTML = '<p class="hint">مفيش بلوكات مخصصة لسه. اكتب اسم ورموز فوق، واضغط «أنشئ بلوك»، وبعدين «حرّر الجسم».</p>';
+      return;
+    }
+    list.forEach(function (fb) {
+      var row = document.createElement('div');
+      row.className = 'io-row';
+      var name = document.createElement('span');
+      name.className = 'io-name';
+      var rungs = (fb.body || []).length;
+      name.textContent = fb.name + ' — ' + (fb.params || []).length + ' رمز · ' + (rungs ? rungs + ' رنق' : 'الجسم فاضي');
+      var edit = document.createElement('button');
+      edit.className = 'mini-btn';
+      edit.type = 'button';
+      edit.textContent = 'حرّر الجسم';
+      edit.addEventListener('click', function () {
+        var a = api();
+        if (!a || !a.pouEnter) return;
+        if (!a.pouEnter(fb.id)) a.toast('مش قادر يفتح البلوك', true);
+      });
+      var del = document.createElement('button');
+      del.className = 'mini-btn';
+      del.type = 'button';
+      del.textContent = 'حذف';
+      del.addEventListener('click', function () {
+        var used = (p.instances || []).filter(function (i) { return i.typeId === fb.id; });
+        if (used.length) {
+          var a1 = api(); if (a1) a1.toast('البلوك مستخدم في ' + used.length + ' instance — امسحهم الأول', true);
+          return;
+        }
+        p.pous = p.pous.filter(function (x) { return x.id !== fb.id; });
+        var a2 = api(); if (a2) { a2.save(); a2.reload(); }
+        renderTypes(); renderCustom();
+      });
+      row.appendChild(name); row.appendChild(edit); row.appendChild(del);
+      box.appendChild(row);
+    });
+  }
+
+  function addCustom() {
+    var p = program(); if (!p) return;
+    var nameEl = el('pou-new-name'), parEl = el('pou-new-params');
+    var name = nameEl ? nameEl.value.trim() : '';
+    var params = P.parseParams(parEl ? parEl.value : '');
+    if (!name) { var a0 = api(); if (a0) a0.toast('اكتب اسم البلوك', true); return; }
+    if (!params.length) { var a1 = api(); if (a1) a1.toast('لازم رمز واحد على الأقل (زي start = زرار تشغيل)', true); return; }
+    if ((p.pous || []).some(function (x) { return x.name === name; })) {
+      var a2 = api(); if (a2) a2.toast('فيه بلوك بنفس الاسم', true);
+      return;
+    }
+    P.normalize(p);
+    var fb = P.newPou(name, params);
+    p.pous.push(fb);
+    var a = api();
+    if (a) { a.save(); a.reload(); a.toast('البلوك اتضاف — اضغط «حرّر الجسم» عشان تكتب منطقه'); }
+    if (nameEl) nameEl.value = '';
+    if (parEl) parEl.value = '';
+    renderTypes(); renderCustom();
+  }
+
   function renderUdt() {
     var p = program(); if (!p) return;
     var box = el('udt-list'); if (!box) return;
@@ -174,14 +239,15 @@
 
   function init() {
     if (!el('pou-card')) return;
-    renderTypes(); renderList(); renderUdt();
+    renderTypes(); renderList(); renderCustom(); renderUdt();
     if (el('pou-type')) el('pou-type').addEventListener('change', renderParams);
     if (el('pou-add')) el('pou-add').addEventListener('click', addInstance);
     if (el('udt-add')) el('udt-add').addEventListener('click', addUdtField);
+    if (el('pou-new-add')) el('pou-new-add').addEventListener('click', addCustom);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(init, 300); });
   else setTimeout(init, 300);
 
-  window.PlcPouUi = { refresh: function () { renderTypes(); renderList(); renderUdt(); } };
+  window.PlcPouUi = { refresh: function () { renderTypes(); renderList(); renderCustom(); renderUdt(); } };
 })();

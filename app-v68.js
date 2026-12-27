@@ -113,6 +113,7 @@
   }
 
   function saveStore() {
+    if (pouBody && state.program === pouBody.tmp) pouBody.pou.body = state.program.rungs;
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
         v: (window.PlcPou ? window.PlcPou.SCHEMA : 2),
@@ -127,6 +128,7 @@
 
   function selectProgram(id, opts) {
     opts = opts || {};
+    if (pouBody) pouExit();
     var p = state.programs.filter(function (x) { return x.id === id; })[0];
     if (!p) p = state.programs[0];
     if (!p) return;
@@ -1126,7 +1128,8 @@
       if (k in p) cur[k] = p[k]; else delete cur[k];
     });
     Plc.indexNodes(cur);
-    rt.load(compileProgram(cur));
+    if (pouBody && cur === pouBody.tmp) pouBody.pou.body = cur.rungs;
+    else rt.load(compileProgram(cur));
     saveStore();
     renderEditor();
     renderLadders();
@@ -1167,8 +1170,11 @@
 
   function changed() {
     Plc.indexNodes(state.program);
-    var errs = Plc.validate(state.program);
-    $('#editor-status').textContent = errs.length ? errs[0] : 'محفوظ';
+    var target = pouBodyActive() ? pouPreviewProgram() : state.program;
+    var errs = Plc.validate(target);
+    $('#editor-status').textContent = pouBodyActive()
+      ? ('جسم البلوك: ' + state.program.rungs.length + ' رنق' + (errs.length ? ' · ' + errs[0] : ' · سليم'))
+      : (errs.length ? errs[0] : 'محفوظ');
     $('#editor-status').style.color = errs.length ? '#ff8b8e' : '';
     renderLadders();
     renderBits();
@@ -1176,7 +1182,8 @@
     $('#ladder-title').textContent = state.program.name;
     $('#ladder-desc').textContent = state.program.desc || '';
     $('#ladder-note').textContent = state.program.note || '';
-    rt.load(compileProgram(state.program));
+    // في وضع جسم البلوك مابنحمّلش الرموز للمحرك — البرنامج الرئيسي بيفضل شغال زي ما هو
+    if (!pouBodyActive()) rt.load(compileProgram(state.program));
     pushHist();
     var sel1 = $('#prog-select'), sel2 = $('#prog-select-2');
     var o = state.program.name + (errs.length ? ' ⚠' : '');
@@ -2165,6 +2172,9 @@
     program: function () { return state.program; },
     reload: function () { try { Plc.indexNodes(state.program); rt.load(compileProgram(state.program)); } catch (e) {} },
     save: function () { return saveStore(); },
+    pouEnter: function (id) { return pouEnter(id); },
+    pouExit: function () { return pouExit(); },
+    pouBody: function () { return pouBody ? { name: pouBody.pou.name, rungs: state.program.rungs.length } : null; },
     toast: toast
   };
 
@@ -3634,6 +3644,69 @@
 
   /* ===== محرر الشاشة: سحب وإفلات + ربط ===== */
   var hmiEdit = false;
+  var pouBody = null;   // {pou, real, tmp} — وضع تحرير جسم بلوك مخصص
+
+  function pouBodyActive() { return !!pouBody; }
+
+  function pouEnter(pouId) {
+    var prog = state.program;
+    if (!prog || pouBody) return false;
+    var pou = (prog.pous || []).filter(function (x) { return x.id === pouId; })[0];
+    if (!pou) return false;
+    if (!Array.isArray(pou.body)) pou.body = [];
+    var tmp = {};
+    Object.keys(prog).forEach(function (k) { tmp[k] = prog[k]; });
+    tmp.name = 'جسم البلوك — ' + (pou.name || 'بدون اسم');
+    tmp.desc = 'بتكتب الجسم هنا بعناوين رموز زي %start% — الـinstance بيدّي كل رمز عنوانه وقت التشغيل.';
+    tmp.rungs = pou.body;
+    pouBody = { pou: pou, real: prog, tmp: tmp };
+    state.program = tmp;
+    selRungIdx = -1;
+    hist = []; histIdx = -1;
+    setTab('ladder');
+    pushHist();
+    renderPouBanner();
+    changed();
+    toast('بقيت بتعدّل جسم البلوك: ' + (pou.name || ''));
+    return true;
+  }
+
+  function pouExit() {
+    if (!pouBody) return false;
+    pouBody.pou.body = state.program.rungs;
+    state.program = pouBody.real;
+    pouBody = null;
+    selRungIdx = -1;
+    hist = []; histIdx = -1;
+    renderPouBanner();
+    changed();
+    if (window.PlcPouUi && window.PlcPouUi.refresh) window.PlcPouUi.refresh();
+    toast('رجعنا للبرنامج الرئيسي — جسم البلوك اتحفظ');
+    return true;
+  }
+
+  // بيبني نسخة من الجسم بعناوين مبدئية عشان الفحص يبقى حقيقي بدون رموز
+  function pouPreviewProgram() {
+    if (!pouBody) return null;
+    var copy = {};
+    Object.keys(state.program).forEach(function (k) { copy[k] = state.program[k]; });
+    copy.rungs = (window.PlcPou && PlcPou.previewRungs) ? PlcPou.previewRungs(pouBody.pou) : state.program.rungs;
+    return copy;
+  }
+
+  function renderPouBanner() {
+    var host = $('#panel-ladder');
+    var old = $('#pou-body-banner');
+    if (old) old.remove();
+    if (!pouBody) return;
+    if (!host) return;
+    var bar = h('div', { class: 'pou-body-banner', id: 'pou-body-banner' }, [
+      h('span', { class: 'pou-body-title', text: 'وضع تحرير جسم البلوك: ' + (pouBody.pou.name || '') }),
+      h('span', { class: 'pou-body-note', text: 'العناوين هنا رموز (%start%) — بتتحوّل لعناوين حقيقية لكل instance.' }),
+      h('button', { class: 'btn btn-sm', type: 'button', text: 'خلصت — ارجع للبرنامج', onclick: function () { pouExit(); } })
+    ]);
+    host.insertBefore(bar, host.firstChild);
+  }
   var hmiSel = null;
 
   // شاشات متعددة: كل شاشة كائن مستقل في hmis، والمؤشر hmiId بيقول النشطة.

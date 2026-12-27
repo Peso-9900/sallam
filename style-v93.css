@@ -1650,3 +1650,9 @@ body.dragging { cursor: grabbing; }
 .hmi-alarm-row.old .hmi-alarm-x { color: #93a0ae; }
 .hmi-alarm-sep { font-size: calc(10px * var(--hs)); color: #6b7684; border-top: 1px solid #232a32;
   padding-top: 3px; margin-top: 2px; }
+
+/* ===== وضع تحرير جسم البلوك ===== */
+.pou-body-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 10px;
+  padding: 10px 12px; border: 1px solid #6b4d12; background: #241c0c; border-radius: 10px; }
+.pou-body-title { font-weight: 700; color: #f3c56a; font-size: 13px; }
+.pou-body-note { color: #b9a887; font-size: 11px; flex: 1; min-width: 180px; }
