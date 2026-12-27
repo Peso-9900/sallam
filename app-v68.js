@@ -3710,6 +3710,11 @@
     else if (type === 'trend') node = Object.assign(base, { type: 'trend', w: 360, h: 170, label: 'منسوب الخزان', bind: 'MW10', min: 0, max: 100, samples: 120, color: 'blue' });
     else if (type === 'alarm') node = Object.assign(base, { type: 'alarm', w: 380, h: 170, label: 'سجل الأعطال', rows: 6 });
     else node = Object.assign(base, { type: 'text', w: 240, h: 34, text: 'نص', size: 16, color: '#e8eef6' });
+    // مانسمحش لعنصر جديد إنه يخرج بره حدود الشاشة
+    node.x = Math.max(0, Math.min(node.x, scr.w - 60));
+    node.y = Math.max(0, Math.min(node.y, scr.h - 40));
+    node.w = Math.max(40, Math.min(node.w, scr.w - node.x));
+    node.h = Math.max(30, Math.min(node.h, scr.h - node.y));
     scr.elements.push(node);
     hmiSel = node.id;
     hmiSave();
